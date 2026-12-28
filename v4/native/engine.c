@@ -121,6 +121,7 @@ struct v4e {
     struct v4e_place place[V4E_POINTS];       /* mm, where they are */
     struct led led[V4E_POINTS];
     int32_t overlay[V4E_POINTS];
+    struct scene *scene;                      /* see scenes.h */
     /* The finished picture */
     int drawn, calming;                       /* layers in the last frame; whether it was smoothed */
     double now, fade, calm[V4E_DEVICES];      /* now: seconds that went by, whatever the tempo */
@@ -1316,6 +1317,8 @@ static struct rgb notes(const struct frame *f, const struct spot *k)
     return over(f, loop(f, (double)note / BARS), pow(f->e->sound.bar[note], 1.5));
 }
 
+#include "scenes.h"
+
 /* ---- the table ---- */
 
 #define R(id, low, high, standard) [V4E_##id] = {low, high, standard}
@@ -1332,6 +1335,7 @@ static struct rgb notes(const struct frame *f, const struct spot *k)
               R(STRENGTH, .1, 3, 1), R(DAMPING, 0, 1, .03), R(DECAY, .2, 20, 2.5), R(INTENSITY, 0, 2, 1), \
               R(EDGES, 0, 2, V4E_OPEN), R(REFLECTION, 0, 1, .8), R(COLOR_BY, 0, 3, V4E_BY_HEIGHT), ROOM(1)
 #define SOUND(attack, release) R(GAIN, -18, 30, 0), R(ATTACK, 0, 1, attack), R(RELEASE, 0, 3, release), R(FLOOR, 0, .9, .12), PART(AUTO_GAIN, 1)
+#define WORLD(last) DESK, R(VIEW, 0, last, 0), R(PACE, .25, 3, 1), PART(DENSITY, .5), R(HOUR, 0, NIGHT, ANY_HOUR), R(WEATHER, 0, RAINY, ANY_WEATHER), SEED
 #define COUNT(...) (sizeof (uint32_t[]){__VA_ARGS__} / sizeof(uint32_t))
 #define COLORS(...) COUNT(__VA_ARGS__), {__VA_ARGS__}, 0
 #define RAINBOW COLORS(0xFF0000, 0xFFFF00, 0x00FF00, 0x00FFFF, 0x0000FF, 0xFF00FF)
@@ -1370,12 +1374,18 @@ static const struct v4e_parameter PARAMETERS[V4E_PARAMETERS] = {
     [V4E_BACKGROUND] = {"background", "Background", "", V4E_COLOR},
     [V4E_SEED] = {"seed", "Variation", "", V4E_WHOLE},
     [V4E_ROOM] = {"room", "Go on through the room", "", V4E_SWITCH},  /* matters only with lights off the desk */
+    [V4E_VIEW] = {"view", "Seen from", "The side|Above|Behind", V4E_CHOICE},
+    [V4E_PACE] = {"pace", "Speed", "times", V4E_NUMBER},
+    [V4E_HOUR] = {"hour", "Time of day", "It passes|Morning|Day|Evening|Night", V4E_CHOICE},
+    [V4E_WEATHER] = {"weather", "Weather", "It changes|Dry|Rain", V4E_CHOICE},
+    [V4E_PAINT] = {"paint", "Color of the car", "", V4E_COLOR},
 };
 
 /* Order is the pattern's number while running. Save names, not numbers. */
 enum { ENDLESS = 1,  /* goes on beyond the desk; others show there what they show at its edge */
        MOVING = 2,    /* narrow things pass by, so one light over several places shows one of them: their mean would hide it */
-       TOUCHED = 4 }; /* what passes comes from a press, a beat or a drop, so such a light shows it wherever it touches it first */
+       TOUCHED = 4,  /* what passes comes from a press, a beat or a drop, so such a light shows it wherever it touches it first */
+       SCENE = 8 };   /* see scenes.h */
 static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATTERNS[] = {
     {{"sync", "Together", "Every light moves through the colors together.", 0, V4E_LOOP, RAINBOW,
       {SECONDS(.5, 60, 11)}}, sync, 0},
@@ -1483,6 +1493,8 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
       {SOUND(.01, .25), BACKGROUND(0), SEED}}, notes, ENDLESS},
     {{"splash", "Sound on Water", "Every beat drops into real water, low notes left and high notes right.", V4E_TO_SOUND, V4E_RAMP,
       COLORS(0x6400FF, 0xFF1E96, 0xFFE6B4), {WATER(300, 95, 2), SOUND(0, .12), PART(SENSITIVITY, .6), BACKGROUND(0x0A0023)}}, water, ENDLESS | MOVING | TOUCHED},
+    {{"car", "Car", "A car on its way through town and country, by day and by night. Every trip is a new one.", 0, V4E_ANY,
+      COLORS(0x1E64FF, 0xF0F0E6, 0xFFA000, 0x14BE78, 0x9628DC), {WORLD(SIDE), R(PAINT, 0, 0xFFFFFF, 0xFF1E0A)}}, scene, SCENE},
 };
 enum { PATTERN_COUNT = sizeof PATTERNS / sizeof *PATTERNS };
 
@@ -1493,18 +1505,29 @@ const struct v4e_parameter *v4e_parameter(uint32_t id) { return id < V4E_PARAMET
 
 struct v4e *v4e_create(uint32_t slots)
 {
-    struct v4e *e = slots > 0 && slots <= V4E_LAYERS ? calloc(slots, sizeof *e) : NULL;  /* the only allocation */
+    struct v4e *e = slots > 0 && slots <= V4E_LAYERS ? calloc(slots, sizeof *e) : NULL;
     for (struct v4e *one = e; e && one < e + slots; one++) {
         one->offsets_seed = UINT32_MAX;
         one->look.pattern = UINT32_MAX;
         for (int i = 0; i < 3; i++)
             one->sound.last[i] = -1e9;
     }
-    if (e)
-        e->slots = (int)slots;
+    struct scene *scenes = e ? calloc(slots, sizeof *scenes) : NULL;
+    if (!scenes) {
+        free(e);
+        return NULL;
+    }
+    for (uint32_t i = 0; i < slots; i++)
+        e[i].scene = scenes + i;
+    e->slots = (int)slots;
     return e;
 }
-void v4e_destroy(struct v4e *e) { free(e); }
+void v4e_destroy(struct v4e *e)
+{
+    if (e)
+        free(e->scene);
+    free(e);
+}
 
 static void place_nodes(struct v4e *e, uint32_t seed)
 {
@@ -1733,10 +1756,13 @@ static void take_look(struct v4e *e, const struct v4e_look *asked)
             e->unique[e->uniques++] = (int)i;
     }
     const uint32_t seed = (uint32_t)look->value[V4E_SEED];
-    if (seed != e->offsets_seed)
+    if (seed != e->offsets_seed) {
         place_nodes(e, seed);
+        e->scene->began = 0;
+    }
     if (look->pattern != before) {
         e->phase = 0;
+        e->scene->began = 0;
         for (int i = 0; i < TOUCHES; i++)
             if (e->touch[i].landed)  /* a press that came with the new look counts for it */
                 e->touch[i] = (struct touch){0};
@@ -2010,6 +2036,9 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
         water_run(&e->water, e->clock);
         look_far(e);
     }
+
+    if (how & SCENE)
+        run_scene(e, step);
 
     /* What the pattern is drawn on: its own background, what is below, or a color its blend mode leaves out. */
     const int through = !bottom && !e->look.solid, normal = bottom || e->look.blend == V4E_NORMAL;

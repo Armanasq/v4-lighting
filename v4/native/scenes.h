@@ -1,0 +1,738 @@
+/*
+ * Small worlds that live on the lights: a car on its way, a city, a jungle. Part of engine.c, which includes this file.
+ *
+ * Unlike the other patterns a scene remembers: it goes on in steps of its own, the same ones at any frame rate, and a moment
+ * between two steps is drawn between them. What looks random comes from the seed and the moment at which the scene began, so every
+ * start takes another course, and the same calls still give the same bytes. After a long gap it goes on from where it was.
+ *
+ * Every frame is a list of shapes, back to front. A light shows how much of its own size each of them covers, so what moves glides
+ * from light to light and never jumps. Seen from the side or from behind, a "screen", that is a device with a field of lights such as a
+ * keyboard, shows the full height of the picture, and all screens on the desk are one panorama from left to right. One unit is a fifth
+ * of the height of the largest screen, so a key on a keyboard. From above, the picture lies on the desk as it is. Lights that are
+ * no part of a field, such as a strip, a mouse or a mousepad, show the light that the scene throws on them.
+ */
+enum { SIDE, ABOVE, BEHIND, SHAPES = 900, WIDEST = 60 };
+enum { ANY_HOUR, MORNING, NOON, EVENING, NIGHT };
+enum { ANY_WEATHER, DRY, RAINY };
+#define DAY 480.0        /* seconds from one midnight to the next */
+#define SKIP 1.0         /* seconds of a scene computed at most for one frame */
+
+struct scene;
+struct shape;
+typedef void fill(const struct scene *s, const struct shape *p, double x, double v, struct rgb *c);
+struct shape {
+    enum { BOX, DISC, LINE, GLOW, FILL } kind;
+    double left, right, low, high;         /* beyond these it shows nothing to a light of size 0 */
+    double x0, v0, x1, v1, w, a;
+    struct rgb c;
+    fill *fill;
+};
+
+struct leg { double from; int kind; };
+struct other { double x, v; struct rgb paint; int lorry; };
+struct drive {
+    double s, v, a, pitch, sway, brake;    /* the way it has come, speed, acceleration; how far the nose is up; how bright the brake lights are */
+    double at;                             /* its place in the picture: a little left of the middle, as one looks ahead */
+    double factor, change, stop, wait, next, wonder;
+    int red, legs, others;
+    struct leg leg[8];
+    struct other other[6];
+    struct { int kind; double x, v, y, age; } rare;
+};
+
+struct scene {
+    int began, view, shapes, field;        /* field: this many screens. The first one is the largest */
+    uint64_t seed, dice, stamp;
+    double time, ticked, left, right;      /* left, right: how far the picture goes, in units */
+    double hour, rain, wet, turn;          /* turn: seconds until the weather changes */
+    int raining;
+    struct screen { struct box box; double unit, high, grain, x; int device; } screen[V4E_DEVICES];
+    /* This frame */
+    double grain, sun, night, dusk;
+    const struct v4e *e;
+    struct rgb top, low, tint, mood;
+    struct shape shape[SHAPES];
+    struct { double x, power; struct rgb c; } lamp[24];
+    int lamps;
+    union { struct drive drive; };
+};
+
+/* ---- the painter ---- */
+
+static double least(double a, double b) { return a < b ? a : b; }  /* fmin() and fmax() are calls, and this is done for every shape and light */
+static double most(double a, double b) { return a > b ? a : b; }
+static double roll(struct scene *s) { return chance(s->seed, ++s->dice, 201); }
+static struct rgb hex(uint32_t c) { return unpack(c); }
+static struct rgb fade(struct rgb a, struct rgb b, double t)  /* in the values as sent: for light on things that is close enough, and quick */
+{
+    t = clamp(t, 0, 1);
+    return (struct rgb){a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t};
+}
+static struct rgb under(struct rgb c, struct rgb light) { return (struct rgb){least(1, c.r * light.r), least(1, c.g * light.g), least(1, c.b * light.b)}; }
+static struct rgb plus(struct rgb c, struct rgb light, double k) { return (struct rgb){least(1, c.r + light.r * k), least(1, c.g + light.g * k), least(1, c.b + light.b * k)}; }
+
+/* How much of the light at `p`, which is as wide as `grain`, lies between a and b. */
+static double part(double p, double a, double b, double grain) { return clamp((least(b, p + grain / 2) - most(a, p - grain / 2)) / grain, 0, 1); }
+
+static void put(struct scene *s, struct shape p)
+{
+    if (s->shapes < SHAPES && p.a > .004 && p.right > s->left && p.left < s->right)
+        s->shape[s->shapes++] = p;
+}
+static void box(struct scene *s, double x0, double v0, double x1, double v1, struct rgb c, double a)
+{
+    put(s, (struct shape){BOX, x0, x1, v0, v1, .x0 = x0, .v0 = v0, .x1 = x1, .v1 = v1, .c = c, .a = a});
+}
+static void disc(struct scene *s, double x, double v, double r, struct rgb c, double a, double flat)
+{
+    put(s, (struct shape){DISC, x - r, x + r, v - r * flat, v + r * flat, .x0 = x, .v0 = v, .w = r, .v1 = flat, .c = c, .a = a});
+}
+static void line(struct scene *s, double x0, double v0, double x1, double v1, double w, struct rgb c, double a)
+{
+    put(s, (struct shape){LINE, least(x0, x1) - w / 2, most(x0, x1) + w / 2, least(v0, v1) - w / 2, most(v0, v1) + w / 2,
+                          .x0 = x0, .v0 = v0, .x1 = x1, .v1 = v1, .w = w, .c = c, .a = a});
+}
+static void gleam(struct scene *s, double x, double v, double wide, double high, struct rgb c, double a)  /* light that is added */
+{
+    put(s, (struct shape){GLOW, x - 2.2 * wide, x + 2.2 * wide, v - 2.2 * high, v + 2.2 * high, .x0 = x, .v0 = v, .x1 = wide, .v1 = high, .c = c, .a = a});
+}
+static void every(struct scene *s, fill *f, double x0, double x1, double v0, double v1, double a)  /* a color for each place in here */
+{
+    put(s, (struct shape){FILL, x0, x1, v0, v1, .fill = f, .a = a});
+}
+#define ALL -1e9, 1e9
+
+static struct rgb shown(const struct scene *s, double x, double v, double grain)
+{
+    const double half = grain / 2;
+    struct rgb c = {0};
+    for (const struct shape *p = s->shape; p < s->shape + s->shapes; p++) {
+        double k = 1;
+        if (x + half <= p->left || x - half >= p->right || v + half <= p->low || v - half >= p->high)
+            continue;
+        switch (p->kind) {
+        case BOX:
+            k = part(v, p->v0, p->v1, grain) * part(x, p->x0, p->x1, grain);
+            break;
+        case DISC:
+            k = clamp((p->w + half - hypot(x - p->x0, (v - p->v0) / p->v1)) / grain, 0, 1) * least(1, 2 * p->w / grain);
+            break;
+        case LINE: {
+            const double dx = p->x1 - p->x0, dv = p->v1 - p->v0, t = clamp(((x - p->x0) * dx + (v - p->v0) * dv) / most(1e-9, dx * dx + dv * dv), 0, 1);
+            k = clamp((p->w / 2 + half - hypot(x - p->x0 - t * dx, v - p->v0 - t * dv)) / grain, 0, 1) * least(1, p->w / grain);
+            break;
+        }
+        case GLOW: {
+            const double dx = (x - p->x0) / p->x1, dv = (v - p->v0) / p->v1, d = dx * dx + dv * dv;
+            if (d < 5)
+                c = plus(c, p->c, p->a * exp(-d));
+            continue;
+        }
+        case FILL:
+            p->fill(s, p, x, v, &c);
+            continue;
+        }
+        if (k > 0)
+            c = fade(c, p->c, k * p->a);
+    }
+    return c;
+}
+
+static double hill(double x, uint64_t seed)  /* 0 to 1, smooth, a bend about every unit */
+{
+    const double n = floor(x), a = chance(seed, whole(n), 202), b = chance(seed, whole(n + 1), 202);
+    return a + (b - a) * smooth(x - n);
+}
+
+/* ---- the hour and the weather ---- */
+
+static const struct { double hour; uint32_t top, low; } SKY[] = {
+    {0, 0x030514, 0x0A1034}, {5, 0x060824, 0x281A46}, {6.5, 0x323C8C, 0xFF6E3C}, {8.5, 0x003CC8, 0x327DD7}, {16.5, 0x0037CD, 0x2D78D7},
+    {18.5, 0x463296, 0xFF7828}, {20, 0x160E46, 0x781E5A}, {21.5, 0x030514, 0x0A1034}, {24, 0x030514, 0x0A1034}};
+
+static void weather_tick(struct scene *s, double dt)
+{
+    static const double at[] = {0, 7.4, 12, 18.7, 23};
+    const int hour = (int)s->e->look.value[V4E_HOUR], weather = (int)s->e->look.value[V4E_WEATHER];
+    if (hour != ANY_HOUR)
+        s->hour = at[hour];
+    else
+        s->hour = fmod(s->hour + dt * 24 / DAY, 24);
+    s->turn -= dt;
+    if (s->turn < 0) {
+        s->raining = !s->raining;
+        s->turn = s->raining ? 25 + 45 * roll(s) : 80 + 140 * roll(s);
+    }
+    const double wanted = weather == ANY_WEATHER ? s->raining : weather == RAINY;
+    s->rain += (wanted - s->rain) * least(1, dt / 3);
+    s->wet += (wanted - s->wet) * least(1, dt / (wanted > 0 ? 4 : 14));
+}
+
+static void set_sky(struct scene *s)
+{
+    int n = 1;
+    while (s->hour > SKY[n].hour)
+        n++;
+    const double t = (s->hour - SKY[n - 1].hour) / (SKY[n].hour - SKY[n - 1].hour);
+    s->sun = clamp(2.2 * sin((s->hour - 6) / 12 * PI) + .35, 0, 1);
+    s->night = 1 - smooth((s->sun - .15) / .6);
+    s->dusk = least(1, bump(s->hour - 18.6, 1) + bump(s->hour - 6.3, .9));
+    const struct rgb gray = dim(hex(0x46505F), .25 + .75 * s->sun);
+    s->top = fade(fade(hex(SKY[n - 1].top), hex(SKY[n].top), t), gray, .75 * s->rain);
+    s->low = fade(fade(hex(SKY[n - 1].low), hex(SKY[n].low), t), gray, .75 * s->rain);
+    s->tint = fade(fade((struct rgb){.17, .21, .4}, (struct rgb){1, 1, 1}, s->sun), (struct rgb){1, .66, .46}, .6 * s->dusk);
+    s->tint = dim(s->tint, 1 - .3 * s->rain);
+    s->lamps = 0;
+}
+static struct rgb day(const struct scene *s, uint32_t c, double k) { return under(dim(hex(c), k), s->tint); }  /* a thing in the light of the hour */
+
+static void add_lamp(struct scene *s, double x, double power, struct rgb c)
+{
+    if (s->lamps < (int)(sizeof s->lamp / sizeof *s->lamp) && power > .01) {
+        s->lamp[s->lamps].x = x;
+        s->lamp[s->lamps].power = power;
+        s->lamp[s->lamps++].c = c;
+    }
+}
+
+static void paint_sky(const struct scene *s, const struct shape *p, double x, double v, struct rgb *c)
+{
+    (void)p, (void)x;
+    *c = fade(s->low, s->top, (v - 1.5) / 4);
+}
+static void paint_rain(const struct scene *s, const struct shape *p, double x, double v, struct rgb *c)
+{
+    const double column = floor(x - .4 * v), fall = s->time * 1.5 + v / 5 + chance(s->seed, whole(column), 203), at = wrap(fall);
+    if (chance(s->seed ^ whole(column), whole(fall), 204) < .55)
+        *c = fade(*c, hex(0x9AC0E6), .5 * p->a * smooth(1 - fabs(at - .5) * 6));
+}
+
+/* Stars, moon, sun and clouds. `s->time` moves the clouds, `way` what one passes. */
+static void draw_sky(struct scene *s, double way)
+{
+    const double clear = 1 - s->rain;
+    every(s, paint_sky, ALL, ALL, 1);
+    for (uint64_t i = 0; s->night > 0 && i < 40; i++) {
+        const double x = s->left + (s->right - s->left) * chance(s->seed, i, 205), v = 2.6 + 2.6 * chance(s->seed, i, 206);
+        box(s, x - .3, v - .3, x + .3, v + .3, hex(0xB4BEDC), s->night * clear * (.35 + .5 * chance(s->seed, i, 207)) *
+            (.75 + .25 * sin(s->time * (.5 + chance(s->seed, i, 208)) + 9 * chance(s->seed, i, 209))));
+    }
+    if (s->night > 0) {
+        const double t = wrap((s->hour - 18) / 12), x = 9.5 - 14 * t, v = 3.4 + 1.3 * sin(PI * t);  /* rises at six in the evening */
+        disc(s, x, v, .7, hex(0xEBEBC8), s->night * clear, 1);
+        gleam(s, x, v, 2.2, 1.6, hex(0x1E2232), s->night * clear);
+    }
+    if (s->sun > .2) {
+        const double t = (s->hour - 6) / 12, x = 9 - 18 * t, v = 1.9 + 3 * sin(PI * clamp(t, 0, 1));
+        disc(s, x, v, .8, fade(hex(0xFF781E), hex(0xFFE678), s->sun), clamp(2 * s->sun, 0, 1) * clear, 1);
+        gleam(s, x, v, 3, 2, hex(0x5A320A), .6 * clear);
+    }
+    const double drift = way + .12 * s->time;
+    for (double n = floor((drift + s->left) / 7) - 1; n <= (drift + s->right) / 7; n++)
+        if (chance(s->seed, whole(n), 210) < .55 + .4 * s->rain)
+            disc(s, n * 7 - drift + 4 * chance(s->seed, whole(n), 211), 4.5 + .6 * chance(s->seed, whole(n), 212), .7 + .6 * chance(s->seed, whole(n), 213),
+                 fade(s->low, day(s, 0xFFFFFF, 1), .6), .7, .5);
+}
+
+/* ---- the car, seen from the side ---- */
+
+enum { TOWN, FIELDS, FOREST, COAST, BRIDGE, TUNNEL, LEGS };
+enum { NOTHING, TRAIN, PLANE, BALLOON, METEOR };
+
+/* A part of a layer that moves by `p` for every unit the car does belongs to the leg which begins there. All layers meet at the car. */
+static int leg_at(const struct drive *d, double x, double p)
+{
+    int kind = d->leg[0].kind;
+    for (int i = 1; i < d->legs; i++)
+        if (p * (d->s - d->leg[i].from) + x - d->at > 0)
+            kind = d->leg[i].kind;
+    return kind;
+}
+static double leg_share(const struct drive *d, double x, double p, unsigned kinds, double soft)
+{
+    double sum = 0, here = 1;
+    for (int i = 0; i < d->legs; i++) {
+        const double next = i + 1 < d->legs ? clamp((p * (d->s - d->leg[i + 1].from) + x - d->at) / soft + .5, 0, 1) : 0;
+        sum += (kinds >> d->leg[i].kind & 1) * (here - next);
+        here = next;
+    }
+    return clamp(sum, 0, 1);
+}
+
+/* The same colors for every place where a layer shows one of these kinds. */
+static void every_leg(struct scene *s, fill *f, double p, unsigned kinds, double soft, double v0, double v1, double a)
+{
+    const struct drive *d = &s->drive;
+    for (int i = 0; i < d->legs; i++)
+        if (kinds >> d->leg[i].kind & 1) {
+            const double x0 = i ? d->at + p * (d->leg[i].from - d->s) - soft / 2 : -1e9;
+            int last = i;
+            while (last + 1 < d->legs && kinds >> d->leg[last + 1].kind & 1)
+                last++;
+            every(s, f, x0, last + 1 < d->legs ? d->at + p * (d->leg[last + 1].from - d->s) + soft / 2 : 1e9, v0, v1, a);
+            i = last;
+        }
+}
+
+static void more_road(struct scene *s)
+{
+    struct drive *d = &s->drive;
+    while (d->legs > 2 && d->leg[1].from < d->s - 150) {
+        memmove(d->leg, d->leg + 1, sizeof d->leg - sizeof *d->leg);
+        d->legs--;
+    }
+    while (d->legs < 8 && d->leg[d->legs - 1].from < d->s + 150) {
+        const struct leg last = d->leg[d->legs - 1];
+        int kind = (int)(LEGS * roll(s)), known = 1;
+        while (known) {
+            known = kind == TUNNEL && last.kind == BRIDGE;
+            for (int i = d->legs > 3 ? d->legs - 3 : 0; i < d->legs; i++)
+                known |= d->leg[i].kind == kind;
+            kind = known ? (kind + 1) % LEGS : kind;
+        }
+        d->leg[d->legs++] = (struct leg){last.from + (last.kind == TUNNEL ? 70 : last.kind == BRIDGE ? 120 : 190) * (.8 + .6 * roll(s)), kind};
+    }
+}
+
+static void begin_drive(struct scene *s)
+{
+    struct drive *d = &s->drive;
+    *d = (struct drive){.v = 5, .factor = 1, .change = 5, .next = 3, .stop = 50 + 60 * roll(s), .red = 1, .wonder = 40 + 60 * roll(s), .legs = 1};
+    d->leg[0] = (struct leg){-90 * roll(s), (int)(LEGS * roll(s))};
+    more_road(s);
+}
+
+static void drive_tick(struct scene *s, double dt)
+{
+    static const double usual[LEGS] = {4.6, 7, 6, 7, 6.6, 6.6};
+    struct drive *d = &s->drive;
+    const double much = s->e->look.value[V4E_DENSITY];
+    more_road(s);
+    if ((d->change -= dt) < 0) {
+        d->factor = .72 + .5 * roll(s);
+        d->change = 4 + 9 * roll(s);
+    }
+    double want = usual[leg_at(d, d->at, 1)] * d->factor;
+    const double far = d->stop - d->s - 6.6;  /* from the nose to the line */
+    if (far < -14) {
+        d->stop = d->s + 70 + 170 * roll(s);
+        d->red = roll(s) < .75;
+        d->wait = 2.5 + 3.5 * roll(s);
+    }
+    const int there = leg_at(d, d->at + d->stop - d->s, 1);
+    if (far > 14 && (there == TUNNEL || there == BRIDGE))  /* no traffic lights there */
+        d->stop += 25;
+    if (d->red && far > -1.5) {
+        want = least(want, sqrt(4.6 * most(0, far)));
+        if (d->v < .15 && far < 1.5 && (d->wait -= dt) < 0)
+            d->red = 0;
+    }
+    d->a += (clamp((want - d->v) * 1.6, -5, 2.4) - d->a) * least(1, 5 * dt);
+    d->v = most(0, d->v + d->a * dt);
+    d->s += d->v * dt;
+    d->sway += ((d->a * .085 - d->pitch) * 60 - 5 * d->sway) * dt;  /* a spring that overshoots a little */
+    d->pitch += d->sway * dt;
+    d->brake += ((d->a < -.8 || d->v < .2) - d->brake) * least(1, 8 * dt);
+
+    d->at = width_of(&s->screen[0].box) / s->screen[0].unit < 16 ? 0 : -3;
+    const double edge = least(WIDEST, most(s->right, -s->left)) + 6;
+    if ((d->next -= dt) < 0 && much > 0) {
+        d->next = (2 + 9 * roll(s)) / (.2 + 1.3 * much);
+        if (d->others < (int)(sizeof d->other / sizeof *d->other)) {
+            const uint32_t count = s->e->look.count;
+            const struct rgb paint = s->e->color[(uint32_t)(roll(s) * count) % count];
+            const int comes = roll(s) < .7;
+            const double speed = roll(s);
+            d->other[d->others++] = (struct other){comes ? edge : -edge, comes ? -6 - 3 * speed : d->v + 1.6 + 1.6 * speed, paint, roll(s) < .22};
+        }
+    }
+    for (int i = 0; i < d->others; i++) {
+        struct other *o = &d->other[i];
+        o->x += (o->v - d->v) * dt;
+        if (fabs(o->x) > edge + 1)
+            *o-- = d->other[--d->others], i--;
+    }
+    if (d->rare.kind) {
+        d->rare.age += dt;
+        d->rare.x += (d->rare.v - (d->rare.kind == TRAIN ? .5 : .03) * d->v) * dt;
+        if (d->rare.age > 90 || fabs(d->rare.x) > edge + 40)
+            d->rare.kind = NOTHING;
+    } else if ((d->wonder -= dt) < 0) {  /* something one does not see every minute */
+        const int leg = leg_at(d, d->at, 1), dark = s->night > .5, open = s->rain < .3;
+        const double which = roll(s), way = roll(s) < .5 ? -1 : 1;
+        d->wonder = (50 + 130 * roll(s)) / (.4 + 1.2 * much);
+        d->rare.age = 0;
+        d->rare.y = roll(s);
+        d->rare.v = 0;
+        if (which < .45 && leg != TUNNEL && leg != TOWN)
+            d->rare.kind = TRAIN, d->rare.v = way > 0 ? 7 : -3, d->rare.x = way > 0 ? -edge - 34 : edge + 34;
+        else if (which < .7 && open)
+            d->rare.kind = PLANE, d->rare.v = 2.2 * way, d->rare.x = -way * edge;
+        else if (open)
+            d->rare.kind = dark ? METEOR : BALLOON, d->rare.v = dark ? 0 : -.35, d->rare.x = dark ? -6 + 14 * roll(s) : s->right * .8;
+    }
+}
+
+static void paint_far(const struct scene *s, const struct shape *p, double x, double v, struct rgb *c)
+{
+    const struct drive *d = &s->drive;
+    const double sea = leg_share(d, x, .12, 1u << COAST | 1u << BRIDGE, 5), town = leg_share(d, x, .12, 1u << TOWN | 1u << TUNNEL, 5);
+    const double high = 2.1 + 1.9 * hill((.12 * d->s + x) * .22, s->seed + 1) * (1 - sea) * (1 - .6 * town) - .9 * sea;
+    (void)p;
+    *c = fade(*c, fade(s->low, day(s, 0x285F69, 1), .75), high - v + .5);
+}
+static void paint_water(const struct scene *s, const struct shape *p, double x, double v, struct rgb *c)
+{
+    const struct drive *d = &s->drive;
+    const double k = leg_share(d, x, .5, 1u << COAST | 1u << BRIDGE, 4) * clamp(3.25 - v, 0, 1);
+    (void)p;
+    if (k <= 0)
+        return;
+    *c = fade(*c, day(s, 0x005F96, 1), k);
+    *c = fade(*c, fade(day(s, 0x96E1EB, 1), s->low, .3), k * clamp(4 * noise(.7 * x + .1 * d->s, 1.3 * v, .8 * s->time, s->seed) - 2.5, 0, 1));
+}
+static void paint_fields(const struct scene *s, const struct shape *p, double x, double v, struct rgb *c)
+{
+    const struct drive *d = &s->drive;
+    const double k = leg_share(d, x, .45, 1u << FIELDS, 3);
+    (void)p;
+    if (k > 0)
+        *c = fade(*c, day(s, 0x46961E, 1), k * clamp(2.2 + hill((.45 * d->s + x) * .3, s->seed + 2) - v, 0, 1));
+}
+static void paint_shade(const struct scene *s, const struct shape *p, double x, double v, struct rgb *c)
+{
+    (void)p;
+    *c = fade(*c, day(s, 0x062A10, 1), leg_share(&s->drive, x, .7, 1u << FOREST, 3) * (fabs(v - 2.4) > 1.2 ? .85 : .35));
+}
+static void paint_leaves(const struct scene *s, const struct shape *p, double x, double v, struct rgb *c)
+{
+    const struct drive *d = &s->drive;
+    const double leaf = noise(.55 * x + .4 * d->s, .8 * v, .5 * s->time, s->seed + 3);
+    (void)p;
+    *c = fade(*c, fade(day(s, 0x0A3C12, 1), day(s, 0x5AAA28, 1), 2.2 * leaf - .6), leg_share(d, x, .7, 1u << FOREST, 3) * clamp(v - 3.3, 0, 1));
+}
+static void paint_ground(const struct scene *s, const struct shape *p, double x, double v, struct rgb *c)
+{
+    static const uint32_t ground[LEGS] = {0x4A4846, 0x3C6E19, 0x123210, 0xC8A55F, 0x2D2D37, 0x1E1814};
+    const struct drive *d = &s->drive;
+    (void)p;
+    *c = fade(*c, day(s, ground[leg_at(d, x, 1)], 1), part(v, .55, 1.5, 1));
+}
+static void paint_bridge(const struct scene *s, const struct shape *p, double x, double v, struct rgb *c)
+{
+    const struct drive *d = &s->drive;
+    (void)p;
+    const double k = leg_share(d, x, 1, 1u << BRIDGE, .6), u = wrap((d->s + x) / 26), cable = 1.9 + 3.3 * (2 * u - 1) * (2 * u - 1);  /* it hangs from tower to tower */
+    *c = fade(*c, day(s, 0xE13C19, .7), .7 * k * part(v, 1.1, 1.6, 1));
+    *c = fade(*c, fade(day(s, 0xE13C19, 1), hex(0xFF963C), .55 * s->night), k * clamp(.85 - .8 * fabs(v - cable), 0, 1));
+    *c = fade(*c, day(s, 0xE13C19, 1), k * clamp(1.1 - 26 * least(u, 1 - u), 0, 1));
+}
+static void paint_road(const struct scene *s, const struct shape *p, double x, double v, struct rgb *c)
+{
+    (void)p, (void)x;
+    *c = fade(*c, day(s, 0x282932, 1), .9 * part(v, -9, 1.35, 1));
+}
+static void paint_tunnel(const struct scene *s, const struct shape *p, double x, double v, struct rgb *c)
+{
+    const double k = leg_share(&s->drive, x, 1, 1u << TUNNEL, 1);
+    (void)p;
+    if (k <= 0)
+        return;
+    *c = fade(*c, hex(0x1A110C), k * clamp(v - 1.2, 0, 1));
+    *c = fade(*c, hex(0x342214), k * part(v, 2.4, 3.2, 1));
+    *c = fade(*c, hex(0x16110F), .7 * k * clamp(1.5 - v, 0, 1));
+}
+
+/* Walks over the things of a layer that stand `wide` apart and are in the picture. */
+#define EACH_SLOT(n, x, s, p, wide, more) \
+    for (double n = floor(((p) * (s)->drive.s + (s)->left - (more)) / (wide)), x; x = n * (wide) - (p) * (s)->drive.s, x < (s)->right + (more); n++)
+#define PICK(n, what) chance(s->seed, whole(n), what)
+
+static void draw_car(struct scene *s, double x, double v, struct rgb paint, double light, double lift, double nose, double wheel, double dark, int lorry)
+{
+    /* A body of six keys, a dark window, two wheels; the light on it is `light`. `nose`: how far it is up in front */
+#define LIFT(at) (v + lift + nose * (at) / 3)
+    const struct rgb warm = fade(dim(paint, .5 + .5 * (1 - dark)), (struct rgb){least(1, paint.r + .25), least(1, paint.g + .15), least(1, paint.b + .05)}, .75 * light);
+    box(s, x - 3.4, v + .1, x + 3.4, v + .75, hex(0x040406), .75);
+    if (lorry)
+        box(s, x - 3, LIFT(-1) + 1.4, x + 1.6, LIFT(0) + 4.1, warm, 1);
+    else
+        box(s, x - 2, LIFT(-1) + 2.4, x + 1.9, LIFT(0) + 3.42, dim(warm, .8), 1);
+    if (!lorry)
+        box(s, x - 1.3, LIFT(-1) + 2.3, x + 1.1, LIFT(0) + 3.4, plus(fade(hex(0x080E1A), hex(0x1E222E), dark), hex(0xFFBE64), .35 * light), 1);
+    for (int i = -3; i < 3; i++) {
+        box(s, x + i, LIFT(i + .5) + 1.45, x + i + 1, LIFT(i + .5) + 2.45, warm, 1);
+        box(s, x + i, v + .8, x + i + 1, LIFT(i + .5) + 1.5, dim(warm, .28), 1);
+    }
+    for (int i = -1; i < 2; i += 2) {
+        disc(s, x + 2 * i, v + .95, .95, hex(0x060608), 1, 1);
+        disc(s, x + 2 * i, v + .95, .7, hex(0x787C87), .5 + .4 * light, 1);
+        disc(s, x + 2 * i + .5 * cos(wheel), v + .95 - .5 * sin(wheel), .45, hex(0xE1E6F0), .9, 1);
+    }
+#undef LIFT
+}
+
+static void draw_side(struct scene *s, double ahead)
+{
+    struct drive *d = &s->drive;
+    const struct drive kept = *d;  /* the moment between two steps */
+    const struct rgb warm = hex(0xFFAA50), white = hex(0xFFF5CD);
+    d->s += d->v * ahead;
+    for (int i = 0; i < d->others; i++)
+        d->other[i].x += (d->other[i].v - d->v) * ahead;
+    d->rare.x += (d->rare.v - (d->rare.kind == TRAIN ? .5 : .03) * d->v) * ahead;
+
+    draw_sky(s, .05 * d->s);
+    const double inside = leg_share(d, d->at, 1, 1u << TUNNEL, 2), dark = most(s->night, inside);
+    if (d->rare.kind == PLANE) {
+        const double x = d->rare.x, v = 4.2 + .8 * d->rare.y;
+        box(s, x - .8, v - .3, x + .8, v + .3, day(s, 0xF0F0F5, 1), .8);
+        gleam(s, x, v, .8, .8, hex(0xFF2814), pow(wave01(s->time * .9), 4));
+        for (int i = 1; i < 5 && !s->night; i++)
+            box(s, x - (d->rare.v > 0 ? 1.3 : -1.3) * i - .7, v - .2, x - (d->rare.v > 0 ? 1.3 : -1.3) * i + .7, v + .2, hex(0xE6EBF5), .5 - .1 * i);
+    } else if (d->rare.kind == BALLOON) {
+        const double x = d->rare.x, v = 3.9 + .5 * sin(.3 * s->time);
+        disc(s, x, v, 1.25, day(s, 0xFF5014, 1), 1, 1);
+        box(s, x - .4, v - 1.2, x + .4, v + 1.2, day(s, 0xFFDC28, 1), 1);
+        box(s, x - .4, v - 2.1, x + .4, v - 1.6, day(s, 0x78461E, 1), 1);
+    } else if (d->rare.kind == METEOR && d->rare.age < 1.6) {
+        const double u = d->rare.age / 1.6, x = d->rare.x + 9 * u, v = 5.3 - 2 * u;
+        line(s, x - 3 * smooth(3 * u), v + .7 * smooth(3 * u), x, v, .7, hex(0xDCE6FF), 1 - u * u);
+    }
+    every(s, paint_far, ALL, -1e9, 4.6, 1);
+    EACH_SLOT(n, x, s, .2, 1.9, 2)
+        if (leg_at(d, x, .2) == TOWN && PICK(n, 220) < .7) {
+            const double high = 2.2 + 2.4 * PICK(n, 221);
+            box(s, x, 1, x + 1.5, high, fade(s->low, day(s, 0x464B64, 1), .7), 1);
+            box(s, x + .2, high - 1.4, x + 1.1, high - .5, hex(0xFFBE5A), .5 * s->night * (PICK(n, 222) < .6));
+        }
+    every_leg(s, paint_water, .5, 1u << COAST | 1u << BRIDGE, 4, -1e9, 3.25, 1);
+    EACH_SLOT(n, x, s, .16, 13, 2)
+        if ((leg_at(d, x, .16) == COAST || leg_at(d, x, .16) == BRIDGE) && PICK(n, 223) < .6) {  /* a sailing boat */
+            box(s, x - .5, 2.5, x + .5, 4, day(s, 0xFAFAF5, .9), .9);
+            box(s, x - .9, 2, x + .9, 2.6, day(s, 0xBE3C28, 1), 1);
+        }
+    every_leg(s, paint_fields, .45, 1u << FIELDS, 3, -1e9, 3.2, 1);
+    if (d->rare.kind == TRAIN)
+        for (int i = 0; i < 30; i++) {
+            const double x = d->rare.x - 15 + i, there = leg_share(d, x, 1, 1u << TUNNEL, 1);
+            box(s, x + .06 * (i % 5 == 0), 1.5, x + 1 - .06 * (i % 5 == 4), 2.6, i % 5 == 0 ? day(s, 0x28283C, 1) : fade(day(s, 0xC8D2DC, 1), hex(0xFFD282), .8 * s->night), 1 - there);
+            box(s, x, 2.5, x + 1, 3, day(s, 0xB41E28, 1), .8 * (1 - there));
+        }
+    EACH_SLOT(n, x, s, .45, 8.5, 3) {
+        if (leg_at(d, x, .45) != FIELDS)
+            continue;
+        if (PICK(n, 224) < .4) {
+            const double turn = 1.9 * s->time + 6 * PICK(n, 225);
+            line(s, x, 1.6, x, 4.2, .5, day(s, 0xE1E6EB, 1), 1);
+            for (int i = 0; i < 3; i++)
+                line(s, x, 4.2, x + 1.7 * cos(turn + i * 2.0944), 4.2 + 1.7 * sin(turn + i * 2.0944), .5, day(s, 0xF5F5FA, 1), 1);
+        } else {
+            box(s, x - .2, 1.3, x + .2, 2.6, day(s, 0x5A3719, 1), 1);
+            disc(s, x, 3.1, 1.2, day(s, 0x1E7819, 1), 1, 1);
+        }
+    }
+    static const uint32_t walls[] = {0xD23C19, 0xE69628, 0xC8BEAA, 0xC83C5A, 0x3C8278};
+    EACH_SLOT(n, x, s, .5, 4.6, 5) {
+        if (leg_at(d, x + 2, .5) != TOWN)
+            continue;
+        const double wide = 3.2 + 1.2 * PICK(n, 226), high = 2.9 + 1.9 * PICK(n, 227);
+        box(s, x, .8, x + wide, high, day(s, walls[(int)(5 * PICK(n, 228))], .85), 1);
+        box(s, x - .1, high - .25, x + wide + .1, high + .35, day(s, 0x6E2823, 1), 1);
+        for (int i = 0; i < 4; i++)
+            if (1.35 * (i >> 1) + 2.2 < high)
+                box(s, x + .5 + 1.5 * (i & 1), 1.5 + 1.35 * (i >> 1), x + 1.4 + 1.5 * (i & 1), 2.4 + 1.35 * (i >> 1),
+                    fade(day(s, 0x19233C, 1), hex(0xFFBE46), s->night * (chance(hash(s->seed, whole(n), 229), (uint64_t)i, 0) < .65)), 1);
+    }
+    every_leg(s, paint_shade, .7, 1u << FOREST, 3, ALL, 1);
+    EACH_SLOT(n, x, s, .7, 3.7, 2)
+        if (leg_at(d, x, .7) == FOREST)
+            box(s, x - .35, .8, x + .35 + .3 * PICK(n, 230), 4.4, day(s, 0x5F3A1C, 1), .9);
+    every_leg(s, paint_leaves, .7, 1u << FOREST, 3, 3.3, 1e9, 1);
+    every(s, paint_ground, ALL, .05, 2, 1);
+    every_leg(s, paint_bridge, 1, 1u << BRIDGE, .6, ALL, 1);
+
+    EACH_SLOT(n, x, s, 1, 11.3, 6) {
+        const int leg = leg_at(d, x, 1);
+        if (leg != TOWN && leg != BRIDGE && leg != COAST && !(leg == FIELDS && PICK(n, 231) < .3))
+            continue;
+        box(s, x - .2, .9, x + .2, 4.7, day(s, 0x787882, .8), 1);
+        box(s, x - .7, 4.5, x + .7, 5.3, fade(day(s, 0x96969B, 1), hex(0xFFD796), s->night), 1);
+        add_lamp(s, x, s->night, warm);
+    }
+    EACH_SLOT(n, x, s, 1, 9.1, 3) {
+        const int leg = leg_at(d, x, 1);
+        if (leg == COAST && PICK(n, 232) < .5) {  /* a palm */
+            line(s, x, .9, x + .6, 3.6, .6, day(s, 0x82552D, 1), 1);
+            for (int i = 0; i < 5; i++) {
+                const double a = -.35 + .96 * i;
+                line(s, x + .6, 3.7, x + .6 + 1.7 * cos(a), 3.7 + 1.1 * sin(a) + .25 * sin(1.3 * s->time + n), .6, day(s, 0x198C32, 1), 1);
+            }
+        } else if (leg == FIELDS && PICK(n, 232) < .7)
+            disc(s, x, 1.2, .7, day(s, 0x287D1E, 1), 1, 1);
+    }
+    every(s, paint_road, ALL, -1e9, 1.85, 1);
+    EACH_SLOT(n, x, s, 1, 5.4, 3)
+        box(s, x, -.45, x + 2.3, .35, day(s, 0x96968C, 1 + .8 * s->night), .85);
+
+    const double stop = d->at + d->stop - d->s, glare = d->red ? 4.95 : 3.85;
+    if (fabs(stop) < WIDEST) {
+        const struct rgb c = hex(d->red ? 0xFF0A00 : 0x00E63C);
+        box(s, stop - .25, .9, stop + .25, 3.6, day(s, 0x5A5A5F, 1), 1);
+        box(s, stop - .7, 3.3, stop + .7, 5.4, hex(0x08080A), 1);
+        box(s, stop - .6, glare - .5, stop + .6, glare + .5, c, 1);
+        gleam(s, stop, glare, 1.6, 1.2, c, .35);
+    }
+    every_leg(s, paint_tunnel, 1, 1u << TUNNEL, 1, ALL, 1);
+    for (int i = 1; i < d->legs; i++)
+        if (d->leg[i].kind == TUNNEL || d->leg[i - 1].kind == TUNNEL) {
+            const double x = d->at + d->leg[i].from - d->s;
+            box(s, x - .6, .9, x + .6, 5.6, day(s, 0x968C7D, 1), 1);
+        }
+    EACH_SLOT(n, x, s, 1, 7.5, 5)
+        if (leg_at(d, x - 2, 1) == TUNNEL && leg_at(d, x + 2, 1) == TUNNEL) {
+            box(s, x - .8, 4.4, x + .8, 5.5, hex(0xFF8C1E), 1);
+            add_lamp(s, x, 1, hex(0xFF8C32));
+        }
+    double light = 0;
+    for (int i = 0; i < s->lamps; i++) {
+        gleam(s, s->lamp[i].x, 4.7, 2, 1.6, s->lamp[i].c, .45 * s->lamp[i].power);
+        gleam(s, s->lamp[i].x, .3, 2.2, 1.2, s->lamp[i].c, (.3 + .25 * s->wet) * s->lamp[i].power);
+        light = most(light, s->lamp[i].power * bump(s->lamp[i].x - d->at, 1.7));
+    }
+
+    for (int i = 0; i < d->others; i++) {  /* on the farther lane, so behind the car */
+        const struct other *o = &d->other[i];
+        const double way = o->v > 0 ? 1 : -1, half = o->lorry ? 4.2 : 2.6, x = d->at + o->x, k = .35 + .65 * (1 - dark);
+        box(s, x - half, 1.5, x + half, o->lorry ? 4.1 : 2.5, dim(o->paint, k), 1);
+        if (!o->lorry)
+            box(s, x - 1.3, 2.4, x + 1.3, 3.2, dim(o->paint, .6 * k), 1);
+        disc(s, x - half + .9, 1.2, .5, hex(0x0C0C0E), 1, 1);
+        disc(s, x + half - .9, 1.2, .5, hex(0x0C0C0E), 1, 1);
+        box(s, x + way * half - .45, 1.5, x + way * half + .45, 2.4, hex(0xFFFAE1), 1);
+        box(s, x - way * half - .4, 1.5, x - way * half + .4, 2.4, hex(0xC80A00), 1);
+        gleam(s, x + way * (half + 1.6), 1.5, 1.8, .8, white, .5 * dark);
+    }
+
+    const double hop = .05 * sin(2.1 * d->s) * least(1, d->v / 4);
+    draw_car(s, d->at, 0, unpack((uint32_t)s->e->look.value[V4E_PAINT]), light, hop, d->pitch, -.8 * d->s, dark, 0);
+    box(s, d->at + 2.5, 1.45 + hop + d->pitch, d->at + 3.4, 2.45 + hop + d->pitch, hex(0xFFFAE1), 1);
+    box(s, d->at - 3.4, 1.45 + hop - d->pitch, d->at - 2.6, 2.45 + hop - d->pitch, fade(hex(0x820500), hex(0xFF0A00), d->brake), 1);
+    gleam(s, d->at - 3.7, 1.6, 1.6, .9, hex(0xFF0000), .4 * d->brake);
+    for (int i = 0; i < 4; i++)
+        gleam(s, d->at + 4.3 + 1.7 * i, 1.4 + d->pitch * (1 + .5 * i), 1.4, .75, white, dark * (.75 - .18 * i));
+    if (s->rain > .02)
+        every(s, paint_rain, ALL, ALL, s->rain * (1 - inside));
+    s->mood = fade(fade(s->low, s->top, .35), hex(0x23170F), .8 * inside);
+    *d = kept;
+}
+
+/* What the scene throws on lights that show no picture. `flat`: such a light lies near, so it also sees the car itself. */
+static struct rgb cast(const struct scene *s, double x, int flat)
+{
+    const struct drive *d = &s->drive;
+    const double dark = most(s->night, leg_share(d, d->at, 1, 1u << TUNNEL, 2));
+    struct rgb c = dim(s->mood, .75);
+    for (int i = 0; i < s->lamps; i++)
+        c = plus(c, s->lamp[i].c, .6 * s->lamp[i].power * exp(-pow((x - s->lamp[i].x) / 2.8, 2)));
+    if (flat) {
+        c = plus(c, unpack((uint32_t)s->e->look.value[V4E_PAINT]), .35 * exp(-pow((x - d->at) / 2.6, 2)));
+        c = plus(c, hex(0xFFF5CD), .5 * dark * exp(-pow((x - d->at - 6) / 3, 2)));
+        c = plus(c, hex(0xFF0000), .8 * d->brake * exp(-pow((x - d->at + 4.5) / 2, 2)));
+    }
+    return c;
+}
+
+/* ---- where the lights are in the picture ---- */
+
+/* A field is a device with at least 16 lights of which some are inside and not only around its edge. */
+static void find_screens(struct scene *s, const struct v4e *e)
+{
+    int lights[V4E_DEVICES] = {0}, inner[V4E_DEVICES] = {0};
+    s->field = 0;
+    for (int i = 0; i < e->led_count; i++) {
+        const struct led *k = &e->led[i];
+        const struct box *b = &e->own[k->device];
+        if (k->zone < 0)
+            continue;
+        lights[k->device]++;
+        inner[k->device] += fabs(k->x - b->cx) < .3 * width_of(b) && fabs(k->y - b->cy) < .3 * height_of(b);
+    }
+    for (int i = 0; i < e->device_count; i++) {
+        const struct box *b = &e->own[i];
+        if (lights[i] < 16 || inner[i] * 12 < lights[i] || height_of(b) < 1.5 || width_of(b) < 2)
+            continue;
+        const double unit = least(height_of(b) / 5, width_of(b) / 7), pitch = sqrt((width_of(b) + 1) * (height_of(b) + 1) / lights[i]);
+        const struct screen one = {*b, unit, height_of(b) / 5, clamp(pitch / unit, .4, 3), 0, i};
+        int at = s->field++;
+        if (at && lights[i] > lights[s->screen[0].device]) {
+            s->screen[at] = s->screen[0];
+            at = 0;
+        }
+        s->screen[at] = one;
+    }
+    if (!s->field)
+        s->screen[0] = (struct screen){e->all, 1, 1, 1, 0, -1};
+    const struct screen *main = &s->screen[0];
+    s->left = clamp((e->desk[0] / KEY - main->box.cx) / main->unit, -WIDEST, -7);
+    s->right = clamp((e->desk[2] / KEY - main->box.cx) / main->unit, 7, WIDEST);
+}
+
+static void begin_scene(struct v4e *e, int view)
+{
+    struct scene *s = e->scene;
+    uint64_t moment;
+    memcpy(&moment, &e->last, sizeof moment);
+    memset(s, 0, sizeof *s);
+    s->e = e;
+    s->seed = hash((uint64_t)e->look.value[V4E_SEED], moment, 200);
+    s->began = 1;
+    s->view = view;
+    s->ticked = -TICK / 2;  /* so a frame rate that divides the steps never meets the edge of one */
+    find_screens(s, e);
+    s->stamp = e->layout_total;
+    s->hour = 24 * roll(s);
+    s->raining = roll(s) < .15;
+    s->turn = 30 + 90 * roll(s);
+    s->rain = s->wet = e->look.value[V4E_WEATHER] == RAINY || (e->look.value[V4E_WEATHER] == ANY_WEATHER && s->raining);
+    begin_drive(s);
+}
+
+static void run_scene(struct v4e *e, double passed)
+{
+    struct scene *s = e->scene;
+    const int view = (int)e->look.value[V4E_VIEW];
+    if (!s->began || s->view != view)
+        begin_scene(e, view);
+    if (s->stamp != e->layout_total) {
+        find_screens(s, e);
+        s->stamp = e->layout_total;
+    }
+    s->time += least(SKIP, passed * e->look.value[V4E_PACE]);
+    for (; s->ticked + TICK <= s->time; s->ticked += TICK) {
+        weather_tick(s, TICK);
+        set_sky(s);
+        drive_tick(s, TICK);
+    }
+    set_sky(s);
+    s->shapes = 0;
+    draw_side(s, s->time - s->ticked);
+}
+
+static struct rgb scene(const struct frame *f, const struct spot *k)
+{
+    const struct scene *s = f->e->scene;
+    const struct screen *main = &s->screen[0], *mine = NULL;
+    const int own = f->stage != &f->e->all;
+    for (int i = 0; i < s->field && !mine; i++) {
+        const struct box *b = &s->screen[i].box;
+        if (own ? s->screen[i].device == k->led->device : k->x >= b->left - .75 && k->x <= b->right + .75 && k->y >= b->top - .75 && k->y <= b->bottom + .75)
+            mine = &s->screen[i];
+    }
+    if (!mine || k->led->alone) {
+        const double x = (k->led->x - (own ? f->stage->cx : main->box.cx)) / main->unit;
+        return cast(s, clamp(x, s->left, s->right), !k->led->alone);
+    }
+    const double x = own ? (k->x - mine->box.cx) / mine->unit : (k->x - main->box.cx) / main->unit;
+    return shown(s, clamp(x, s->left, s->right), (mine->box.bottom - k->y) / mine->high, own ? mine->grain : most(mine->grain, main->grain));
+}

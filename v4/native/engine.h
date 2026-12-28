@@ -13,7 +13,7 @@
  * mask of lights (v4e_overlay) do the rest. Keys, touches and sound reach every layer.
  *
  * It makes no system calls, reads no clock and allocates only in v4e_create. The same calls give
- * the same bytes. Any value is safe: numbers out of range are clamped, numbers that are not finite
+ * the same bytes. Scenes (scenes.h) take another course for every time at which they begin. Any value is safe: numbers out of range are clamped, numbers that are not finite
  * become the default, and an unknown pattern becomes pattern 0. One engine belongs to one thread.
  *
  * Positions are millimetres on the desk, x to the right and y toward the user. Patterns see only
@@ -84,7 +84,8 @@ enum v4e_parameter_id {
     V4E_SPEED, V4E_THICKNESS, V4E_CRESTS, V4E_SHARPNESS, V4E_STRENGTH, V4E_DAMPING, V4E_DECAY,
     V4E_INTENSITY, V4E_EDGES, V4E_REFLECTION, V4E_COLOR_BY,
     V4E_GAIN, V4E_ATTACK, V4E_RELEASE, V4E_FLOOR, V4E_AUTO_GAIN, V4E_SENSITIVITY,
-    V4E_BACKGROUND, V4E_SEED, V4E_ROOM, V4E_PARAMETERS
+    V4E_BACKGROUND, V4E_SEED, V4E_ROOM,
+    V4E_VIEW, V4E_PACE, V4E_HOUR, V4E_WEATHER, V4E_PAINT, V4E_PARAMETERS
 };
 enum v4e_kind { V4E_NUMBER, V4E_SWITCH, V4E_CHOICE, V4E_COLOR, V4E_WHOLE };
 enum v4e_reacts { V4E_TO_NOTHING, V4E_TO_KEYS, V4E_TO_SOUND };
