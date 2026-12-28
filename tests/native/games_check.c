@@ -319,7 +319,7 @@ static void snake_rules(int games)
 
 static void wall_rules(int games)
 {
-    int ghosts = 0, inside_ = 0, out = 0, wrong_end = 0, cleared = 0, longest = 0;
+    int ghosts = 0, through = 0, inside_ = 0, out = 0, wrong_end = 0, cleared = 0, longest = 0;
     long bricks = 0;
     double *all = calloc((size_t)games, sizeof *all);
     char text[300];
@@ -340,10 +340,14 @@ static void wall_rules(int games)
                 if (!was.brick[c] || w->brick[c])
                     continue;
                 broke++;
-                int near = 0;
+                int near = 0, turned_ = 0;
                 for (int i = 0; i < BALLS; i++)
-                    near |= was.flying[i] && fabs(w->ball[i].x - c % w->wide) <= .51 && fabs(w->ball[i].y - c / w->wide) <= .81;
+                    if (was.flying[i] && fabs(w->ball[i].x - c % w->wide) <= .51 && fabs(w->ball[i].y - c / w->wide) <= .81) {
+                        near = 1;
+                        turned_ |= w->ball[i].vx * was.ball[i].vx < 0 || w->ball[i].vy * was.ball[i].vy < 0;
+                    }
                 ghosts += !near;
+                through += near && !turned_;
             }
             for (int i = 0; i < BALLS; i++) {
                 const struct ball *b = &w->ball[i];
@@ -369,8 +373,8 @@ static void wall_rules(int games)
         while (w->end == 1)
             next_moment(e, g, w);
     }
-    snprintf(text, sizeof text, "wall: %d games, %ld bricks: %d broke without a ball at them, %d times a ball in a brick that stands, %d times outside or too fast", games, bricks, ghosts, inside_, out);
-    judge(!ghosts && !inside_ && !out, text);
+    snprintf(text, sizeof text, "wall: %d games, %ld bricks: %d broke without a ball at them, %d didn't turn it back, %d times a ball in a brick that stands, %d times outside or too fast", games, bricks, ghosts, through, inside_, out);
+    judge(!ghosts && !through && !inside_ && !out, text);
     snprintf(text, sizeof text, "wall: %d ends without a reason; %.1f walls broken in a game; the longest without a brick %.0f s", wrong_end, (double)cleared / games, longest * BEAT);
     judge(!wrong_end && cleared >= games && longest * BEAT <= 45, text);
     lengths("wall", all, games);

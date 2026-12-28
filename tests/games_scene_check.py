@@ -16,7 +16,7 @@ Pass criteria, written before the first run. (games_check.py is about games that
     penalties a shoot-out ends exactly when it is decided, for the right side, in turns; 68 to 82 % go in (in real ones it is about 3 of 4)
     snake     it goes one cell at a time, never leaves the board or runs over itself, grows by what it ate, and dies only with no free cell beside its head;
               at most 15 % of the games end with a full board
-    wall      a brick goes only when a ball is at it, no ball is in a brick that stands, all stay on the board; lost only with the third ball, a wall is done only
+    wall      a brick goes only when a ball is at it, and turns the ball back; no ball is in a brick that stands, all stay on the board; lost only with the third ball, a wall is done only
               when it is empty, at least one in a game on the mean, and never more than 45 s without a brick
     rally     flights join and fall the same all the time; a good shot passes over the net and comes down once on the other half; points, the end (11, two ahead)
               and who serves (two each) are the referee's too
