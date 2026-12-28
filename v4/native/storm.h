@@ -64,7 +64,7 @@ struct bolt {
     uint8_t main[STORM_NODES];
     int lit;                      /* so many pieces are lit in this frame: */
     float lit_x[STORM_NODES], lit_y[STORM_NODES], lit_size[STORM_NODES], now[STORM_NODES];  /* keys, 1 / size^2, luminance */
-    struct { float left, right, top, bottom; } group[STORM_NODES / STORM_GROUP + 1];  /* how far the light of 16 pieces that grew one after the other reaches */
+    struct { float left, right, top, bottom, now; } group[STORM_NODES / STORM_GROUP + 1];  /* how far the light of 16 pieces that grew one after the other reaches, and the brightest */
     int bond_from[STORM_BONDS], bond_to[STORM_BONDS];
     float weight[STORM_BONDS], ease[STORM_BONDS], turn[STORM_BONDS];
     float field[STORM_CELLS];
@@ -142,9 +142,17 @@ static void storm_relax(struct bolt *b, int sweeps, int near)
             float *p = b->field + j * nx;
             const float *up = j ? p - nx : p + nx, *down = j < ny - 1 ? p + nx : p - nx;
             const uint8_t *state = b->state + j * nx;
-            for (int i = left + ((left + j + s) & 1); i < right; i += 2)
+            int i = left + ((left + j + s) & 1);
+            if (!i) {
+                if (state[0] == STORM_FREE)
+                    p[0] += 1.6f * (.25f * (p[1] + p[1] + up[0] + down[0]) - p[0]);
+                i = 2;
+            }
+            for (; i < right && i < nx - 1; i += 2)  /* without the two sides, as this is most of the work */
                 if (state[i] == STORM_FREE)
-                    p[i] += 1.6f * (.25f * (p[i ? i - 1 : 1] + p[i < nx - 1 ? i + 1 : nx - 2] + up[i] + down[i]) - p[i]);
+                    p[i] += 1.6f * (.25f * (p[i - 1] + p[i + 1] + up[i] + down[i]) - p[i]);
+            if (i < right && state[i] == STORM_FREE)
+                p[i] += 1.6f * (.25f * (p[nx - 2] + p[nx - 2] + up[i] + down[i]) - p[i]);
         }
 }
 
@@ -163,8 +171,8 @@ static int storm_step(struct bolt *b, int sweeps)
         b->bond_to[kept] = cell;
         b->ease[kept] = b->ease[n];
         b->turn[kept] = b->turn[n];
-        if (b->pulled[cell] == b->nodes) {
-            /* another bond leads there too: `pull` is known */
+        if (b->pulled[cell] == b->nodes || b->pulled[cell] == STORM_NODES + 1) {
+            /* another bond leads there too, or the end has not moved since: `pull` is known */
         } else if (late) {  /* the shortest way to the end, but through air that breaks here easily and there hardly, or it would be drawn with a ruler */
             const float dx = (float)(cell % b->nx - b->to % b->nx), dy = (float)(cell / b->nx - b->to / b->nx);
             const float air = (float)chance(b->id, (uint64_t)cell, 203), near = b->to < 0 ? fmaxf(0, b->field[cell]) : 1000 / (1 + dx * dx + dy * dy);
@@ -172,7 +180,7 @@ static int storm_step(struct bolt *b, int sweeps)
         } else {
             b->pull[cell] = powf(fmaxf(0, b->field[cell]), eta);
         }
-        b->pulled[cell] = b->nodes;
+        b->pulled[cell] = late && b->to >= 0 ? STORM_NODES + 1 : b->nodes;
         sum += b->pull[cell] * (late ? sqrtf(sqrtf(b->turn[n])) : b->turn[n] * b->ease[n]);
         b->weight[kept++] = sum;
     }
@@ -220,10 +228,11 @@ static void storm_aim(struct bolt *b, int from, int side, int to)
     b->head_y = to >= 0 ? to / nx - from / nx : side == 2 ? -1 : side == 3;
     if (to >= 0) {  /* two charges in the open: near the answer, so that a few sweeps get there */
         const double fx = from % nx, fy = from / nx, tx = to % nx, ty = to / nx, all = log(1 + 2 * hypot(fx - tx, fy - ty));
-        for (int n = 0; n < cells; n++) {
-            const double x = n % nx, y = n / nx;
-            b->field[n] = (float)clamp(.5 + .5 * (log(.5 + hypot(x - fx, y - fy)) - log(.5 + hypot(x - tx, y - ty))) / all, 0, 1);
-        }
+        for (int y = 0, n = 0; y < b->ny; y++)
+            for (int x = 0; x < nx; x++, n++) {
+                const double one = sqrt((x - fx) * (x - fx) + (y - fy) * (y - fy)), other = sqrt((x - tx) * (x - tx) + (y - ty) * (y - ty));
+                b->field[n] = (float)clamp(.5 + .5 * log((.5 + one) / (.5 + other)) / all, 0, 1);
+            }
         b->state[to] = STORM_GOAL;
         b->field[to] = 1;
     } else {
@@ -454,6 +463,7 @@ static void storm_lit(struct bolt *b, int node, double wide, double luminance)
     if (n % STORM_GROUP == 0) {
         b->group[g].left = b->group[g].top = 1e9f;
         b->group[g].right = b->group[g].bottom = -1e9f;
+        b->group[g].now = 0;
     }
     b->group[g].left = fminf(b->group[g].left, x - far);
     b->group[g].right = fmaxf(b->group[g].right, x + far);
@@ -463,6 +473,7 @@ static void storm_lit(struct bolt *b, int node, double wide, double luminance)
     b->lit_y[n] = y;
     b->lit_size[n] = (float)(1 / (wide * wide));
     b->now[n] = (float)luminance;
+    b->group[g].now = fmaxf(b->group[g].now, b->now[n]);
 }
 
 static void storm_shine(struct bolt *b, const struct storm_look *k, double now, double left)
@@ -613,17 +624,24 @@ static double storm_light(const struct storm *s, const struct storm_look *k, dou
                     best = fmax(best, c->now * near * near * near * near * cloudy);
             }
         } else if (b->kind) {
-            const float px = (float)x, py = (float)y, soft = (float)k->softness, sharp = 1 - soft, halo = .1f * soft;
+            const float px = (float)x, py = (float)y, soft = (float)k->softness, sharp = 1 - soft, halo = .1f * soft, full = 1.001f + halo;  /* no piece gives more than that */
             float most = 0;
             for (int g = 0; g * STORM_GROUP < b->lit; g++) {
-                if (px <= b->group[g].left || px >= b->group[g].right || py <= b->group[g].top || py >= b->group[g].bottom)
+                if (b->group[g].now * full <= most || px <= b->group[g].left || px >= b->group[g].right || py <= b->group[g].top || py >= b->group[g].bottom)
                     continue;
-                for (int n = g * STORM_GROUP; n < b->lit && n < (g + 1) * STORM_GROUP; n++) {
-                    const float dx = b->lit_x[n] - px, dy = b->lit_y[n] - py, far = (dx * dx + dy * dy) * b->lit_size[n];
-                    if (far >= HALO)
+                const int first = g * STORM_GROUP, pieces = b->lit - first < STORM_GROUP ? b->lit - first : STORM_GROUP;
+                float all[STORM_GROUP];
+                for (int n = 0; n < pieces; n++) {  /* by itself, so that the compiler takes several at once */
+                    const float dx = b->lit_x[first + n] - px, dy = b->lit_y[first + n] - py;
+                    all[n] = (dx * dx + dy * dy) * b->lit_size[first + n];
+                }
+                for (int n = 0; n < pieces; n++) {
+                    const float far = all[n], light = b->now[first + n];
+                    if (far >= HALO || light * full <= most)
                         continue;
-                    const float in = far < 1 ? 1 - far : 0, out = 1 - far / HALO, two = in * in;
-                    most = fmaxf(most, b->now[n] * (two * (sharp * two * two + soft) + halo * out * out));
+                    const float in = far < 1 ? 1 - far : 0, out = 1 - far / HALO, two = in * in, now = light * (two * (sharp * two * two + soft) + halo * out * out);
+                    if (now > most)
+                        most = now;
                 }
             }
             best = most;
