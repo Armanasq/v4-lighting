@@ -1,4 +1,4 @@
-"""How the chosen effect changes by itself or when something happens, under the name `H`: the "timeline" of its layer, see core/timelines.py. On the Studio
+"""How the chosen effect changes by itself or when something happens, under the name `W`: the "timeline" of its layer, see core/timelines.py. On the Studio
 page and on that of a device."""
 import copy
 import math

@@ -75,5 +75,7 @@ for path in modules:
                 wrong.append(f"{path.relative_to(ROOT)}: use give(), which dims it, in {line.strip()}")
     if parts[0] == "devices" and re.search(r"^class \w+\((base\.)?Light\)", text, re.M) and not re.search(r"belongs\(|^    feed\b|self\.feed", text, re.M):
         wrong.append(f"{path.relative_to(ROOT)}: nothing says what feeds its lights, see feed in devices/base.py")
+given = re.findall(r'setContextProperty\("(\w+)"', (ROOT / "v4/window/app.py").read_text(encoding="utf-8"))
+wrong += [f"v4/window/app.py: two parts of the window are called {name}, so pages get the wrong one" for name in sorted(set(given)) if given.count(name) > 1]
 print("\n".join(wrong) or f"Structure check: PASS, {len(modules)} modules")
 sys.exit(bool(wrong))
