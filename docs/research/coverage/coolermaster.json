@@ -4,6 +4,7 @@
  "own": [
   "2516:003b",
   "2516:003c",
+  "2516:004f",
   "2516:0065",
   "2516:0067",
   "2516:0069",
@@ -29,15 +30,15 @@
  "not yet": {
   "2516:0047": "One color only. OpenRGB and libcmmk disagree about its keys",
   "2516:0101": "Direct colors do nothing for two owners and work for a developer of OpenRGB (issue 2601). Missing: what differs between them",
-  "2516:0105": "Effects only, no colors from the computer. OpenRGB marks it as saving by itself, and no second source was found",
-  "2516:0107": "Effects only, no colors from the computer. OpenRGB marks it as saving by itself, and no second source was found",
-  "2516:0109": "Effects only, no colors from the computer. OpenRGB marks it as saving by itself, and no second source was found",
+  "2516:0105": "Stored, which one still picture allows. But OpenRGB, the only source, names no interface, and this app needs its number for the right to use it. Missing: that",
+  "2516:0107": "Stored, which one still picture allows. But OpenRGB, the only source, names no interface, and this app needs its number for the right to use it. Missing: that",
+  "2516:0109": "Stored, which one still picture allows. But OpenRGB, the only source, names no interface, and this app needs its number for the right to use it. Missing: that",
   "2516:0149": "Second generation, like the MK750 that this app lights. But OpenRGB, the only source, first sends it 42 and 43, of which it says \"No idea what it does\". Missing: what they do, or that its lights work without them",
   "2516:014b": "Second generation, like the MK750 that this app lights. But OpenRGB, the only source, first sends it 42 and 43, of which it says \"No idea what it does\". Missing: what they do, or that its lights work without them",
-  "2516:014d": "Graphics card. Only OpenRGB describes it, and how the lights are given back is not shown",
-  "2516:015b": "Graphics card. Only OpenRGB describes it, and how the lights are given back is not shown",
+  "2516:014d": "Graphics card. The messages for one color are known from OpenRGB, which marks it as not saving, but nobody has shown that. Whether such a light is to be added with \"Stored: not known\" is to be decided",
+  "2516:015b": "Graphics card. The messages for one color are known from OpenRGB, which marks it as not saving, but nobody has shown that. Whether such a light is to be added with \"Stored: not known\" is to be decided",
   "2516:015d": "Second generation, like the MK750 that this app lights. But OpenRGB, the only source, first sends it 42 and 43, of which it says \"No idea what it does\". Missing: what they do, or that its lights work without them",
-  "2516:01a9": "OpenRGB marks it as saving by itself, and no second source was found",
+  "2516:01a9": "Speaks like the monitors that this app lights. But OpenRGB, the only source, first sends 80 11, 80 0B 01 02 and 80 18 01 02 and does not say what they do. Missing: that, as it is a desk",
   "2516:01ab": "Second generation, like the MK750 that this app lights. But OpenRGB, the only source, first sends it 42 and 43, of which it says \"No idea what it does\". Missing: what they do, or that its lights work without them"
  },
  "blocked": {
@@ -50,7 +51,6 @@
  },
  "not possible": {},
  "unknown": {
-  "2516:004f": "RGB controller. It has no live colors: OpenRGB sets a stored effect and ends with 50 55, which saves, so each change would wear its memory. Missing: whether it shows a color without 50 55",
   "2516:1000": "Small ARGB controller. Only OpenRGB describes it, and nobody says whether its direct mode stores, nor how to give its own light back. One owner could tell: set a color, take the power away, look again",
   "2516:1011": "ARGB controller. Only OpenRGB describes it: its firmwares differ in what they take, and nobody says whether its direct mode stores, nor how to give its own light back. One owner could tell: set a color, take the power away, look again"
  }

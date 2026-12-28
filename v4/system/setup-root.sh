@@ -475,6 +475,8 @@ LIGHTS='
 3938 1162 01 aoc-1162         AOC AGON AMM700
 22d4 1503 01 glorious-1503    Glorious Model I
 2ea8 2125 01 zet-2125         ZET Blade Optical
+1044 7a30 00 gigabyte-7a30    Gigabyte AORUS C300 GLASS
+2516 004f 01 coolermaster-004fCooler Master RGB controller
 '
 # Razer devices that nobody here has tried, read the same way. The rule opens one of these interfaces only if it reports no
 # keys. A mouse has its lights on the interface that reports how it moves.

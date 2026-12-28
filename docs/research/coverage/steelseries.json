@@ -82,6 +82,6 @@
   "1038:1726": "OpenRGB sends four reports whose meaning is not known",
   "1038:172b": "OpenRGB sends four reports whose meaning is not known",
   "1038:1730": "The same command 05 00 has another layout in OpenRGB and in rivalcfg. Missing: which is right, from a recording. After OpenRGB lit a Rival 710 its clicks stopped (OpenRGB issue 2270)",
-  "1038:1830": "Only one source knows a color for it, and it does not say if the color is stored"
+  "1038:1830": "OpenRGB first sends 2D with zeros, and says itself that this command sets the speeds of the pointer. Missing: whether the light works without it, and whether a color is stored"
  }
 }

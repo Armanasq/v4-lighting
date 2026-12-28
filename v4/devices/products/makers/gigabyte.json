@@ -63,6 +63,14 @@
    "family": "gigabyte-aorus-m2",
    "proof": "written",
    "interface": 3
+  },
+  {
+   "id": "1044:7a30",
+   "name": "Gigabyte AORUS C300 GLASS",
+   "kind": "case",
+   "family": "gigabyte-case",
+   "proof": "written",
+   "interface": 0
   }
  ]
 }

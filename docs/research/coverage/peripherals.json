@@ -1,6 +1,6 @@
 {
  "brand": "Creative, Elgato, MSI, NZXT and Turtle Beach: mice, keyboards and other peripherals",
- "total": 13,
+ "total": 11,
  "own": [
   "041e:3256",
   "0db0:0b30",
@@ -8,16 +8,15 @@
   "10f5:503a",
   "1e71:2100"
  ],
- "blocked": {
-  "1462:1562": "MSI laptop with one light (64 bytes). OpenRGB marks it as saving by itself, and it has no live mode: each color would wear its memory",
-  "1462:1563": "MSI laptop with one light (64 bytes). OpenRGB marks it as saving by itself, and it has no live mode: each color would wear its memory",
-  "1462:1564": "MSI laptop with one light (64 bytes). OpenRGB marks it as saving by itself, and it has no live mode: each color would wear its memory",
-  "1462:1601": "MSI laptop MS-1565. OpenRGB marks it as saving by itself, and it has no live mode: each color would wear its memory"
- },
+ "blocked": {},
  "not possible": {
   "0fd9:0080": "Elgato Stream Deck MK.2. It has no lights but a picture on each key, sent as JPEG. OpenRGB draws one-colored pictures"
  },
  "unknown": {
+  "1462:1562": "Stored, which one still picture allows. But OpenRGB, the only source, names only the usage 00FF:01 and no interface, and this app needs its number for the right to use it. Missing: a list of its interfaces",
+  "1462:1563": "Stored, which one still picture allows. But OpenRGB, the only source, names only the usage 00FF:01 and no interface, and this app needs its number for the right to use it. Missing: a list of its interfaces",
+  "1462:1564": "Stored, which one still picture allows. But OpenRGB, the only source, names only the usage 00FF:01 and no interface, and this app needs its number for the right to use it. Missing: a list of its interfaces",
+  "1462:1601": "Stored, which one still picture allows. But OpenRGB, the only source, names only the usage 00FF:01 and no interface, and this app needs its number for the right to use it. Missing: a list of its interfaces",
   "1770:ff00": "MSI laptop with three zones. OpenRGB and MSIKLM agree on the 8 bytes (feature 01 02 40 zone red green blue EC), but both open whatever interface comes first. OpenRGB always writes zones 1 to 7; on a GT72VR the zones 4 to 7 stall the endpoint until it is opened again, and a color only shows after a report that also sets the mode (github.com/jutreuter/msikey, HARDWARE.md). Missing: which interface it is, whether that also reports keys, and which laptops have which zones"
  }
 }

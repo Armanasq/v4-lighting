@@ -26,6 +26,14 @@
    ]
   },
   {
+   "id": "2516:004f",
+   "name": "Cooler Master RGB controller",
+   "kind": "strip",
+   "family": "coolermaster-rgb",
+   "proof": "written",
+   "interface": 1
+  },
+  {
    "id": "2516:0065",
    "name": "Cooler Master MM530",
    "kind": "mouse",

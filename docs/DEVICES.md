@@ -6,7 +6,7 @@
 simulated devices only. If you have one, [telling us what it did](https://github.com/Armanasq/v4-lighting/issues/new/choose) is the most
 useful thing you can do.
 
-- 704 USB products of 49 makers have a driver. 4 of them were tried on a real one: MSI M99 Pro, MSI Titan GT77HX keyboard, Razer BlackWidow V4, Razer Goliathus Extended Chroma.
+- 706 USB products of 49 makers have a driver. 4 of them were tried on a real one: MSI M99 Pro, MSI Titan GT77HX keyboard, Razer BlackWidow V4, Razer Goliathus Extended Chroma.
 - Of the other kinds of lights, tried on a real one: BanlanX SP548E.
 
 ## How to read the tables
@@ -197,6 +197,7 @@ What the app sees on your computer: **Gear → Add lights**.
 | Cooler Master MM712 | mouse | `2516:0169` | no | yes | yes |
 | Cooler Master MM720 | mouse | `2516:0141` | no | yes | yes |
 | Cooler Master MM730 | mouse | `2516:0165` | no | yes | yes |
+| Cooler Master RGB controller | strip | `2516:004f` | no | yes | yes |
 | Cooler Master SK620 Black | keyboard | `2516:0159` | no | yes | yes |
 | Cooler Master SK620 White | keyboard | `2516:0157` | no | yes | yes |
 
@@ -336,6 +337,7 @@ What the app sees on your computer: **Gear → Add lights**.
 | Gigabyte Aorus 15BKF keyboard | laptop | `0414:7a43` | no | yes | yes |
 | Gigabyte Aorus 16X keyboard | laptop | `0414:8005` | no | yes | yes |
 | Gigabyte Aorus 17X keyboard | laptop | `0414:7a3f` | no | yes | yes |
+| Gigabyte AORUS C300 GLASS | case | `1044:7a30` | no | yes | yes |
 | Gigabyte Aorus M2 | mouse | `1044:7a40` | no | yes | yes |
 | Gigabyte mainboard, addressable headers | motherboard | `048d:5702` | no | yes | - |
 | Gigabyte mainboard, addressable headers | motherboard | `048d:5711` | no | yes | - |

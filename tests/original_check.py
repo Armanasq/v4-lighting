@@ -61,6 +61,10 @@ ORIGINALS = {
                                     'SteelSeriesRival5Controller c(dev, RIVAL_5, "x", "x"); c.UpdateLEDs(colors);', as_ours=lambda f, reports: [("o", r + bytes(65 - len(r))) for _, r in reports]),
     "steelseries-arctis-nova-3": Original([STEEL + "SteelSeriesArctisNova3Controller/SteelSeriesArctisNova3Controller.cpp"],
                                           'SteelSeriesArctisNova3Controller c(dev, info, "x"); c.SetDirect(0, colors[0]); c.SetDirect(1, colors[1]);'),
+    "gigabyte-case": Original(["Controllers/GigabyteAorusPCCaseController/GigabyteAorusPCCaseController.cpp"], 'GigabyteAorusPCCaseController(dev, "x", "x").SetMode(1, {colors[0], 9, 9});'),
+    # it asks first which effect is shown
+    "coolermaster-rgb": Original(["Controllers/CoolerMasterController/CMRGBController/CMRGBController.cpp"], 'CMRGBController(dev, (char *)"x").SetMode(0, 5, 0xFF, colors[0], 0);',
+                                 as_ours=lambda f, reports: reports[2:]),
     # its brightness of 100 gets past its own limit of 64, see few_lights.c
     "glorious-model-i": Original(["Controllers/LaviewTechnologyController/LaviewTechnologyController/LaviewTechnologyController.cpp"], 'LaviewTechnologyController(dev, &info, "x").SetMode(1, 64, 0, colors.data());'),
     "aoc-amm700": Original(["Controllers/AOCMousematController/AOCMousematController.cpp"], 'AOCMousematController(dev, "x", "x").SendDirect(colors.data());'),

@@ -94,8 +94,8 @@
  ],
  "not yet": {},
  "blocked": {
-  "195d:1016": "Every setting is stored at once: OpenRGB marks all its modes as automatic save",
-  "195d:2047": "Every setting is stored at once: OpenRGB marks all its modes as automatic save"
+  "195d:1016": "Strix Claw: OpenRGB can switch its light on and off, but knows no color for it",
+  "195d:2047": "Cerberus: each picture is stored in one of its profiles, and no source can ask which one is in use, so it could overwrite another one"
  },
  "unknown": {
   "0b05:184d": "Missing: whether the switch to colors from the computer (41 03) is stored. Its lights also depend on where the number pad hangs",

@@ -8,6 +8,7 @@
   "048d:5702",
   "048d:5711",
   "048d:8297",
+  "1044:7a30",
   "1044:7a40"
  ],
  "not yet": {
@@ -20,7 +21,6 @@
   "0414:7a5e": "Waterforce X II cooler with a pump: effects only in OpenRGB, no color for each light, and no source says what the pump does",
   "0414:a100": "Missing: a recorded answer or an owner. Only OpenRGB describes it, and the author of that code names only 8297 and 5711 as his own",
   "048d:8950": "Missing: a recorded answer or an owner. Only OpenRGB describes it, and the author of that code names only 8297 and 5711 as his own",
-  "1044:7a30": "The C200 case. Missing: a way to show a color that isn't stored. OpenRGB only has effects, marks all as saving by themselves, and can't say what its last message (B6) does",
   "1044:7a42": "ATC800 cooler: OpenRGB marks all its modes as saving by themselves, and no source says what its fans do"
  },
  "not possible": {}
