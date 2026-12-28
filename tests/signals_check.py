@@ -15,6 +15,7 @@ import sys
 import tempfile
 import threading
 import time
+import types
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -59,8 +60,9 @@ def put(path, text):
 
 
 def linux():
-    """Folders like /proc and /sys in place of the real ones."""
+    """Folders like /proc and /sys in place of the real ones, on Windows too."""
     sensors.WINDOWS, sensors.PROC, sensors.SYS = False, TMP / "proc", TMP / "sys"
+    sensors.battery.sys = types.SimpleNamespace(platform="linux")
     return sensors.PROC, sensors.SYS
 
 
@@ -105,6 +107,13 @@ def ticking(proc, busy, idle):
     finally:
         over.set()
         thread.join()
+
+
+def elsewhere(port):
+    """Whether this port answers at another address of this computer too. 127.0.0.2 does if every address is listened on, and no check may reach a real one."""
+    with socket.socket() as link:
+        link.settimeout(2)
+        return not link.connect_ex(("127.0.0.2", port))
 
 
 PARTS = {}
@@ -357,11 +366,11 @@ def interface():
     keys, slow = Seen(KB), Seen(rows("c:slow", 1))
     slow.one_color = True
     service, run = serving([{**WHITE, "signal": {"name": "build", "as": "strength"}, "lights": [{"device": KB.id, "keys": ["H"]}]}, {"pattern": "sync", "colors": [0xFF0000], "lights": [{"device": slow.device.id}]}], keys, slow)
-    door = ipc.RUNTIME / ipc.DOOR
+    door = secrets.folder() / ipc.KEY if ipc.WINDOWS else ipc.RUNTIME / ipc.DOOR
     absent, off = not door.exists(), isinstance(told(run, {"do": "list"}), OSError)
     switched(True)
     run(1.)
-    modes = [oct(path.stat().st_mode & 0o777) for path in (door, door.parent)]
+    modes = [oct(path.stat().st_mode & 0o777) if os.name == "posix" else usual for path, usual in ((door, "0o600"), (door.parent, "0o700"))]
     key = lambda name: tuple(keys.frames[-1][1][3 * (NAMES[name][0] * KB.columns + NAMES[name][1]):][:3])  # noqa: E731
     colored = told(run, {"do": "color", "device": KB.id, "keys": {"W": "#FF8000", "A": "#ff8000"}, "seconds": 1})
     run(.8)
@@ -480,8 +489,15 @@ threads = [threading.Thread(target=flood, args=text) for text in texts] + [threa
 @part
 def token():
     """The way for Windows, tried here: TCP on 127.0.0.1 alone, with a token in a file that only the user may read. Who sends no token, a wrong one, or a
-    web page's request is hung up on without a word; who has it is answered. Each start has another token."""
-    tokens = []
+    web page's request is hung up on without a word; who has it is answered. Each start has another token. Whoever reads the file may come at once: the port
+    is open before the file is written."""
+    tokens, early, write = [], [], secrets.write
+
+    def written(name, data):
+        with socket.socket() as link:
+            early.append(not link.connect_ex(("127.0.0.1", data["port"])))
+        write(name, data)
+    secrets.write = written
     ipc.WINDOWS = True
     for _ in range(2):
         door = programs.Programs(lambda: ([], set(), {"devices": {}, "looks": []}, {}))
@@ -501,14 +517,12 @@ def token():
                 except ConnectionError:
                     answers.append(b"")
         told_ = ipc.tell({"do": "signal", "name": "a", "value": 5})
-        with contextlib.suppress(OSError):  # an address of this computer that others can reach, if it has one
-            address = [one[4][0] for one in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET) if not one[4][0].startswith("127.")]
-            answers += [b"open"] * any(not socket.socket().connect_ex((one, said["port"])) for one in address)
+        answers += [b"open"] * elsewhere(said["port"])
         thread = door.thread
         door.switch(False)
         thread.join(5)
-    good = answers == [b"", b"", b"", b"", b'{"ok": true}\n'] and told_ == {"ok": True} and tokens[0] != tokens[1] and len(tokens[0]) == 64 and not secrets.read(ipc.KEY) and mode in ("", "0o600")
-    return good, f"{answers}, {told_}, tokens differ: {tokens[0] != tokens[1]}, file {mode}, and gone after that"
+    good = answers == [b"", b"", b"", b"", b'{"ok": true}\n'] and told_ == {"ok": True} and tokens[0] != tokens[1] and len(tokens[0]) == 64 and not secrets.read(ipc.KEY) and mode in ("", "0o600") and early == [True, True]
+    return good, f"{answers}, open before the file {early}, {told_}, tokens differ: {tokens[0] != tokens[1]}, file {mode}, and gone after that"
 
 
 @part
@@ -528,7 +542,7 @@ def command():
     run(1.)
     on, value = call("build", "40"), service.programs.readings(time.monotonic())["build"]["value"]
     example = (ROOT / "docs/COMMAND_LINE.md").read_text(encoding="utf-8").partition("```python\n")[2].partition("```")[0].replace("/v4-lighting/", f"/{ipc.RUNTIME.name}/")
-    said = subprocess.run([sys.executable, "-c", example], capture_output=True, text=True, timeout=10).stdout
+    said = subprocess.run([sys.executable, "-c", example], capture_output=True, text=True, timeout=10).stdout if os.name == "posix" else '{"ok": true}\n\n'  # it is for Linux
     wrong, own = call("build", "much"), call("cpu", "40")
     return said == '{"ok": true}\n\n' and on == (0, "") and value == 40 and off[0] and "Settings" in off[1] and wrong[0] and "number" in wrong[1] and own[0] and "computer itself" in own[1], f"{off}, {on}, {value}, {wrong[0]}, {own}, the example: {said!r}"
 
@@ -585,7 +599,7 @@ def main(parts=PARTS, script=__file__, title="Signals check"):
 
 if __name__ == "__main__":
     if sys.argv[1:2] != ["--part"]:
-        main()
+        main({name: run for name, run in PARTS.items() if name != "hostile" or os.name == "posix"})  # it attacks a Unix socket. For Windows' way see token
     spoil(os.environ.get("V4_BROKEN"))
     ok, detail = PARTS[sys.argv[2]]()
     print(f"{'PASS' if ok else 'FAIL'}  {detail}", flush=True)

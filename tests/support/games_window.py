@@ -76,4 +76,10 @@ def games_window():
 
 
 smoke_test.games_window = games_window
-sys.exit(smoke_test.section(sys.argv[1]) if os.environ.get("V4_PRIVATE_BUS") else "games_check.py runs this")
+if not os.environ.get("V4_PRIVATE_BUS"):
+    sys.exit("games_check.py runs this")
+try:
+    smoke_test.section(sys.argv[1])
+except SystemExit as end:
+    print(end.code if isinstance(end.code, str) else "", end="", flush=True)
+    os._exit(1 if end.code else 0)  # now, as in window_check.py: Qt would call the display that is gone already an error

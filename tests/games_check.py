@@ -14,7 +14,6 @@ import contextlib
 import copy
 import json
 import os
-import shutil
 import socket
 import subprocess
 import sys
@@ -25,7 +24,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import signals_check as base  # noqa: E402  first: it gives a part a home of its own before anything looks for one
-from signals_check import KB, NAMES, ROOT, WHITE, Seen, ipc, loop, programs, secrets, serving  # noqa: E402
+from signals_check import KB, WHITE, Seen, loop, programs, secrets, serving  # noqa: E402
 from v4.service import games  # noqa: E402
 from v4.system import gamefiles  # noqa: E402
 
@@ -181,16 +180,13 @@ def refuses():
     clean = not door.given
     last = sent(port, wrapped(right))
     taken = set(door.given)
-    others = []
-    with contextlib.suppress(OSError):
-        others = [one[4][0] for one in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET) if not one[4][0].startswith("127.")]
-    open_ = [one for one in others if not socket.socket().connect_ex((one, port))]
+    open_ = base.elsewhere(port)
     thread = door.thread
     door.switch(False)
     thread.join(5)
     wrong = [i for i, answer in enumerate(answers) if answer]
     return (not wrong and clean and last == games.ANSWER and taken == {"cs2_health", "cs2_armor", "cs2_flash"} and not open_ and not listening(port),
-            f"{len(bad)} wrong ones, answered: {wrong}, nothing taken {clean}, then {last[:15]} {sorted(taken)}, other addresses open {len(open_)}")
+            f"{len(bad)} wrong ones, answered: {wrong}, nothing taken {clean}, then {last[:15]} {sorted(taken)}, open at another address {open_}")
 
 
 @part

@@ -211,13 +211,14 @@ class Programs:
             door = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
             door.bind(str(path))
             path.chmod(0o600)  # nobody else came before: the folder lets only its user in
+            door.listen(CLIENTS)
         else:
             door, self.token = socket.socket(), randomness.token_hex(32)
             if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
                 door.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
             door.bind(("127.0.0.1", 0))
+            door.listen(CLIENTS)  # before the file says where: whoever reads it may come at once
             secrets.write(ipc.KEY, {"version": 1, "port": door.getsockname()[1], "token": self.token})
-        door.listen(CLIENTS)
         door.setblocking(False)
         return door
 
