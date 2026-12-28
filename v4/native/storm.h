@@ -9,6 +9,7 @@
  * turn. More than half of a leader's steps lie within 30 degrees of its way (Jiang et al., Sci. Rep. 7, 2017, 10.1038/s41598-017-03686-w); the
  * power was chosen so that branches leave at about the angle measured in nature, 64 degrees (Atmosphere 13, 1217, 2022).
  * A higher eta makes fewer of them: the shape has 1.71 dimensions at eta 1 and 1.43 at eta 2 (Mathiesen, Jensen, Bakke 2008; Hastings 2001).
+ * A bolt that has not arrived when most of its time is over leaves this model: it takes a short, rough way to the end, so that no press waits for long.
  *
  * Taken from measurements: a leader comes down in steps and branches, then the return stroke lights the channel from the ground up, and a
  * flash of negative lightning strikes again down the same channel without the branches, 3 to 5 times in all, about 69 ms apart (geometric mean,
