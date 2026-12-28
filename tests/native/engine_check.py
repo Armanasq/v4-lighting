@@ -854,7 +854,7 @@ def samples_():
         look = s["look"]
         for layer in layers_of(look):
             ranges = known[layer["pattern"]].parameters
-            extra = set(layer) - set(ranges) - {"pattern", "colors", "brightness", "keys"} - ({"blend", "opacity", "lights"} if "layers" in look else set())
+            extra = set(layer) - set(ranges) - {"pattern", "colors", "brightness", "keys"} - ({"blend", "opacity", "lights", "when", "after", "signal"} if "layers" in look else set())
             outside = [k for k, p in ranges.items() if k in layer and not p.low <= layer[k] <= p.high]
             if extra or outside or layer.get("blend", "add") not in native.BLENDS or not all(0 <= c <= 0xFFFFFF for c in layer.get("colors", ())):
                 wrong.append((s["name"], extra, outside))

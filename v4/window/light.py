@@ -64,7 +64,9 @@ def covered(data, layer, device, found=None):
         if part.get("device", device.id) != device.id:
             continue
         cells = [NAMES[key] for key in part.get("keys", ()) if key in NAMES] + [tuple(c) for c in part.get("cells", ())]
-        if "group" in part:
+        if part.get("group") in scene.KINDS:
+            on[:] |= device.kind == scene.KINDS[part["group"]]
+        elif "group" in part:
             cells += GROUPS.get(part["group"], [])
         elif not {"keys", "cells"} & part.keys():
             on[:] = True
@@ -119,6 +121,7 @@ if __name__ == "__main__":  # python3 -m v4.window.light
     assert count({"pattern": "sync"}, keyboard) == 132 and count({"pattern": "sync", "lights": []}, keyboard) == 0
     assert count({"pattern": "sync", "lights": [{"group": "Move"}]}, keyboard) == 4 and count({"pattern": "sync", "lights": [{"group": "Move"}]}, pad) == 0
     assert count({"pattern": "sync", "lights": [{"device": pad.id}, {"group": "numpad"}]}, keyboard) == 17, "a number pad has 17 keys"
+    assert count({"pattern": "sync", "lights": [{"group": "mousepads"}]}, keyboard) == 0 < count({"pattern": "sync", "lights": [{"group": "mousepads"}]}, pad), "a kind of device"
     green, red = {"pattern": "sync", "colors": [0x00FF00]}, {"pattern": "sync", "colors": [0xFF0000], "blend": "add", "lights": [{"group": "Move"}]}
     shown = Preview(data, [green, red], [keyboard, pad], scene.DESK)
     for i in range(60):

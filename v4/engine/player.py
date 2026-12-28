@@ -120,9 +120,11 @@ class Player:
         the app in front, a profile that comes by itself, an idle computer or turning all lights off."""
         data = {**self.data, "showing": {**self.data["showing"], "off": False}}
         look, _, level = looks.shown(data, list(self.places), "", self.main.id)[name]
+        kind = self.places[name][0].kind
         layers = [(self.patterns[layer["pattern"]], layer) for layer in looks.drawable(data, look, 0., self.regions)["layers"]
                   if layer["pattern"] in self.patterns and any(
-                      part.get("device", name) == name and not {"keys", "group"} & part.keys() for part in layer.get("lights", [{}]))]
+                      part.get("device", name) == name and "keys" not in part and scene.KINDS.get(part.get("group"), kind if "group" not in part else "") == kind
+                      for part in layer.get("lights", [{}]))]
         reacts = lambda both: bool(both[0].reacts) or signals.follows(both[1])  # noqa: E731
         pattern, layer = min(layers, key=reacts, default=(None, None))
         if not pattern:

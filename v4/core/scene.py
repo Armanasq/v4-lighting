@@ -12,6 +12,7 @@ from . import layout_titan
 from .layout import KEYS
 
 KEY = 19.05  # standard distance between keys
+KINDS = {"keyboards": "keyboard", "mousepads": "mousepad", "mice": "mouse", "headsets": "headset", "strips": "strip"}  # groups that a look can aim at: all of a kind
 ONE = "/one"  # ends the id that one() gives
 NET = "/net"  # the id of what net() gives
 

@@ -15,7 +15,7 @@ fast time runs for them. A layer may also have
     "opacity"  0 to 1. A layer has no "brightness"
     "blend"    one of BLENDS
     "lights"   where it shows, everywhere if left out. A list of {"device": id, "keys": [names]}, or "group"
-               (one of core/layout.py's GROUPS) or "cells" ([[row, column], ...]) in place of "keys", or the device alone, or
+               (one of core/layout.py's GROUPS, or of core/scene.py's KINDS) or "cells" ([[row, column], ...]) in place of "keys", or the device alone, or
                no device for all of them
     "from"     for the Follow pattern, one light in the same form
     "paint"    like "keys" for single lights of one device: [{"device", "cells", "color"}]
@@ -435,7 +435,10 @@ class Engine:
 
     def _lights(self, part):
         """The numbers of the lights that {"device": ..., "keys" or "group" or "cells": ...} means."""
-        device = part.get("device")
+        device, kind = part.get("device"), scene.KINDS.get(part.get("group"))
+        if kind:
+            some = {d.id for d in self.devices if d.kind == kind and device in (None, d.id.removesuffix(scene.ONE))}
+            return [i for (name, *_), i in self._index.items() if name in some]
         ours = [name for name in self._ours if device in (None, name)]
         if "keys" in part:
             return [self._index[(name, *NAMES[key])] for name in ours for key in part["keys"] if key in NAMES]

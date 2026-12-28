@@ -1,41 +1,13 @@
 """Ready-made looks and palettes, as plain data.
 
 A look goes to native.Engine.render() as it is. Only what differs from the pattern's defaults is
-listed. Positions in "keys" are names from core/layout.py.
+listed. The scenes at the end have "about", which says what they show. Positions in "keys" are names from core/layout.py.
 """
 
-PALETTES = {
-    "Rainbow": [0xFF0000, 0xFFFF00, 0x00FF00, 0x00FFFF, 0x0000FF, 0xFF00FF],
-    "Pastel": [0xFF9EB5, 0xFFD6A0, 0xFFF5A0, 0xB4F0B4, 0xA0D8FF, 0xD2B4FF],
-    "Neon": [0xFF0090, 0xB400FF, 0x0078FF, 0x00F5D2],
-    "Sunset": [0x2A0A5E, 0xA3186E, 0xFF3C5A, 0xFF8A3C, 0xFFD25A],
-    "Sunrise": [0x1E2A78, 0x7A3CA0, 0xFF5F7E, 0xFFA050, 0xFFE6A0],
-    "Ocean": [0x00143C, 0x004696, 0x0096C8, 0x50DCE6],
-    "Lagoon": [0x003C46, 0x00A08C, 0x3CE6C8, 0xDCFFF0],
-    "Forest": [0x05280F, 0x0F6E28, 0x5AB43C, 0xC8DC50],
-    "Autumn": [0x5A1400, 0xC83C00, 0xFF8C14, 0xFFC83C],
-    "Cherry Blossom": [0xFFB4D2, 0xFF6EA0, 0xFFE6F0, 0x96D28C],
-    "Ice": [0x003C82, 0x3CA0F0, 0xB4E6FF, 0xFFFFFF],
-    "Fire": [0x280000, 0xA01400, 0xFF5A00, 0xFFC828],
-    "Ember": [0x350300, 0xA61B00, 0xFF7505, 0xA61B00],
-    "Lavender Field": [0x32146E, 0x7846DC, 0xB48CFF, 0xF0D2FF],
-    "Mint": [0x00503C, 0x00C896, 0xA0FFDC],
-    "Gold": [0x6E3C00, 0xDC8C00, 0xFFD250],
-    "Candy": [0xFF50A0, 0xFF9632, 0xFFF03C, 0x50E678, 0x50AAFF],
-    "Deep Space": [0x05051E, 0x281478, 0x7828C8, 0xE650DC],
-    "Northern Sky": [0x2BFF88, 0x00D8A8, 0x4A5CFF, 0xB02CFF],
-    "Volcano": [0x140000, 0x780014, 0xFF3200, 0xFFAA00],
-    "Synth City": [0x14004B, 0x7800DC, 0xFF00AA, 0x00DCFF],
-    "Arcade": [0xFF2D2D, 0xFFC800, 0x1EE61E, 0x1E78FF],
-    "Terminal": [0x001E05, 0x00A032, 0x78FF96],
-    "Warm White": [0xFFB46E, 0xFFD2A0, 0xFFE6C8],
-    "Coral Reef": [0xFF5A5A, 0xFFAA78, 0x00C8C8, 0x005A96],
-    "Citrus": [0xFF6400, 0xFFB400, 0xFFFF00, 0x96F000],
-    "Berry": [0x3C0028, 0xA00064, 0xFF286E, 0xFF96BE],
-    "Royal": [0x190064, 0x5A1EDC, 0xDC1E8C, 0xFFBE3C],
-    "Holiday": [0xFF0F0F, 0xFFFFFF, 0x00B428],
-    "Night Shift": [0x1E0500, 0x5A1400, 0xA03200],
-}
+from ..core import palettes
+from . import scenes
+
+PALETTES = {name: colors for name, (_, colors) in palettes.PALETTES.items()}
 
 
 def _sample(category, name, pattern, **look):
@@ -195,3 +167,4 @@ SAMPLES = [
              {"pattern": "notes", "colors": [0x000000, 0x00C8FF, 0xFFFFFF], "blend": "add", "opacity": 0.7,
               "lights": [{"group": "function"}, {"group": "numpad"}]}),
 ]
+SAMPLES += [{"name": name, "category": "Scenes", "about": about, "look": {"layers": make()}} for name, about, make in scenes.SCENES]

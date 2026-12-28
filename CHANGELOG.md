@@ -36,6 +36,10 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
   and install a small program that takes only these. Nobody has tried them on a real one yet. AMD's Vega and RX 5000 cards are left out on purpose, as
   computers have stopped when a program looked for lights on that kind of card. `--diagnose` lists the memory modules.
 
+- 27 ready-made scenes, such as Two Tides, Final Approach and Aurora over a Lake, in which the keyboard, laptop, mouse, mousepad and strip each play
+  their own part, and which answer to your keys. Rest the pointer on one to read what it shows.
+- An effect can be for one kind of device: keyboards, mousepads, mice, headsets or strips.
+
 ### Changed
 
 - The window opens about three times as fast. The pictures of the devices are drawn with less work and kept in the cache folder for the next start,

@@ -7,12 +7,13 @@ Item {
     property int number: 0
     property string name
     property string note
+    property string about            // shown when the pointer rests on it
     property bool on: false
     property bool near: true         // whether it can be seen; previews out of sight would only cost time
     property bool quiet: true        // subdued as said above
     signal picked()
     readonly property bool hot: over.hovered || activeFocus
-    Accessible.role: Accessible.Button; Accessible.name: name; Accessible.description: note; Accessible.checked: on; Accessible.focusable: true
+    Accessible.role: Accessible.Button; Accessible.name: name; Accessible.description: about ? note + ". " + about : note; Accessible.checked: on; Accessible.focusable: true
     Accessible.onPressAction: picked()
     activeFocusOnTab: true
     Keys.onReturnPressed: picked(); Keys.onEnterPressed: picked(); Keys.onSpacePressed: picked()
@@ -25,5 +26,6 @@ Item {
     }
     Txt { y: parent.height - 22; width: parent.width; text: root.name; size: 14; strong: root.on; color: root.on ? T.lamp : root.hot ? T.text : T.muted }
     HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
-    TapHandler { onTapped: root.picked() }
+    TapHandler { id: tap; onTapped: root.picked() }
+    Tip { text: root.about; hovered: over.hovered; focused: root.activeFocus; pressed: tap.pressed }
 }
