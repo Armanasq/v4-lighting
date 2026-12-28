@@ -44,6 +44,7 @@ LINUX = {
     **each("reads the Linux Razer backend, which needs Linux's error numbers", "catalog", "two_programs"),
     **each("strips on a serial port are Linux-only (fcntl)", "serial"),
     **each("the made-up /sys has names that Windows can't give a file", "cooling", "kernel"),
+    "fields_check.py": "compiles a view into the engine with cc",
     "outputs_check.py": "needs OpenRazer's daemon, which is for Linux",
     "smoke_test.py": "needs OpenRazer's daemon, which is for Linux",
 }

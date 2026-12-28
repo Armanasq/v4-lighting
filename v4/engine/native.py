@@ -54,7 +54,7 @@ FLAGS = ["-std=c11", "-O3", "-Wall", "-Wextra", "-Werror", "-ffp-contract=off", 
          "-fvisibility=hidden", "-shared"]
 PREBUILT = NATIVE / "prebuilt"  # for Windows, which seldom has a C compiler
 SHIPPED = "-target", "x86_64-windows-gnu", "-mcpu=x86_64_v2", "-s"  # for 64-bit processors since 2009, and no path of who built it inside
-COLORS, PARAMETERS, LAYERS, DEVICES, POINTS = 64, 33, 16, 32, 4096
+COLORS, PARAMETERS, LAYERS, DEVICES, POINTS = 64, 37, 16, 32, 4096
 FARTHEST = 30000  # mm from the middle of the desk. A light farther away counts as there
 BLENDS = "normal", "add", "lighten", "multiply", "screen"
 SHOWN, BELOW = -1, -2  # on a light: the pattern, or what is below
@@ -211,10 +211,11 @@ class Pattern:
     name: str
     label: str
     about: str
-    reacts: str     # "", "keys" or "sound"
+    reacts: str     # "", "keys" or "sound": what it waits for, and shows nothing without
     palette: str    # unused, loop (back to the first), ramp (first to last) or any
     colors: tuple
     parameters: dict
+    hears: tuple    # what it answers, () or some of "keys" and "sound". One that moves by itself can answer keys too, which `reacts` doesn't say
 
 
 @functools.lru_cache(maxsize=1)
@@ -264,8 +265,9 @@ def patterns():
                 choices = tuple(unit.split("|")) if kind == "choice" else ()
                 parameters[name] = Parameter(name, label, "" if choices else unit, kind, choices, r.low, r.high, r.standard)
         name = p.name.decode()
-        found[name] = Pattern(len(found), name, p.label.decode(), p.about.decode(), ("", "keys", "sound")[p.reacts],
-                              ("unused", "loop", "ramp", "any")[p.palette], tuple(p.colors[:p.count]), parameters)
+        reacts = ("", "keys", "sound")[p.reacts & 15]
+        found[name] = Pattern(len(found), name, p.label.decode(), p.about.decode(), reacts,
+                              ("unused", "loop", "ramp", "any")[p.palette], tuple(p.colors[:p.count]), parameters, ("keys",) if p.reacts & 16 else (reacts,) if reacts else ())
     return found
 
 

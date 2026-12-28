@@ -96,7 +96,7 @@ class Player:
         self.runs = {key: self.runs.get(key) or timelines.Run() for key in self.timed}
         for run in self.runs.values():
             run.bars = {}  # as something may have moved
-        self.listen({self.patterns[layer["pattern"]].reacts for _, layer in on}
+        self.listen({kind for _, layer in on for kind in self.patterns[layer["pattern"]].hears}
                     | {"keys" for _, layer in self.timed.values() if "key" in layer["timeline"].get("event", {})})
 
     @staticmethod

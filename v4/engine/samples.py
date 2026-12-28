@@ -134,6 +134,15 @@ SAMPLES = [
               "background": 0x000610, "opacity": 0.45},
              {"pattern": "water", "colors": [0x0050A0, 0x00FFD2, 0xFFFFFF], "decay": 3.0, "blend": "add"}),
 
+    {**_sample("Simulated", "Harbor Mouth", "swell", colors=[0x0050C8, 0x00C8E6, 0xF0FFFF]),
+     "about": "Waves come in through two openings in a wall. They spread out behind it, add up in some lanes and cancel in others, as real water does. Each press drops in one more ring."},
+    {**_sample("Simulated", "Shoals", "swell", colors=[0x005A50, 0x00C89B, 0xFFF5C8], gaps=0, slow=1.0, thickness=150, speed=200),
+     "about": "Swell from the left meets shallow water where your keyboards stand. There the waves get slower and shorter, bend, and pile up in bright spots."},
+    {**_sample("Simulated", "Slow Fire", "chemical", colors=[0x3C0014, 0xE61E00, 0xFFC850]),
+     "about": "The model of a chemical reaction that glows in fronts. They never fade: where two meet, both go out, and a broken one winds up into a spiral. Each press starts a ring."},
+    {**_sample("Simulated", "Loose Beads", "marbles", colors=[0xFF3C28, 0xFFC81E, 0x28C8FF, 0xF0F0FF]),
+     "about": "Beads on springs, which rest until you type. A press throws those around it, they knock into others and swing back to their places."},
+
     _sample("Music", "Spectrum", "music"),
     _sample("Music", "Center Stage", "center"),
     _sample("Music", "Bass Pulse", "pulse"),

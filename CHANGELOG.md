@@ -43,6 +43,9 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 
 - 27 ready-made scenes, such as Two Tides, Final Approach and Aurora over a Lake, in which the keyboard, laptop, mouse, mousepad and strip each play
   their own part, and which answer to your keys. Rest the pointer on one to read what it shows.
+- Three simulated effects. **Swell**: waves roll in through openings in a wall, spread out, add up and cancel, and can slow down and bend at your devices.
+  **Chemical Waves**: glowing fronts that never fade, put each other out where they meet, and wind up into spirals. **Marbles**: beads that your key
+  presses throw, and that knock into each other and into the edges. Four ready-made profiles under *Simulated* show them.
 - An effect can be for one kind of device: keyboards, mousepads, mice, headsets or strips.
 
 ### Changed

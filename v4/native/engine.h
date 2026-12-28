@@ -49,7 +49,13 @@
  * Pictures depend on time, not on how often they are asked for. The water runs in fixed steps of
  * its own. Exceptions, all within about a frame: the 0.4 s fade after new looks (none for `play`) starts from the last
  * frame shown, and sound tracking and calming (below) work on the frames they see. If more than
- * 0.25 s passes between two frames, the water only fades for the rest of the gap.
+ * 0.25 s passes between two frames, the water only fades for the rest of the gap, and the chemical waves and the
+ * marbles stand still for it.
+ *
+ * What is simulated and what is drawn. `water`, `pond`, `splash` and `swell` solve the wave equation of shallow water,
+ * `chemical` an excitable medium, and `marbles` the impacts of round bodies; the source of each model stands above it
+ * in engine.c. The heights, the state and the places are computed; their colors, glow and shine are drawn. All other
+ * patterns are drawn. Swell, chemical waves and marbles live on the desk: lights beyond it show what its edge shows.
  *
  * Blending. Colors mix in Oklab, so a mix keeps its brightness instead of dipping through dark mud,
  * and equal steps look equal. Mixes also keep most of the saturation of what is mixed, so opposite
@@ -84,10 +90,11 @@ enum v4e_parameter_id {
     V4E_SPEED, V4E_THICKNESS, V4E_CRESTS, V4E_SHARPNESS, V4E_STRENGTH, V4E_DAMPING, V4E_DECAY,
     V4E_INTENSITY, V4E_EDGES, V4E_REFLECTION, V4E_COLOR_BY,
     V4E_GAIN, V4E_ATTACK, V4E_RELEASE, V4E_FLOOR, V4E_AUTO_GAIN, V4E_SENSITIVITY,
-    V4E_BACKGROUND, V4E_SEED, V4E_ROOM, V4E_PARAMETERS
+    V4E_BACKGROUND, V4E_SEED, V4E_ROOM, V4E_WEIGHT, V4E_SWELL, V4E_GAPS, V4E_SLOW, V4E_PARAMETERS
 };
 enum v4e_kind { V4E_NUMBER, V4E_SWITCH, V4E_CHOICE, V4E_COLOR, V4E_WHOLE };
 enum v4e_reacts { V4E_TO_NOTHING, V4E_TO_KEYS, V4E_TO_SOUND };
+enum { V4E_AND_KEYS = 16 };  /* in `reacts`: it shows something by itself, and answers presses too. What is V4E_TO_KEYS shows nothing until a press */
 enum v4e_palette { V4E_UNUSED, V4E_LOOP, V4E_RAMP, V4E_ANY };
 enum v4e_edges { V4E_OPEN, V4E_DESK_EDGE, V4E_DEVICE_EDGES };
 enum v4e_blend { V4E_NORMAL, V4E_ADD, V4E_LIGHTEN, V4E_MULTIPLY, V4E_SCREEN, V4E_BLENDS };
@@ -152,7 +159,7 @@ struct v4e_pattern {
 V4E_API const struct v4e_pattern *v4e_pattern(uint32_t id);
 V4E_API const struct v4e_parameter *v4e_parameter(uint32_t id);
 
-/* Slots for 1 to V4E_LAYERS layers. Each reserves 3 MB and uses about 1 of them. */
+/* Slots for 1 to V4E_LAYERS layers. Each reserves 4 MB and uses about 1 of them. */
 V4E_API struct v4e *v4e_create(uint32_t slots);
 V4E_API void v4e_destroy(struct v4e *e);
 

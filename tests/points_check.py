@@ -226,6 +226,7 @@ def serve(which):
         one_color = lambda self, id: False  # noqa: E731
         lead = lambda self, id: 0.  # noqa: E731
         facts = lambda self: {}  # noqa: E731
+        again = lambda self: None  # noqa: E731
 
         def lights(self):
             return {d.id: {"name": d.name, "kind": d.kind, "by": "check", "state": "", "fps": 30, "map": "", "proof": "", "effect": "", "clock": None,

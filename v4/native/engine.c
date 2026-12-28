@@ -21,7 +21,7 @@
 #define PI 3.14159265358979323846
 #define KEY 19.05         /* mm between keys */
 enum { TOUCHES = 512, BARS = 22, BLOCK = 32, REVERSALS = 6, HISTORY = 2048, CELLS = 49152, SOURCES = 24, FOOT = 24,
-       DROPS = 512, FINE = 32, LEAD = 5 * FINE / 4, PROFILE = 10 * FINE, BLURS = 5 };
+       DROPS = 512, BALLS = 384, FINE = 32, LEAD = 5 * FINE / 4, PROFILE = 10 * FINE, BLURS = 5 };
 #define BLUR .03
 #define FADE 0.4          /* seconds from one look to the next */
 #define LONGEST 3600.0    /* a longer gap between frames counts as this */
@@ -71,8 +71,13 @@ struct water {
     uint64_t gone, drops;            /* all drops ever are counted. Those from `gone` on may still reach a light */
     int coming;                      /* how many of them started off the grid */
     double through;                  /* the part of a wave that gets past the desk's edge */
+    double swell;                    /* how hard the line behind the wall pushes, 0 without one */
+    double tick, still;              /* for the medium: seconds of one step, and since when nothing happens in it */
+    int flip;                        /* the medium's newest picture is in `push`, and `height` has the one before */
     struct source source[SOURCES];
     float height[CELLS], rate[CELLS], push[CELLS], keep[CELLS], right[CELLS], down[CELLS], ease[CELLS], pass[CELLS];
+    float roll[CELLS + 1];           /* the line that makes the swell: how much of its push the cells in `line_at` get */
+    int32_t line_at[CELLS + 1], line;
     uint8_t inside[CELLS];           /* how many outlines are around this cell */
     struct distant drop[DROPS];
     int profile_crests;
@@ -80,6 +85,9 @@ struct water {
      * widens it on its way: row n is for a spread, in square wavelengths, that has grown by n * BLUR. */
     double profile[BLURS][PROFILE + 1];
 };
+
+struct ball { double x, y, right, down, r, home_x, home_y; uint64_t id; };  /* mm, mm/s */
+struct marbles { int count; double clock, spacing, desk[4]; uint64_t seed; struct ball ball[BALLS]; };  /* from left to right. The others: what they were laid out for */
 
 struct sound {
     double raw[BARS], raw_bass;      /* as given */
@@ -116,7 +124,9 @@ struct v4e {
     int hot[V4E_POINTS], hots;                /* LEDs that were ever pressed, for the heat map */
     struct sound sound;
     struct water water;
+    struct marbles marbles;
     struct v4e_device device[V4E_DEVICES];
+    int body[V4E_DEVICES];                    /* it stands on the desk with lights of its own: see set_layout() */
     struct v4e_point point[V4E_POINTS];       /* mm, in the picture */
     struct v4e_place place[V4E_POINTS];       /* mm, where they are */
     struct led led[V4E_POINTS];
@@ -962,15 +972,15 @@ static double height_at(const struct water *w, double x, double y, double clock)
     return sample(w, w->height, x, y) + clamp(clock - w->clock, 0, TICK) * sample(w, w->rate, x, y);
 }
 
-/* Lay the grid over the desk: 14 cells per wave, but none under 8 mm, and larger ones if the desk needs
- * more than there is room for. The waves that are there stay where they are. */
-static void place_water(struct v4e *e, double thick)
+/* Lay the grid over the desk and `around` waves more: `cells` per wave, but none under `least` mm, and larger ones if the desk
+ * needs more than there is room for, `fewest` per wave. The waves that are there stay where they are. */
+static void place_water(struct v4e *e, double thick, double least, double cells, double fewest, double around)
 {
     struct water *w = &e->water, old = {.ox = w->ox, .oy = w->oy, .nx = w->nx, .ny = w->ny, .cell = w->cell};
-    double cell = fmax(8, thick / 14), beach, wide, high;
+    double cell = fmax(least, thick / cells), beach, wide, high;
     for (;; cell *= 1.05) {
-        w->length = fmax(thick, 7 * cell);  /* shorter waves would lag on this grid */
-        beach = BEACH * w->length;
+        w->length = fmax(thick, fewest * cell);  /* shorter waves would lag on this grid */
+        beach = around * w->length;
         wide = e->desk[2] - e->desk[0] + 2 * beach;
         high = e->desk[3] - e->desk[1] + 2 * beach;
         if ((wide / cell + 3) * (high / cell + 3) <= CELLS)
@@ -999,11 +1009,13 @@ static void place_water(struct v4e *e, double thick)
     }
 }
 
-static void mark_devices(struct v4e *e)
+static void mark_devices(struct v4e *e, int bodies)
 {
     struct water *w = &e->water;
     for (int n = 0; n < e->device_count; n++) {
         const struct v4e_device *d = &e->device[n];
+        if (bodies && !e->body[n])
+            continue;
         double c = cos(d->angle * PI / 180), s = sin(d->angle * PI / 180), r = hypot(d->width, d->height) / 2;
         int i0 = (int)clamp((d->x - r) / w->cell - w->ox, 0, w->nx - 1), i1 = (int)clamp((d->x + r) / w->cell - w->ox + 1, 0, w->nx - 1);
         int j0 = (int)clamp((d->y - r) / w->cell - w->oy, 0, w->ny - 1), j1 = (int)clamp((d->y + r) / w->cell - w->oy + 1, 0, w->ny - 1);
@@ -1016,13 +1028,57 @@ static void mark_devices(struct v4e *e)
     }
 }
 
+/* ---- swell: water that rolls in from one side ----
+ *
+ * The same equation and the same solver, with three things around it:
+ *   - a line outside the desk goes up and down all the time and sends straight waves;
+ *   - a wall along that side of the desk, `gaps` openings in it, each .84 of a wave wide and `scale` apart. Behind them the waves spread out
+ *     and meet: bright lanes where the ways from two openings differ by whole waves, dark ones at half a wave (Young's two slits);
+ *   - devices are shallow water: h'' = div(c^2 grad h) with c = sqrt(g depth), so waves are slower and shorter in there, bend at the outline
+ *     (Snell's law), and part of them comes back. This is the linear shallow water equation, not a drawing of it.
+ * A face between two cells lets through as much as their harmonic mean, which keeps the flow the same on both sides of it. */
+static void set_swell(struct v4e *e)
+{
+    struct water *w = &e->water;
+    const double *v = e->look.value, c = cos(v[V4E_DIRECTION] * PI / 180), s = sin(v[V4E_DIRECTION] * PI / 180);
+    const double mx = (e->desk[0] + e->desk[2]) / 2, my = (e->desk[1] + e->desk[3]) / 2, wave = w->length, k = 2 * PI / wave, wide = wave / 8;
+    const double half = (fabs(c) * (e->desk[2] - e->desk[0]) + fabs(s) * (e->desk[3] - e->desk[1])) / 2;
+    const double slow = 1 - .5 * v[V4E_SLOW], least = fmin(1, 7 * w->cell / wave);  /* shorter waves would lag on this grid */
+    const int gaps = (int)v[V4E_GAPS];
+    if (slow < 1)
+        mark_devices(e, 1);
+    float *const speed2 = w->push;
+    w->line = 0;
+    for (int n = 0; n < w->nx * w->ny; n++) {
+        const double x = (w->ox + n % w->nx + .5) * w->cell - mx, y = (w->oy + n / w->nx + .5) * w->cell - my;
+        const double in = x * c + y * s + half, side = y * c - x * s;  /* in: mm past the edge where the waves come in */
+        const double opening = clamp(floor(side / v[V4E_SCALE] + gaps / 2.), 0, gaps - 1) - (gaps - 1) / 2.;
+        const int wall = gaps > 0 && in < -.6 * w->cell && in > -2.2 * w->cell && fabs(side - opening * v[V4E_SCALE]) > .42 * wave;
+        speed2[n] = wall ? 0 : (float)pow(fmax(least, pow(slow, w->inside[n])), 2);
+        const double push = bump(in + 2.2 * w->cell + .75 * wave, wide);
+        w->line_at[w->line] = n;
+        w->roll[w->line] = (float)push;
+        w->line += push > 0;
+    }
+    for (int n = 0; n < w->nx * w->ny; n++)
+        for (int way = 0; way < 2; way++) {
+            float *const face = (way ? w->down : w->right) + n;
+            if (*face > 0) {
+                const float a = speed2[n], b = speed2[n + (way ? w->nx : 1)];
+                *face = a > 0 && b > 0 ? 2 * a * b / (a + b) : 0;
+            }
+        }
+    /* A line that pushes with f sin(wt) sends waves f / (2 c w) high to both sides. What comes through an opening is weaker. */
+    w->swell = v[V4E_SWELL] * (gaps ? 3 : 1.1) * 2 * w->speed * w->speed * k / (wide * sqrt(2 * PI) * exp(-.5 * k * k * wide * wide));
+}
+
 static void set_water(struct v4e *e)  /* after the look or the layout changed */
 {
     struct water *w = &e->water;
     const double *v = e->look.value;
     const int edges = (int)v[V4E_EDGES];
     const double back = edges == V4E_OPEN ? 0 : v[V4E_REFLECTION], step = back < 1 ? (1 - back) / (1 + back) : 1;
-    place_water(e, v[V4E_THICKNESS]);
+    place_water(e, v[V4E_THICKNESS], 8, 14, 7, BEACH);
     w->speed = v[V4E_SPEED];
     w->decay = v[V4E_DECAY];
     w->crests = (int)v[V4E_CRESTS];
@@ -1045,7 +1101,7 @@ static void set_water(struct v4e *e)  /* after the look or the layout changed */
             w->keep[n] = (float)exp(-(1.8 * w->speed / beach * out * out + 1 / w->decay) * dt);
         }
     if (edges == V4E_DEVICE_EDGES)
-        mark_devices(e);
+        mark_devices(e, 0);
     double weight[4];
     for (int n = 0; n < 4; n++)
         weight[n] = pow(step, -n);
@@ -1061,6 +1117,9 @@ static void set_water(struct v4e *e)  /* after the look or the layout changed */
         w->ease[n] = (float)(1 / weight[here]);
         w->pass[n] = (float)(1 / (1 + ends * w->speed * dt / w->cell));
     }
+    w->swell = 0;
+    if (v[V4E_SWELL] > 0)
+        set_swell(e);
 }
 
 /* One solver step. The outermost ring stays at rest; no water flows to it. */
@@ -1145,6 +1204,11 @@ static void water_tick(struct water *w)
                         w->rate[cell_at(w, i, j)] += (float)push * s->across[a] * s->down[b];
                 }
         }
+        if (w->swell > 0) {
+            const float push = (float)(w->swell * dt * sin(2 * PI * wrap((w->clock + (part + .5) * dt) * w->speed / w->length)));
+            for (int n = 0; n < w->line; n++)
+                w->rate[w->line_at[n]] += push * w->roll[n];
+        }
         water_step(w, (float)dt);
     }
     w->clock += TICK;
@@ -1153,9 +1217,14 @@ static void water_tick(struct water *w)
 static void water_run(struct water *w, double clock)
 {
     const double gap = clock - w->clock - CATCH_UP;
-    int busy = 0;
-    if (!w->awake)
+    int busy = w->swell > 0;
+    if (!w->awake && !busy)
         return;
+    if (!w->awake) {
+        w->awake = 1;
+        w->clock = floor(clock / TICK) * TICK;
+        return;
+    }
     if (gap > 0) {
         const float left = (float)exp(-gap / w->decay);
         for (int n = 0; n < w->nx * w->ny; n++) {
@@ -1220,6 +1289,342 @@ static struct rgb water(const struct frame *f, const struct spot *k)
         }
     }
     return over(f, !best ? e->color[0] : by == V4E_BY_PRESS ? any(f, best->id) : ramp(f, best->age / (2 * f->decay)), level);
+}
+
+/* ---- a medium that catches fire ----
+ *
+ * Waves of another kind, as in a dish of the Belousov-Zhabotinsky reaction, in heart muscle or in a burning meadow that grows again: each
+ * place waits, fires when a neighbor does, and then needs a rest. So a wave never weakens on its way, two that meet put each other out as
+ * behind each of them nothing is left to burn, and the end of a broken one curls up into a spiral that turns by itself. The model is
+ *     u' = u (1 - u) (u - (v + b) / a) / eps + lap(u),    v' = u - v
+ * with its own half-implicit step, which keeps u from 0 to 1 at any step length: D. Barkley, "A model for fast computer simulation of waves
+ * in excitable media", Physica D 49 (1991) 61-70. A Laplacian over nine cells makes rings round.
+ *
+ * Every grid here has the same cells and steps in the model's own units, so its waves are always the same ones, and FRONT and PULSE turn
+ * them into the mm/s and mm that were asked for. Both were measured on this grid. With finer ones the front comes to 3.72 without v, where the
+ * formula for such fronts, (1 - 2 b / a) / sqrt(2 eps), says 3.76. tests/fields_check.py measures all that again.
+ *
+ * The fields of the water serve: height or push is u, by `flip`, and the other the u before, rate is v; the list of drops holds presses. */
+#define FIRE_A .75f
+#define FIRE_B .03f
+#define FIRE_EPS .03f
+#define FIRE_CELL .6
+#define FIRE_STEP .03
+#define FRONT 2.815  /* speed of a wave, in units */
+#define PULSE 3.87   /* and its thickness, where u is above a half */
+
+static int medium_step(int nx, int ny, const float *restrict u, float *restrict v, float *restrict next, float h, float dt)
+{
+    const float spread = dt / (6 * h * h), quick = dt / FIRE_EPS, tiny = 1e-12f;  /* tiny: as in water_step() */
+    int alight = 0;
+    for (int j = 1; j < ny - 1; j++) {
+        const float *restrict c = u + j * nx, *restrict a = c - nx, *restrict b = c + nx;
+        float *restrict to = next + j * nx, *restrict rest = v + j * nx;
+        for (int i = 1; i < nx - 1; i++) {
+            const float now = c[i], over_ = now - (rest[i] + FIRE_B) / FIRE_A;
+            const float around = 4 * (c[i - 1] + c[i + 1] + a[i] + b[i]) + a[i - 1] + a[i + 1] + b[i - 1] + b[i + 1] - 20 * now;
+            const float up = quick * now * .5f * (over_ + fabsf(over_)), down = quick * (1 - now) * .5f * (over_ - fabsf(over_));  /* one of them is 0 */
+            const float fresh = (now + up) / (1 + up - down) + spread * around;
+            to[i] = (fresh + tiny) - tiny;
+            rest[i] = (rest[i] + dt * (now - rest[i]) + tiny) - tiny;
+            alight += fresh > .5f;
+        }
+        to[0] = to[1];  /* nothing flows over the edge */
+        to[nx - 1] = to[nx - 2];
+    }
+    memcpy(next, next + nx, (size_t)nx * sizeof *next);
+    memcpy(next + (ny - 1) * nx, next + (ny - 2) * nx, (size_t)nx * sizeof *next);
+    return alight;
+}
+
+static void set_medium(struct v4e *e)
+{
+    struct water *w = &e->water;
+    const int old[4] = {w->ox, w->oy, w->nx, w->ny};
+    const double cell = w->cell;
+    for (int n = 0; w->flip && n < CELLS; n++) {
+        const float u = w->push[n];
+        w->push[n] = w->height[n];
+        w->height[n] = u;
+    }
+    w->flip = 0;
+    place_water(e, e->look.value[V4E_THICKNESS], 5, PULSE / FIRE_CELL, PULSE / FIRE_CELL, 0);
+    if (memcmp(old, (int[4]){w->ox, w->oy, w->nx, w->ny}, sizeof old) || cell < w->cell || cell > w->cell)
+        memcpy(w->push, w->height, sizeof w->push);
+    w->speed = e->look.value[V4E_SPEED];
+    w->tick = FIRE_STEP * FRONT * w->length / PULSE / w->speed;
+}
+
+static void ignite(struct water *w, struct v4e_place at)  /* smaller spots would go out */
+{
+    const double radius = 1.9 * w->length / PULSE;
+    float *u = w->flip ? w->push : w->height;
+    for (int n = 0; n < w->nx * w->ny; n++) {
+        const double x = (w->ox + n % w->nx + .5) * w->cell, y = (w->oy + n / w->nx + .5) * w->cell;
+        u[n] = fmaxf(u[n], (float)clamp((radius - hypot(x - at.x, y - at.y)) / w->cell + .5, 0, 1));
+    }
+}
+
+/* A piece of a wave with one end in the open, and the tired ground behind it: it will curl up. */
+static void tear(struct v4e *e, uint64_t id)
+{
+    struct water *w = &e->water;
+    const double unit_ = w->length / PULSE, turn = 2 * PI * chance(id, 1, 0), c = cos(turn), s = sin(turn);
+    const double mx = e->desk[0] + (e->desk[2] - e->desk[0]) * (.2 + .6 * chance(id, 2, 0)), my = e->desk[1] + (e->desk[3] - e->desk[1]) * (.2 + .6 * chance(id, 3, 0));
+    float *u = w->flip ? w->push : w->height;
+    for (int n = 0; n < w->nx * w->ny; n++) {
+        const double x = (w->ox + n % w->nx + .5) * w->cell - mx, y = (w->oy + n / w->nx + .5) * w->cell - my, a = (x * c + y * s) / unit_;
+        if (y * c - x * s < 0 || a < -10 || a > 3)
+            continue;
+        if (a > 0)
+            u[n] = 1;
+        else
+            w->rate[n] = fmaxf(w->rate[n], (float)(.5 * (1 + a / 10)));
+    }
+}
+
+/* Presses are kept in a list until the step they belong to, so that it does not matter in which picture they came. */
+static void keep_touch(struct water *w, struct v4e_place at, double strength, double clock)
+{
+    w->drop[w->drops++ % DROPS] = (struct distant){at, clock, strength, 1};
+    if (w->drops - w->gone > DROPS)
+        w->gone = w->drops - DROPS;
+}
+static struct distant *next_touch(struct water *w, double clock)  /* one that is due, or NULL. Strength 0: it is done */
+{
+    while (w->gone < w->drops && w->drop[w->gone % DROPS].height <= 0)
+        w->gone++;
+    for (uint64_t n = w->gone; n < w->drops; n++)
+        if (w->drop[n % DROPS].height > 0 && w->drop[n % DROPS].start <= clock)
+            return &w->drop[n % DROPS];
+    return NULL;
+}
+
+static void medium_run(struct v4e *e)
+{
+    struct water *w = &e->water;
+    const int alone = e->look.value[V4E_DENSITY] > 0;  /* it starts by itself, and again whenever it went out */
+    struct distant *d;
+    if (!w->awake) {
+        if (!alone && !next_touch(w, e->clock))
+            return;
+        w->awake = 1;
+        w->clock = floor(e->previous / w->tick) * w->tick;
+        w->still = alone ? -1e9 : w->clock;
+    }
+    if (e->clock - w->clock > CATCH_UP) {  /* it stands still for the rest of the gap */
+        const double gap = ceil((e->clock - w->clock - CATCH_UP) / w->tick) * w->tick;
+        w->clock += gap;
+        w->still += gap;
+    }
+    for (; w->clock < e->clock; w->clock += w->tick) {  /* one step ahead: chemical() shows what is between two */
+        while ((d = next_touch(w, w->clock))) {
+            ignite(w, d->at);
+            d->height = 0;
+        }
+        const uint64_t seed = (uint64_t)e->look.value[V4E_SEED];
+        for (int n = 0; alone && w->clock - w->still > 1 && n < 1 + (int)(4 * e->look.value[V4E_DENSITY]); n++)
+            tear(e, hash(seed, whole(w->clock), 161 + (uint64_t)n));
+        if (alone && w->clock - w->still > 1)
+            w->still = w->clock;
+        if (medium_step(w->nx, w->ny, w->flip ? w->push : w->height, w->rate, w->flip ? w->height : w->push, FIRE_CELL, FIRE_STEP))
+            w->still = w->clock;
+        w->flip = !w->flip;
+    }
+    if (!alone && !next_touch(w, INFINITY) && w->clock - w->still > 9 / FIRE_STEP * w->tick) {  /* rested everywhere */
+        memset(w->height, 0, sizeof w->height);
+        memset(w->push, 0, sizeof w->push);
+        memset(w->rate, 0, sizeof w->rate);
+        w->awake = w->flip = 0;
+    }
+}
+
+static struct rgb chemical(const struct frame *f, const struct spot *k)
+{
+    const struct water *w = &f->e->water;
+    const double x = k->x * KEY, y = k->y * KEY, late = clamp((w->clock - f->clock) / w->tick, 0, 1);
+    if (!w->awake)
+        return f->e->background;
+    const double u = (1 - late) * sample(w, w->flip ? w->push : w->height, x, y) + late * sample(w, w->flip ? w->height : w->push, x, y);
+    const double level = clamp(.85 * u + .25 * sample(w, w->rate, x, y), 0, 1);
+    return over(f, ramp(f, level), smooth(2.5 * level));
+}
+
+/* ---- marbles ----
+ *
+ * Discs that roll on the desk: Newton's laws in steps of 1/240 s, velocity first. Two that touch get the impulse that keeps their momentum and
+ * gives back BOUNCE of the speed at which they met, along the line between them; their mass goes with their area. They lose speed evenly
+ * over `decay`, and at most half a radius of way passes in one step, so none goes through another or through a wall. Without weight each one hangs
+ * on a spring at a place of its own, spread evenly over the desk, and comes back after a press; with weight all roll to the front. What is not
+ * simulated: spin, and a pile is only pushed apart, not in exact balance. */
+#define BOUNCE .85
+#define THROW 420.0      /* mm/s that a press gives a marble beside it */
+#define PULL 1000.0      /* mm/s^2 at full weight: a gentle slope */
+#define SPRING 15.0      /* 1/s^2: there and back in 1.6 s */
+#define MARBLE_TICK (1 / 240.)
+
+static void collide(struct ball *a, struct ball *b, double bounce)
+{
+    const double x = b->x - a->x, y = b->y - a->y, far = hypot(x, y), deep = a->r + b->r - far;
+    if (!(deep > 0) || far < 1e-6)
+        return;
+    const double nx = x / far, ny = y / far, ma = a->r * a->r, mb = b->r * b->r, part = mb / (ma + mb);
+    const double meet = (a->right - b->right) * nx + (a->down - b->down) * ny, push = meet > 0 ? (1 + bounce) * meet : 0;
+    a->right -= push * part * nx;
+    a->down -= push * part * ny;
+    b->right += push * (1 - part) * nx;
+    b->down += push * (1 - part) * ny;
+    a->x -= deep * part * nx;
+    a->y -= deep * part * ny;
+    b->x += deep * (1 - part) * nx;
+    b->y += deep * (1 - part) * ny;
+}
+
+/* From a surface whose normal is (nx, ny), `deep` mm inside it. */
+static void bounce_off(struct ball *b, double nx, double ny, double deep)
+{
+    const double meet = -(b->right * nx + b->down * ny);
+    if (!(deep > 0))
+        return;
+    b->x += deep * nx;
+    b->y += deep * ny;
+    if (meet > 0) {
+        b->right += (1 + BOUNCE) * meet * nx;
+        b->down += (1 + BOUNCE) * meet * ny;
+    }
+}
+
+static void meet_device(struct ball *b, const struct v4e_device *d)  /* its outline is a wall for those inside and those outside */
+{
+    const double c = cos(d->angle * PI / 180), s = sin(d->angle * PI / 180), x = b->x - d->x, y = b->y - d->y;
+    const double p = x * c + y * s, q = y * c - x * s, w = d->width / 2, h = d->height / 2;
+    if (fmin(w, h) < 2 * b->r)
+        return;
+    if (fabs(p) < w && fabs(q) < h) {
+        const double sp = p < 0 ? -1 : 1, sq = q < 0 ? -1 : 1;
+        bounce_off(b, -sp * c, -sp * s, fabs(p) + b->r - w);
+        bounce_off(b, sq * s, -sq * c, fabs(q) + b->r - h);
+        return;
+    }
+    const double u = p - clamp(p, -w, w), v = q - clamp(q, -h, h), far = hypot(u, v);
+    if (far > 1e-6 && far < b->r)
+        bounce_off(b, (u * c - v * s) / far, (u * s + v * c) / far, b->r - far);
+}
+
+static void set_marbles(struct v4e *e)
+{
+    struct marbles *m = &e->marbles;
+    const double *v = e->look.value, *t = e->desk, r = v[V4E_SCALE] / 2;
+    const uint64_t seed = (uint64_t)v[V4E_SEED];
+    const double spacing = fmax(r * sqrt(PI / (.05 + .35 * v[V4E_DENSITY])), sqrt(1.1 * (t[2] - t[0] + 2 * r) * (t[3] - t[1] + 2 * r) / BALLS));
+    if (!m->count)
+        m->clock = floor(e->clock / MARBLE_TICK) * MARBLE_TICK;
+    if (seed != m->seed || spacing < m->spacing || spacing > m->spacing)
+        m->count = 0;
+    if (!m->count || memcmp(t, m->desk, sizeof m->desk)) {  /* their places belong to the desk, so on a larger one those that are there stay */
+        int count = 0;
+        for (int i = 0; i < m->count; i++) {
+            const struct ball b = m->ball[i];
+            if (b.home_x >= t[0] && b.home_x < t[2] && b.home_y >= t[1] && b.home_y < t[3])
+                m->ball[count++] = b;
+        }
+        const int kept = count;
+        for (double j = floor(t[1] / spacing); j * spacing < t[3]; j++)
+            for (double i = floor(t[0] / spacing); i * spacing < t[2]; i++) {
+                const uint64_t id = hash(hash(seed, whole(i), 171), whole(j), 172);
+                const double x = (i + .2 + .6 * chance(id, 1, 0)) * spacing, y = (j + .2 + .6 * chance(id, 2, 0)) * spacing;
+                int known = x < t[0] || x >= t[2] || y < t[1] || y >= t[3] || count == BALLS;
+                for (int n = 0; n < kept && !known; n++)
+                    known = m->ball[n].id == id;
+                if (!known)
+                    m->ball[count++] = (struct ball){.x = x, .y = y, .home_x = x, .home_y = y, .id = id};
+            }
+        m->count = count;
+        m->seed = seed;
+        m->spacing = spacing;
+        memcpy(m->desk, t, sizeof m->desk);
+    }
+    for (int i = 0; i < m->count; i++)
+        m->ball[i].r = r * (.8 + .4 * chance(m->ball[i].id, 5, 0));
+}
+
+static void marbles_tick(struct v4e *e)
+{
+    struct marbles *m = &e->marbles;
+    const double *v = e->look.value, *t = e->desk, slower = exp(-MARBLE_TICK / v[V4E_DECAY]);
+    const double spring = v[V4E_WEIGHT] > 0 ? 0 : SPRING, wide = 1.2 * v[V4E_SCALE];  /* wide: no two are farther apart when they touch */
+    const int walls = (int)v[V4E_EDGES];
+    struct distant *d;
+    while ((d = next_touch(&e->water, m->clock))) {
+        for (struct ball *b = m->ball; b < m->ball + m->count; b++) {
+            const double x = b->x - d->at.x, y = b->y - d->at.y, far = hypot(x, y) + 1, speed = THROW * d->height * exp(-far / 70);
+            b->right += speed * x / far;
+            b->down += speed * y / far;
+        }
+        d->height = 0;
+    }
+    for (struct ball *b = m->ball; b < m->ball + m->count; b++) {
+        const double most = .5 * b->r / MARBLE_TICK, speed = hypot(b->right, b->down), k = speed > most ? most / speed * slower : slower;
+        b->right = b->right * k + spring * (b->home_x - b->x) * MARBLE_TICK;
+        b->down = b->down * k + (PULL * v[V4E_WEIGHT] + spring * (b->home_y - b->y)) * MARBLE_TICK;
+        b->x += b->right * MARBLE_TICK;
+        b->y += b->down * MARBLE_TICK;
+        for (int n = 0; walls == V4E_DEVICE_EDGES && n < e->device_count; n++)
+            if (e->body[n])
+                meet_device(b, &e->device[n]);
+    }
+    for (int i = 1; i < m->count; i++) {  /* from left to right: hardly any change from one step to the next */
+        const struct ball b = m->ball[i];
+        int j = i;
+        for (; j > 0 && m->ball[j - 1].x > b.x; j--)
+            m->ball[j] = m->ball[j - 1];
+        m->ball[j] = b;
+    }
+    for (int i = 0; i < m->count; i++)
+        for (int j = i + 1; j < m->count && m->ball[j].x - m->ball[i].x < wide; j++)
+            collide(m->ball + i, m->ball + j, BOUNCE);
+    for (struct ball *b = m->ball; b < m->ball + m->count; b++)
+        if (walls == V4E_OPEN) {  /* out on one side and in again on the other */
+            const double wide = t[2] - t[0] + 6 * b->r, high = t[3] - t[1] + 6 * b->r;
+            b->x = t[0] - 3 * b->r + wide * wrap((b->x - t[0] + 3 * b->r) / wide);
+            b->y = t[1] - 3 * b->r + high * wrap((b->y - t[1] + 3 * b->r) / high);
+        } else {
+            bounce_off(b, 1, 0, t[0] + b->r - b->x);
+            bounce_off(b, -1, 0, b->x + b->r - t[2]);
+            bounce_off(b, 0, 1, t[1] + b->r - b->y);
+            bounce_off(b, 0, -1, b->y + b->r - t[3]);
+        }
+    m->clock += MARBLE_TICK;
+}
+
+static void marbles_run(struct v4e *e)
+{
+    struct marbles *m = &e->marbles;
+    m->clock += fmax(0, ceil((e->clock - m->clock - CATCH_UP) / MARBLE_TICK)) * MARBLE_TICK;  /* they stand still for the rest of a gap */
+    while (m->clock + MARBLE_TICK <= e->clock)
+        marbles_tick(e);
+}
+
+static struct rgb marbles(const struct frame *f, const struct spot *k)
+{
+    const struct marbles *m = &f->e->marbles;
+    const double x = k->x * KEY, y = k->y * KEY, since_ = clamp(f->clock - m->clock, 0, MARBLE_TICK);
+    const double wide = 4 * .6 * f->e->look.value[V4E_SCALE];  /* the light of the largest ends here, with room for one step */
+    struct light l = {0};
+    int from = 0;
+    for (int to = m->count; from < to;) {
+        const int half = (from + to) / 2;
+        if (m->ball[half].x < x - wide)
+            from = half + 1;
+        else
+            to = half;
+    }
+    for (const struct ball *b = m->ball + from; b < m->ball + m->count && b->x < x + wide; b++) {
+        const double dx = x - b->x - since_ * b->right, dy = y - b->y - since_ * b->down;
+        if (dx * dx + dy * dy < 14 * b->r * b->r)
+            shine(&l, any(f, b->id), 1.1 * bump(hypot(dx, dy), b->r));
+    }
+    return lit(f, l);
 }
 
 /* ---- sound ----
@@ -1384,6 +1789,10 @@ static const struct v4e_parameter PARAMETERS[V4E_PARAMETERS] = {
     [V4E_SENSITIVITY] = {"sensitivity", "Beat sensitivity", "", V4E_NUMBER},
     [V4E_BACKGROUND] = {"background", "Background", "", V4E_COLOR},
     [V4E_SEED] = {"seed", "Variation", "", V4E_WHOLE},
+    [V4E_WEIGHT] = {"weight", "Weight", "", V4E_NUMBER},  /* pulls to the front of the desk */
+    [V4E_SWELL] = {"swell", "Height of the swell", "", V4E_NUMBER},
+    [V4E_GAPS] = {"gaps", "Openings in the wall", "", V4E_WHOLE},
+    [V4E_SLOW] = {"slow", "Slower under devices", "", V4E_NUMBER},
     [V4E_ROOM] = {"room", "Go on through the room", "", V4E_SWITCH},  /* matters only with lights off the desk */
 };
 
@@ -1501,6 +1910,15 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
 
     {{"picture", "Picture", "A picture of yours lies on the desk, and each light shows its part of it.", V4E_TO_NOTHING, V4E_UNUSED, COLORS(0xFFFFFF),
       {BACKGROUND(0)}}, picture, ENDLESS},
+    {{"swell", "Swell", "Simulated: waves roll in through openings in a wall, spread out and cross. Each press adds a ring.", V4E_AND_KEYS, V4E_RAMP,
+      COLORS(0x0050C8, 0x00C8E6, 0xF0FFFF), {DIRECTION(0), SCALE(120, 1000, 380), R(SPEED, 60, 1000, 170), R(THICKNESS, 60, 400, 100), R(CRESTS, 1, 6, 2),
+      R(SHARPNESS, 0, 1, .15), R(STRENGTH, 0, 3, 1), R(DAMPING, 0, 1, 0), R(DECAY, .5, 20, 8), R(INTENSITY, 0, 2, 1), R(SWELL, .2, 2, 1), R(GAPS, 0, 6, 2),
+      PART(SLOW, 0), BACKGROUND(0)}}, water, MOVING},
+    {{"chemical", "Chemical Waves", "Simulated: glowing fronts that never fade. Where two meet both go out, and broken ones turn in spirals. Each press starts a ring.",
+      V4E_AND_KEYS, V4E_RAMP, COLORS(0x3C0014, 0xE61E00, 0xFFC850), {R(SPEED, 60, 500, 120), R(THICKNESS, 40, 150, 62), PART(DENSITY, .3), BACKGROUND(0x080004), SEED}}, chemical, 0},
+    {{"marbles", "Marbles", "Simulated: each press throws the marbles near it, and they bounce off each other and roll back.", V4E_AND_KEYS, V4E_ANY,
+      COLORS(0xFF3C28, 0xFFC81E, 0x28C8FF, 0xF0F0FF), {SCALE(20, 90, 30), PART(DENSITY, .4), R(STRENGTH, .1, 3, 1), R(DECAY, .3, 20, 2), PART(WEIGHT, 0),
+      R(EDGES, 0, 2, V4E_DESK_EDGE), BACKGROUND(0), SEED}}, marbles, 0},
 };
 enum { PATTERN_COUNT = sizeof PATTERNS / sizeof *PATTERNS };
 
@@ -1686,8 +2104,16 @@ static void set_layout(struct v4e *e, const struct v4e_layout *l)
     }
     finish(&e->room);
     finish(&e->all);
-    for (int i = 0; i < l->device_count; i++)
+    for (int i = 0; i < l->device_count; i++) {
+        const struct v4e_device *d = &e->device[i];
+        int corners_in = 0;  /* a strip around the desk has all four in its outline: it is no body that stands on it */
+        for (int n = 0; n < 4; n++) {
+            const double c = cos(d->angle * PI / 180), s = sin(d->angle * PI / 180), x = desk[n & 2] - d->x, y = desk[n & 1 ? 3 : 1] - d->y;
+            corners_in += fabs(x * c + y * s) <= d->width / 2 && fabs(y * c - x * s) <= d->height / 2;
+        }
+        e->body[i] = lights[i] > 1 && fmin(d->width, d->height) > 0 && corners_in < 4;
         finish(&e->own[i]);
+    }
     e->layout_total++;
     if (kept < before || kept < e->led_count) {  /* other LEDs from here on: nothing remembered for those means anything now */
         const int warm = e->hots;
@@ -1764,6 +2190,8 @@ static void take_look(struct v4e *e, const struct v4e_look *asked)
         memset(e->water.source, 0, sizeof e->water.source);
         memset(e->water.height, 0, sizeof e->water.height);
         memset(e->water.rate, 0, sizeof e->water.rate);
+        memset(e->water.push, 0, sizeof e->water.push);
+        e->marbles.count = 0;
         for (int i = 0; i < e->hots; i++)
             if (e->led[e->hot[i]].heated < e->previous)
                 e->led[e->hot[i]].heat = 0;
@@ -1922,7 +2350,8 @@ static void see_touches(struct v4e *e, struct frame *f, double before)
 {
     const double *v = e->look.value;
     const double life = (v[V4E_SECONDS] > 0 ? v[V4E_SECONDS] : 6 * v[V4E_DECAY]) + (f->room > 0 ? 2 * f->room / f->speed : 0);
-    const int wet = is_water(e) && PATTERNS[e->look.pattern].info.reacts == V4E_TO_KEYS;
+    const int reacts = PATTERNS[e->look.pattern].info.reacts, keys = reacts == V4E_TO_KEYS || reacts == V4E_AND_KEYS, wet = is_water(e) && keys;
+    const int kept = keys && (PATTERNS[e->look.pattern].draw == chemical || PATTERNS[e->look.pattern].draw == marbles);
     for (int i = 0; i < TOUCHES; i++) {
         struct touch *p = &e->touch[(e->touch_next + i) % TOUCHES];  /* oldest first */
         if (!p->id)
@@ -1932,6 +2361,8 @@ static void see_touches(struct v4e *e, struct frame *f, double before)
         const double age = e->clock - p->clock;
         if (wet && !p->landed)
             splash(e, (struct v4e_place){p->at.x * KEY, p->at.y * KEY, p->at.z * KEY}, p->strength, fmax(p->clock, before));
+        if (kept && !p->landed)
+            keep_touch(&e->water, (struct v4e_place){p->at.x * KEY, p->at.y * KEY, 0}, p->strength * fmax(.1, v[V4E_STRENGTH]), fmax(p->clock, before));
         p->landed = 1;
         if (age < life)
             f->touch[f->touches++] = (struct visible){p->at, age, p->strength, p->id};
@@ -2025,8 +2456,13 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
     const struct box room = {e->room.left / f.zoom, e->room.right / f.zoom, e->room.top / f.zoom, e->room.bottom / f.zoom,
                              e->room.cx / f.zoom, e->room.cy / f.zoom};
     const double beside = how & MOVING ? f.zoom * (v[V4E_THICKNESS] > 0 ? v[V4E_THICKNESS] : v[V4E_SCALE]) / 8 : 1e9;
-    if (paint == water && e->water.stamp != e->layout_total) {
-        set_water(e);
+    if ((paint == water || paint == chemical || paint == marbles) && e->water.stamp != e->layout_total) {
+        if (paint == water)
+            set_water(e);
+        else if (paint == chemical)
+            set_medium(e);
+        else
+            set_marbles(e);
         e->water.stamp = e->layout_total;
     }
     see_touches(e, &f, before);
@@ -2040,6 +2476,10 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
         water_run(&e->water, e->clock);
         look_far(e);
     }
+    if (paint == chemical)
+        medium_run(e);
+    if (paint == marbles)
+        marbles_run(e);
 
     /* What the pattern is drawn on: its own background, what is below, or a color its blend mode leaves out. */
     const int through = !bottom && !e->look.solid, normal = bottom || e->look.blend == V4E_NORMAL;

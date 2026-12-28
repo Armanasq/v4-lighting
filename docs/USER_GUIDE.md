@@ -213,6 +213,12 @@ Reached by **Change its effects**. A profile is a stack of layers, the top one f
 hide or remove them, and say for each which devices it is for, what kind it is (by itself, from sound, from your typing) and when it shows:
 always, when idle for 1 to 30 minutes, or when you type.
 
+### Simulated effects
+
+Some effects are simulated: the computer works out how water, a glowing chemical reaction or marbles would move, and only their colors and glow are drawn.
+In **Swell**, *Openings in the wall* sets how many ways in the waves have (0: no wall), and *Slower under devices* makes them bend at your keyboards. In
+**Chemical Waves**, *Amount* 0 leaves only the rings from your typing. In **Marbles**, *Weight* lets them roll to the front of the desk.
+
 ### Effects that follow the computer
 
 At the end of an effect's settings, **Follows** ties it to a number that changes, a signal:

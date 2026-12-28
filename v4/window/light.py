@@ -92,7 +92,7 @@ class Preview:
         self.look = looks.drawable(data, {"tempo": 1., "layers": [{**layer, "when": ""} for layer in layers]}, found=found)
         self.engine = native.Engine(devices, places, layers=max(1, len(layers)), **stage or {})
         known = native.patterns()
-        self.reacts = {known[layer["pattern"]].reacts for layer in layers if layer["pattern"] in known}
+        self.reacts = {kind for layer in layers if layer["pattern"] in known for kind in known[layer["pattern"]].hears}
 
     def draw(self, now):
         """The color of every light, device after device."""

@@ -166,7 +166,7 @@ def layers_of(look):
 
 def reacts_to(look):
     """The inputs that a look needs: "keys", "sound"."""
-    return {native.patterns()[layer["pattern"]].reacts for layer in layers_of(look)}
+    return {kind for layer in layers_of(look) for kind in native.patterns()[layer["pattern"]].hears}
 
 
 def film(look, seconds, device=KB, **more):
@@ -401,8 +401,8 @@ def ported():
 
 
 def inputs(name):
-    reacts = native.patterns()[name].reacts
-    return {"rate": 4 if reacts == "keys" else 0, "sound": 60 * (reacts == "sound")}
+    hears = native.patterns()[name].hears
+    return {"rate": 4 if "keys" in hears else 0, "sound": 60 * ("sound" in hears)}
 
 
 def same():
@@ -487,7 +487,7 @@ def crossing():
 def first():
     """What is pressed before the first frame, or together with a new look, must show."""
     lost = [[], []]
-    for name in (n for n, p in native.patterns().items() if p.reacts == "keys"):
+    for name in (n for n, p in native.patterns().items() if "keys" in p.hears):
         for change in (0, 1):
             pressed, quiet = native.Engine([KEYBOARD], {}), native.Engine([KEYBOARD], {})
             for engine in (pressed, quiet):

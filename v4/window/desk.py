@@ -821,7 +821,7 @@ class Desk(QObject):
     def calm(self):
         """The profile, if nothing in it answers a press."""
         def answers(look):
-            return any(l.get("on", True) and l.get("when") != "idle" and (p := native.patterns().get(l["pattern"])) and p.reacts == "keys" for l in look["layers"])
+            return any(l.get("on", True) and l.get("when") != "idle" and (p := native.patterns().get(l["pattern"])) and "keys" in p.hears for l in look["layers"])
         shown = [look for look, *_ in self.bridge._shown().values() if look]
         return shown[0]["name"] if shown and not any(map(answers, shown)) else ""
 
