@@ -18,7 +18,7 @@ from PySide6.QtGui import QDesktopServices, QGuiApplication, QKeySequence
 from .. import __version__
 from ..core import ipc, looks, scene, settings
 from ..devices import detect
-from ..system import battery, chroma_connect, desktop, focus
+from ..system import battery, chroma_connect, desktop, focus, gamefiles
 
 UNKNOWN = "not reported"
 PRIVATE = re.compile("serial|address|key$|token", re.IGNORECASE)
@@ -30,7 +30,7 @@ LINKS = {"project": PROJECT, "documentation": PROJECT + "#readme", "releases": P
          "problem": PROJECT + "/issues/new?template=bug_report.yml", "device": PROJECT + "/issues/new?template=device_report.yml"}
 LARGEST = 50_000_000  # bytes of a settings file that is read
 # What this computer's user has agreed to for its own hardware: a file from elsewhere, or an older one, does not change it
-AGREED = ("lights", "untried"), ("lights", "moving"), ("seen",), ("app", "programs")
+AGREED = ("lights", "untried"), ("lights", "moving"), ("seen",), ("app", "programs"), ("app", "games")
 
 
 def read_settings(path):
@@ -81,7 +81,7 @@ def _take(data, found):
 def _defaults(data):
     """What the Settings page sets, as on a new installation. Profiles, desk, room and devices stay."""
     data["app"].update(idle_minutes=0, shortcuts=True, tray=True)
-    for key in "battery", "battery_minutes", "programs":
+    for key in "battery", "battery_minutes", "programs", "games":
         data["app"].pop(key, None)
     data["change"].update(looks.CHANGE)
     data["desk"].update(unit="cm")
@@ -92,11 +92,14 @@ def _defaults(data):
 
 class Settings(QObject):
     changed = Signal()
+    gameFilesChanged = Signal()
 
     def __init__(self, bridge):
         super().__init__(bridge)
         self.bridge, self.about, self.focus, self.open, self.trouble = bridge, "", None, (), ""
         self.part, self.found, self.report = "general", None, None  # found: of a file that waits for a yes; report: that is being made
+        self.asked, self.games = None, False  # the files of the games as last looked at, see gameFiles, and whether games were switched on then
+        bridge.changed.connect(self._switched)  # also by Undo
         bridge.changed.connect(self.changed)
         bridge.gear.connect(self.changed)
         bridge.ticked.connect(self._reported)
@@ -117,6 +120,7 @@ class Settings(QObject):
                 "noIdle": (self.bridge.frame or {}).get("no_idle", ""),
                 "tray": data["app"].get("tray", True) is not False, "unit": data["desk"]["unit"],
                 "programs": data["app"].get("programs") is True, "programsTrouble": (self.bridge.frame or {}).get("interface", ""),
+                "games": data["app"].get("games") is True, "gamesTrouble": (self.bridge.frame or {}).get("games", ""),
                 "version": __version__, "shortcuts": data["app"].get("shortcuts", True), "taken": ", ".join((self.bridge.frame or {}).get("shortcuts_taken", ())),
                 "backups": [time.strftime("%d %b %Y, %H:%M:%S", time.localtime(at)) for at, _ in self.bridge.store.backups()]}
 
@@ -161,6 +165,61 @@ class Settings(QObject):
     @Slot(bool)
     def setPrograms(self, on):
         self.bridge._edit("Let other programs in" if on else "Keep other programs out", lambda data: data["app"].update(programs=on))
+
+    @Slot(bool)
+    def setGames(self, on):
+        if on:
+            try:
+                gamefiles.access()  # before the service looks for it
+            except OSError as error:
+                return self.bridge.say(f"Could not save: {error.strerror or error}")
+        self.bridge._edit("Let games send their values" if on else "Games send nothing", lambda data: data["app"].update(games=on))
+
+    def _switched(self):
+        on = self.bridge.store.data["app"].get("games") is True
+        if on != self.games:
+            self.games = on
+            self.lookForGames()
+
+    @Property("QVariantList", notify=gameFilesChanged)
+    def gameFiles(self):
+        """What gamefiles.state() says of each game, with its key, while games are switched on. Steam's folders are read only then."""
+        if self.bridge.store.data["app"].get("games") is not True:
+            return []
+        if self.asked is None:
+            try:
+                self.asked = [{"key": game, **gamefiles.state(game)} for game in gamefiles.GAMES]
+            except OSError:
+                return []
+        return self.asked
+
+    def _game_file(self, work, game, done):
+        if game in gamefiles.GAMES:
+            try:
+                work(game)
+                self.bridge.say(done)
+            except (OSError, ValueError) as error:
+                self.bridge.say(f"{getattr(error, 'strerror', None) or error}")
+            self.lookForGames()
+
+    @Slot()
+    def lookForGames(self):
+        self.asked = None
+        self.gameFilesChanged.emit()
+
+    @Slot(str)
+    def writeGameFile(self, game):
+        self._game_file(gamefiles.write, game, "Written. Start the game again so that it reads the file.")
+
+    @Slot(str)
+    def removeGameFile(self, game):
+        self._game_file(gamefiles.remove, game, "Removed.")
+
+    @Slot(str)
+    def copyGameText(self, game):
+        if game in gamefiles.GAMES:
+            QGuiApplication.clipboard().setText(gamefiles.text(game))
+            self.bridge.say("Copied.")
 
     @Property("QVariantList", notify=changed)
     def shortcuts(self):

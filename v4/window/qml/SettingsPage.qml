@@ -208,6 +208,39 @@ Item {
                         Toggle { say: "Let programs on this computer use the lights"; checked: root.all.programs; onToggled: O.setPrograms(checked) }
                     }
                 }
+                Group {
+                    title: "Games"
+                    Setting {
+                        label: "Effects can follow Counter-Strike 2 and Dota 2"
+                        about: root.all.gamesTrouble || "Health, ammunition, the bomb, mana and more. The game sends them itself, through Valve’s Game State Integration, once a small file in its folder asks for it. Nothing is read from the game."
+                        trouble: root.all.gamesTrouble !== ""
+                        Toggle { say: "Effects can follow Counter-Strike 2 and Dota 2"; checked: root.all.games; onToggled: O.setGames(checked) }
+                    }
+                    Repeater {
+                        model: O.gameFiles
+                        Column {
+                            id: game
+                            required property var modelData
+                            property bool open: modelData.path === ""
+                            width: parent.width; spacing: 6; bottomPadding: 8
+                            Rectangle { width: parent.width; height: 1; color: "#1affffff" }
+                            Txt { width: parent.width; text: game.modelData.name; size: 15; strong: true; topPadding: 6 }
+                            Txt { width: parent.width; wrapMode: Text.WrapAnywhere; size: 13; color: T.muted; Accessible.role: Accessible.StaticText; Accessible.name: text
+                                text: game.modelData.path === "" ? "Not found. Save the text below in the game’s folder as " + game.modelData.below
+                                    : (game.modelData.file === "written" ? "The file is there: " : game.modelData.file === "old" ? "The file there is out of date: "
+                                    : game.modelData.file === "foreign" ? "Another file has this name and stays as it is: " : "The file would be: ") + game.modelData.path }
+                            Row {
+                                spacing: 8
+                                Btn { visible: game.modelData.path !== "" && (game.modelData.file === "none" || game.modelData.file === "old"); text: "Write the file"; hint: "Write the file for " + game.modelData.name; onClicked: O.writeGameFile(game.modelData.key) }
+                                Btn { visible: game.modelData.file === "written" || game.modelData.file === "old"; text: "Remove the file"; hint: "Remove the file for " + game.modelData.name; onClicked: O.removeGameFile(game.modelData.key) }
+                                Btn { flat: true; text: game.open ? "Hide the text" : "Show the text"; hint: "The text of the file for " + game.modelData.name; onClicked: game.open = !game.open }
+                                Btn { visible: game.open; flat: true; text: "Copy"; hint: "Copy the text for " + game.modelData.name; onClicked: O.copyGameText(game.modelData.key) }
+                            }
+                            Txt { visible: game.open; width: parent.width; wrapMode: Text.WrapAnywhere; size: 13; text: game.modelData.text; Accessible.role: Accessible.StaticText; Accessible.name: text }
+                        }
+                    }
+                    Btn { visible: root.all.games; flat: true; sign: "refresh-cw"; text: "Look again"; hint: "Look for the games again"; onClicked: O.lookForGames() }
+                }
             }
 
             // Shortcuts
