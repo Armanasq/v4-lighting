@@ -76,7 +76,7 @@ def inside(*flags):
     lib.grow_bolt.argtypes = [ctypes.c_int, ctypes.c_double, ctypes.c_uint64, ctypes.c_double, ctypes.c_double]
     lib.walkers.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_uint64, ctypes.c_void_p]
     lib.nodes.argtypes = [ctypes.c_void_p] * 8
-    lib.picture.argtypes = [ctypes.c_double, ctypes.c_double, ctypes.c_int, ctypes.c_int, ctypes.c_void_p]
+    lib.bolt_picture.argtypes = [ctypes.c_double, ctypes.c_double, ctypes.c_int, ctypes.c_int, ctypes.c_void_p]
     return lib
 
 
@@ -224,7 +224,7 @@ def alike():
     for name, pitch, columns, rows in (("at the lights", 1., 62, 6), ("on the fine grid", .25, 248, 24)):
         def seen(moved=0., pitch=pitch, columns=columns, rows=rows):
             out = np.zeros((rows, columns), np.float32)
-            lib.picture(moved + 20, pitch, columns, rows, out.ctypes.data)  # with room at both sides, so that moving cuts nothing off
+            lib.bolt_picture(moved + 20, pitch, columns, rows, out.ctypes.data)  # with room at both sides, so that moving cuts nothing off
             return out
 
         def waves(picture, rows=rows, columns=columns):

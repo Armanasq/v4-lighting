@@ -498,7 +498,7 @@ class Window:
 
     def reach(self, name, back=False):
         """Tab to a control, which scrolls its page as far as needed. `back`: with Shift, the other way."""
-        for _ in range(80):
+        for _ in range(200):  # once round a page: the Studio has a stop for each effect
             if any(face.state().focused and (text == name or text.startswith(name + ", ")) for text, _, _, face in self.controls()):
                 return True
             self.key("Backtab" if back else "Tab")

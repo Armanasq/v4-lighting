@@ -95,7 +95,7 @@ V4E_API int nodes(int *parent, int *main, float *bright, float *size, float *x, 
     return one.nodes;
 }
 /* Every light at its brightest, with the bolt moved to the right by so many keys. */
-V4E_API void picture(double moved, double pitch, int columns, int rows, float *out)
+V4E_API void bolt_picture(double moved, double pitch, int columns, int rows, float *out)
 {
     static struct storm sky;
     struct storm_look look = {.thick = 24 / KEY, .softness = .3};
