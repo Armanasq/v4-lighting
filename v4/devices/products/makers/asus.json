@@ -844,6 +844,776 @@
    "family": "asus-aura",
    "proof": "written",
    "interface": 2
+  },
+  {
+   "id": "1043:85d8",
+   "name": "ASUS ROG STRIX GeForce GTX 1050 Gaming OC",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1c81"
+   }
+  },
+  {
+   "id": "1043:8611",
+   "name": "ASUS ROG STRIX GeForce GTX 1050 Ti Gaming",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1c82"
+   }
+  },
+  {
+   "id": "1043:85cd",
+   "name": "ASUS ROG STRIX GeForce GTX 1050 Ti Gaming OC",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1c82"
+   }
+  },
+  {
+   "id": "1043:85d1",
+   "name": "ASUS ROG STRIX GeForce GTX 1050 Ti Gaming OC",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1c82"
+   }
+  },
+  {
+   "id": "1043:85a4",
+   "name": "ASUS ROG STRIX GeForce GTX 1060 Gaming",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1c03"
+   }
+  },
+  {
+   "id": "1043:85ac",
+   "name": "ASUS ROG STRIX GeForce GTX 1060 Gaming",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1c03"
+   }
+  },
+  {
+   "id": "1043:865b",
+   "name": "ASUS ROG STRIX GeForce GTX 1060 Gaming",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1c03"
+   }
+  },
+  {
+   "id": "1043:8598",
+   "name": "ASUS ROG STRIX GeForce GTX 1070 Gaming",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1b81"
+   }
+  },
+  {
+   "id": "1043:8599",
+   "name": "ASUS ROG STRIX GeForce GTX 1070 Gaming OC",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1b81"
+   }
+  },
+  {
+   "id": "1043:85a2",
+   "name": "ASUS ROG STRIX GeForce GTX 1070 OC",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1b81"
+   }
+  },
+  {
+   "id": "1043:861d",
+   "name": "ASUS ROG STRIX GeForce GTX 1070 Ti Gaming",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1b82"
+   }
+  },
+  {
+   "id": "1043:861e",
+   "name": "ASUS ROG STRIX GeForce GTX 1070 A8G Ti Gaming",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1b82"
+   }
+  },
+  {
+   "id": "1043:8592",
+   "name": "ASUS ROG STRIX GeForce GTX 1080 Gaming OC",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1b80"
+   }
+  },
+  {
+   "id": "1043:85aa",
+   "name": "ASUS ROG STRIX GeForce GTX 1080 A8G Gaming",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1b80"
+   }
+  },
+  {
+   "id": "1043:85f9",
+   "name": "ASUS ROG STRIX GeForce GTX 1080 Gaming OC",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1b80"
+   }
+  },
+  {
+   "id": "1043:85e8",
+   "name": "ASUS ROG STRIX GeForce GTX 1080 Gaming OC 11Gbps",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1b80"
+   }
+  },
+  {
+   "id": "1043:85eb",
+   "name": "ASUS ROG STRIX GeForce GTX 1080 Ti Gaming",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1b06"
+   }
+  },
+  {
+   "id": "1043:85f1",
+   "name": "ASUS ROG STRIX GeForce GTX 1080 Ti Gaming",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1b06"
+   }
+  },
+  {
+   "id": "1043:85ea",
+   "name": "ASUS ROG STRIX GeForce GTX 1080 Ti Gaming OC",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1b06"
+   }
+  },
+  {
+   "id": "1043:85e4",
+   "name": "ASUS ROG STRIX GeForce GTX 1080 Ti Gaming OC",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1b06"
+   }
+  },
+  {
+   "id": "1043:85ec",
+   "name": "ASUS ROG Poseidon GeForce GTX 1080 Ti",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1b06"
+   }
+  },
+  {
+   "id": "1043:8750",
+   "name": "ASUS ROG STRIX GeForce GTX 1650 SUPER A4G Gaming",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:2187"
+   }
+  },
+  {
+   "id": "1043:874f",
+   "name": "ASUS ROG STRIX GeForce GTX 1650 SUPER Gaming OC",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:2187"
+   }
+  },
+  {
+   "id": "1043:8752",
+   "name": "ASUS ROG STRIX GeForce GTX 1660 SUPER Gaming OC",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:21c4"
+   }
+  },
+  {
+   "id": "1043:8754",
+   "name": "ASUS ROG STRIX GeForce GTX 1660 SUPER Gaming",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:21c4"
+   }
+  },
+  {
+   "id": "1043:86a5",
+   "name": "ASUS ROG STRIX GeForce GTX 1660 Ti Gaming OC",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:2182"
+   }
+  },
+  {
+   "id": "1043:8690",
+   "name": "ASUS ROG STRIX GeForce RTX 2060 Gaming",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1f08"
+   }
+  },
+  {
+   "id": "1043:868f",
+   "name": "ASUS ROG STRIX GeForce RTX 2060 A6G Gaming",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1f08"
+   }
+  },
+  {
+   "id": "1043:868e",
+   "name": "ASUS ROG STRIX GeForce RTX 2060 Gaming OC",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1f08"
+   }
+  },
+  {
+   "id": "1043:86d2",
+   "name": "ASUS ROG STRIX GeForce RTX 2060 Gaming OC",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1f08"
+   }
+  },
+  {
+   "id": "1043:86d3",
+   "name": "ASUS ROG STRIX GeForce RTX 2060 EVO Gaming",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1f08"
+   }
+  },
+  {
+   "id": "1043:880b",
+   "name": "ASUS ROG STRIX GeForce RTX 2060 EVO V2 Gaming",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1f08"
+   }
+  },
+  {
+   "id": "1043:8775",
+   "name": "ASUS ROG STRIX GeForce RTX 2060 EVO Gaming OC",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1e89"
+   }
+  },
+  {
+   "id": "1043:8730",
+   "name": "ASUS ROG STRIX GeForce RTX 2060 SUPER Gaming",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1f06"
+   }
+  },
+  {
+   "id": "1043:8703",
+   "name": "ASUS ROG STRIX GeForce RTX 2060 SUPER A8G EVO Gaming",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1f47"
+   }
+  },
+  {
+   "id": "1043:86fb",
+   "name": "ASUS ROG STRIX GeForce RTX 2060 SUPER Gaming OC",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1f06"
+   }
+  },
+  {
+   "id": "1043:8702",
+   "name": "ASUS ROG STRIX GeForce RTX 2060 SUPER Gaming",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1f47"
+   }
+  },
+  {
+   "id": "1043:86fc",
+   "name": "ASUS ROG STRIX GeForce RTX 2060 SUPER A8G Gaming",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1f06"
+   }
+  },
+  {
+   "id": "1043:86fd",
+   "name": "ASUS ROG STRIX GeForce RTX 2060 SUPER A8G Gaming",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1f06"
+   }
+  },
+  {
+   "id": "1043:8671",
+   "name": "ASUS ROG STRIX GeForce RTX 2070 A8G Gaming",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1f07"
+   }
+  },
+  {
+   "id": "1043:8670",
+   "name": "ASUS ROG STRIX GeForce RTX 2070 Gaming OC",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1f07"
+   }
+  },
+  {
+   "id": "1043:8796",
+   "name": "ASUS ROG STRIX GeForce RTX 2070 Gaming",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1f02"
+   }
+  },
+  {
+   "id": "1043:86ff",
+   "name": "ASUS ROG STRIX GeForce RTX 2070 SUPER A8G Gaming",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1ec7"
+   }
+  },
+  {
+   "id": "1043:8728",
+   "name": "ASUS ROG STRIX GeForce RTX 2070 SUPER A8G Gaming",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1e84"
+   }
+  },
+  {
+   "id": "1043:8706",
+   "name": "ASUS ROG STRIX GeForce RTX 2070 SUPER A8G Gaming",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1e84"
+   }
+  },
+  {
+   "id": "1043:8729",
+   "name": "ASUS ROG STRIX GeForce RTX 2070 SUPER Gaming OC",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1e84"
+   }
+  },
+  {
+   "id": "1043:8707",
+   "name": "ASUS ROG STRIX GeForce RTX 2070 SUPER Gaming",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1e84"
+   }
+  },
+  {
+   "id": "1043:8727",
+   "name": "ASUS ROG STRIX GeForce RTX 2070 SUPER Gaming OC",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1e84"
+   }
+  },
+  {
+   "id": "1043:867f",
+   "name": "ASUS ROG STRIX GeForce RTX 2080 Gaming",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1e82"
+   }
+  },
+  {
+   "id": "1043:8660",
+   "name": "ASUS ROG STRIX GeForce RTX 2080 A8G Gaming",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1e87"
+   }
+  },
+  {
+   "id": "1043:865f",
+   "name": "ASUS ROG STRIX GeForce RTX 2080 Gaming OC",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1e87"
+   }
+  },
+  {
+   "id": "1043:8661",
+   "name": "ASUS ROG STRIX GeForce RTX 2080 V2 Gaming OC",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1e87"
+   }
+  },
+  {
+   "id": "1043:8712",
+   "name": "ASUS ROG STRIX GeForce RTX 2080 SUPER A8G Gaming",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1e81"
+   }
+  },
+  {
+   "id": "1043:8711",
+   "name": "ASUS ROG STRIX GeForce RTX 2080 SUPER Gaming OC",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1e81"
+   }
+  },
+  {
+   "id": "1043:876b",
+   "name": "ASUS ROG STRIX GeForce RTX 2080 SUPER White OC",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1e81"
+   }
+  },
+  {
+   "id": "1043:8687",
+   "name": "ASUS ROG STRIX GeForce RTX 2080 Ti Gaming",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1e04"
+   }
+  },
+  {
+   "id": "1043:866c",
+   "name": "ASUS ROG STRIX GeForce RTX 2080 Ti Gaming",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1e07"
+   }
+  },
+  {
+   "id": "1043:866b",
+   "name": "ASUS ROG STRIX GeForce RTX 2080 Ti A11G Gaming",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1e07"
+   }
+  },
+  {
+   "id": "1043:866a",
+   "name": "ASUS ROG STRIX GeForce RTX 2080 Ti Gaming OC",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1e07"
+   }
+  },
+  {
+   "id": "1043:87c6",
+   "name": "ASUS TUF GeForce RTX 3060 Ti Gaming OC",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:2489"
+   }
+  },
+  {
+   "id": "1043:0555",
+   "name": "ASUS AREZ STRIX Radeon RX Vega 56 Gaming OC",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "1002:687f"
+   }
+  },
+  {
+   "id": "1043:04c4",
+   "name": "ASUS ROG STRIX Radeon Vega 64",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "1002:687f"
+   }
+  },
+  {
+   "id": "1043:04b0",
+   "name": "ASUS ROG STRIX Radeon RX 470 Gaming OC",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "1002:67df"
+   }
+  },
+  {
+   "id": "1043:04fd",
+   "name": "ASUS ROG STRIX Radeon RX 480 Gaming",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "1002:67df"
+   }
+  },
+  {
+   "id": "1043:04fb",
+   "name": "ASUS ROG STRIX Radeon RX 480 Gaming OC",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "1002:67df"
+   }
+  },
+  {
+   "id": "1043:04bc",
+   "name": "ASUS ROG STRIX Radeon RX 560 Gaming",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "1002:67ff"
+   }
+  },
+  {
+   "id": "1043:04be",
+   "name": "ASUS ROG STRIX Radeon RX 560 Gaming",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "1002:67ff"
+   }
+  },
+  {
+   "id": "1043:04c2",
+   "name": "ASUS ROG STRIX Radeon RX 570 Gaming OC",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "1002:67df"
+   }
+  },
+  {
+   "id": "1043:0588",
+   "name": "ASUS ROG STRIX Radeon RX 570 Gaming OC",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "1002:67df"
+   }
+  },
+  {
+   "id": "1043:0517",
+   "name": "ASUS ROG STRIX Radeon RX 580 Gaming OC",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "1002:67df"
+   }
+  },
+  {
+   "id": "1043:0519",
+   "name": "ASUS ROG STRIX Radeon RX 580 Gaming TOP",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "1002:67df"
+   }
+  },
+  {
+   "id": "1043:056a",
+   "name": "ASUS ROG STRIX Radeon RX 590 Gaming",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "1002:67df"
+   }
+  },
+  {
+   "id": "1043:04ec",
+   "name": "ASUS ROG STRIX Radeon RX 5600 XT Gaming OC",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "1002:731f"
+   }
+  },
+  {
+   "id": "1043:04e4",
+   "name": "ASUS ROG STRIX Radeon RX 5700 Gaming OC",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "1002:731f"
+   }
+  },
+  {
+   "id": "1043:04e2",
+   "name": "ASUS ROG STRIX Radeon RX 5700 XT Gaming OC",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "1002:731f"
+   }
+  },
+  {
+   "id": "1043:05c1",
+   "name": "ASUS ROG STRIX Radeon RX 5700 XT Gaming OC",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "1002:731f"
+   }
+  },
+  {
+   "id": "1043:05c3",
+   "name": "ASUS ROG STRIX Radeon RX 5700 XT Gaming OC",
+   "kind": "gpu",
+   "family": "asus-aura-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "1002:731f"
+   }
   }
  ]
 }

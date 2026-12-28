@@ -1,0 +1,55 @@
+{
+ "maker": "KFA2",
+ "products": [
+  {
+   "id": "10de:12fe",
+   "name": "KFA2 GeForce RTX 2070 EX",
+   "kind": "gpu",
+   "family": "galax-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1f02"
+   }
+  },
+  {
+   "id": "10de:12ff",
+   "name": "KFA2 GeForce RTX 2070 OC",
+   "kind": "gpu",
+   "family": "galax-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1f07"
+   }
+  },
+  {
+   "id": "10de:12b0",
+   "name": "KFA2 GeForce RTX 2080 EX OC",
+   "kind": "gpu",
+   "family": "galax-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1e82"
+   }
+  },
+  {
+   "id": "10de:13a1",
+   "name": "KFA2 GeForce RTX 2080 SUPER EX OC",
+   "kind": "gpu",
+   "family": "galax-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1e81"
+   }
+  },
+  {
+   "id": "10de:1323",
+   "name": "KFA2 GeForce RTX 2080 Ti EX OC",
+   "kind": "gpu",
+   "family": "galax-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1e04"
+   }
+  }
+ ]
+}

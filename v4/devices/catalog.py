@@ -18,7 +18,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from ..system import setup
-from . import detect
+from . import detect, inside
 from .products import PROOFS, dangers, families, fits, matching, others, products
 
 OWN_DRIVER, OPENRAZER, LAMPARRAY = "own driver", "OpenRazer", "HID LampArray"
@@ -27,7 +27,8 @@ NO_WAY, NOT_LIGHTING = "known, no way to control it yet", "not a known lighting 
 UNKNOWN = "unknown"
 USB, HID, DMI, TTY = Path("/sys/bus/usb/devices"), Path("/sys/bus/hid/devices"), Path("/sys/class/dmi/id"), Path("/sys/class/tty")
 BUILT_IN = "Built in"
-APART = "Bluetooth", BUILT_IN  # what the port of a device says if it isn't on USB
+CARD, MEMORY = "Graphics card", "Memory slots"
+APART = "Bluetooth", BUILT_IN, CARD, MEMORY  # what the port of a device says if it isn't on USB
 CLASSES = {"01": "audio", "07": "printer", "08": "storage", "09": "hub", "0e": "camera"}  # USB's own codes
 
 
@@ -153,7 +154,7 @@ def tried(found):
 def untried(found):
     """Whether our driver waits until the user switches this one on, see untried.py. The open standard was tried over USB only."""
     return (OWN_DRIVER in found.ways and not tried(found)
-            or found.ways[:1] == (LAMPARRAY,) and (found.port in APART or sys.platform == "win32"))
+            or found.ways[:1] == (LAMPARRAY,) and (found.port in APART[:2] or sys.platform == "win32"))
 
 
 def agreed(found):
@@ -267,6 +268,9 @@ def _linux():
         if families()["lamparray"]["function"] in found:
             name = re.search(r"^HID_NAME=(.*)$", (folder / "uevent").read_text(errors="replace"), re.M) if (folder / "uevent").exists() else None
             yield describe(folder.name[5:14].lower(), BUILT_IN, detect.shown(name[1]) if name else "", functions=found)
+    from .backends import bus
+    for product in bus.there():  # only what is on the list: no other card or module is named
+        yield describe(product["id"], MEMORY if product["id"] == bus.MEMORY else CARD, **product["when"])
 
 
 def places():

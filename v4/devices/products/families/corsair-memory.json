@@ -1,0 +1,20 @@
+{
+ "name": "Corsair Vengeance RGB memory, DDR4, part number CMR",
+ "driver": "backends.bus",
+ "bus": "smbus",
+ "systems": [
+  "linux"
+ ],
+ "control": "one color",
+ "keeps": "unknown",
+ "power": "maker",
+ "fps": 1,
+ "danger": "The settings chips that the computer needs to start (50 to 57) are on the same bus, and so are thermometers (18 to 1F) and the write protection (30 to 37). native/bus_light.c writes at 58 to 5F only, for a module whose settings chip names Corsair and CMR to Linux, and only after A6 was read as BA. Every register reads BA, so nothing can be read back. Stored: not known, no message that stores is known (OpenRGB, CorsairVengeanceController.cpp).",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CorsairVengeanceController/CorsairVengeanceController.cpp",
+  "https://github.com/liquidctl/liquidctl/blob/292dc561361cfbc0cdee155c26662131fe160989/liquidctl/driver/ddr4.py"
+ ],
+ "license": "adapted from OpenRGB (Adam Honse; GPL-2.0-or-later) and liquidctl (Jonas Malaco; GPL-3.0-or-later)",
+ "note": "off until you switch it on; one still color for all modules",
+ "warn": "Nobody here has this memory. Its lights hang on the wire that also has the chips your computer needs to start: V4 Lighting never writes to those. All modules get one color, and they can't get back what they showed before."
+}

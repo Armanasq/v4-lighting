@@ -109,7 +109,7 @@ if sys.platform == "linux":
         check("here: the laptop's keyboard is noted as off", "off until you switch it on" in by_id["1038:113a"].note)
     if shutil.which("lsusb"):
         listed = re.findall(r"ID (\w{4}:\w{4})", subprocess.run(["lsusb"], capture_output=True, text=True).stdout)
-        check("lsusb", sorted(d.id for d in here if d.port != "Bluetooth") == sorted(n for n in listed if not n.startswith("1d6b:")), listed)
+        check("lsusb", sorted(d.id for d in here if d.port not in ("Bluetooth", catalog.CARD, catalog.MEMORY)) == sorted(n for n in listed if not n.startswith("1d6b:")), listed)
     else:
         skip("lsusb", "not installed")
     output = subprocess.run([sys.executable, "-B", "-m", "v4.devices.catalog"], cwd=ROOT, capture_output=True, text=True).stdout

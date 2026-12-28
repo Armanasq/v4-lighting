@@ -4,7 +4,7 @@
     python packaging/device_list.py            write docs/DEVICES.md
     python packaging/device_list.py --check    change nothing, and end with 1 if the page is out of date
 
-The USB devices come from v4/devices/products. Most network lights are families there too; the rest are read from their modules in
+The USB devices, graphics cards and memory come from v4/devices/products. Most network lights are families there too; the rest are read from their modules in
 v4/devices/network, as text, so this needs nothing but Python. tests/device_list_check.py runs the check.
 """
 import argparse
@@ -23,7 +23,7 @@ RAZER_KINDS = "keyboard", "mouse", "mousepad", "headset", "keypad"  # what Razer
 WINDOWS_WAYS = {"1038:113a": "SteelSeries GG", "04d9:a31c": "yes"}
 NOT_LIT = {"1038:1146"}  # the rear lights of the MSI Titan: there is a driver, but the window has no way to switch it on, see window/bridge.py
 TRIED = {"TESTED": "**yes**", "PROGRAM": "no, only with the other project's own program", "WRITTEN": "no"}
-BUSES = {"usb": "USB", "bluetooth": "Bluetooth", "network": "Network", "serial": "Serial port"}
+BUSES = {"usb": "USB", "bluetooth": "Bluetooth", "network": "Network", "serial": "Serial port", "smbus": "Inside the computer"}
 
 
 def read(folder):
@@ -78,6 +78,7 @@ def page():
         products.setdefault(file["maker"], []).extend(file["products"])
     every = [product for found in products.values() for product in found]
     tried = [product for product in every if product["proof"] == "tested"]
+    inside = sum(families[product["family"]]["bus"] == "smbus" for product in every)
 
     others = module_lights(families)
     used = {product["family"] for product in every}
@@ -96,7 +97,8 @@ def page():
         "simulated devices only. If you have one, [telling us what it did](https://github.com/Armanasq/v4-lighting/issues/new/choose) is the most",
         "useful thing you can do.",
         "",
-        f"- {len(every)} USB products of {len(products)} makers have a driver. {len(tried)} of them were tried on a real one: "
+        f"- {len(every)} products of {len(products)} makers have a driver: {len(every) - inside} on USB, and {inside} graphics cards and memory modules. "
+        f"{len(tried)} of them were tried on a real one: "
         f"{', '.join(sorted((product['name'] for product in tried), key=str.casefold))}.",
         f"- Of the other kinds of lights, tried on a real one: {', '.join(tried_others) or 'none'}.",
         "",
@@ -104,7 +106,8 @@ def page():
         "",
         "| Column | Meaning |",
         "|---|---|",
-        "| Tried | **yes**: someone saw the right colors on a real one. **no**: only simulated. Such a USB device stays dark until you switch it on, unless a maker's program lights it |",
+        "| Tried | **yes**: someone saw the right colors on a real one. **no**: only simulated. Such a device stays dark until you switch it on, unless a maker's program lights it |",
+        "| Number | On USB: maker and product. Of a graphics card: the maker and model of the card on the PCI bus, and it has to be the listed chip too |",
         "| Linux, Windows | **yes**: the app has a way to light it there. **-**: it has none. A program's name: that program has to run, and lights it for the app |",
         "",
         "Under Windows, the app's own USB drivers are new and none of them has been tried on a real device there. On Linux, a Razer device without a",
@@ -115,7 +118,7 @@ def page():
         "",
         *table(("Lights", "Connection", "Tried", "Linux", "Windows"), [(name, bus, TRIED[proof], linux, win) for name, bus, proof, linux, win in others]),
         "",
-        "## USB devices by maker",
+        "## Devices by maker",
         "",
         " · ".join(f"[{maker}](#{anchor(maker)})" for maker in sorted(products, key=str.casefold)),
     ]
@@ -126,7 +129,7 @@ def page():
             ways = ("-", "-") if product["id"] in NOT_LIT else (system(family, "linux"), windows(product, family))
             rows.append((product["name"], product["kind"], f"`{product['id']}`", "**yes**" if product["proof"] == "tested" else "no",
                          *ways))
-        lines += ["", f"### {maker}", "", *table(("Product", "Kind", "USB number", "Tried", "Linux", "Windows"), rows)]
+        lines += ["", f"### {maker}", "", *table(("Product", "Kind", "Number", "Tried", "Linux", "Windows"), rows)]
     return "\n".join(lines) + "\n"
 
 

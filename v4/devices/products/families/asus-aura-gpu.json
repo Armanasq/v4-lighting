@@ -1,0 +1,22 @@
+{
+ "name": "ASUS graphics cards with Aura, chip at 29 or 2A",
+ "driver": "backends.bus",
+ "bus": "smbus",
+ "systems": [
+  "linux"
+ ],
+ "control": "one color",
+ "keeps": "unknown",
+ "power": "maker",
+ "fps": 1,
+ "danger": "The card's bus can also carry its voltage controller. Only native/bus_light.c may write there: it finds the card by four PCI numbers and its own bus, and writes nothing before the sign was read. 0E=01 stores and is not in the program. Mode 5 and 0 are not real modes. Mode 3 flashes, and nobody knows how fast. Stored: not known, one guide says that a color is gone without power (liquidctl, docs/nvidia-guide.md), and nobody measured it.",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/AsusAuraGPUController/AsusAuraGPUControllerDetect.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/AsusAuraGPUController/AsusAuraGPUController.h",
+  "https://github.com/liquidctl/liquidctl/blob/292dc561361cfbc0cdee155c26662131fe160989/liquidctl/driver/nvidia.py",
+  "https://github.com/liquidctl/liquidctl/blob/292dc561361cfbc0cdee155c26662131fe160989/docs/nvidia-guide.md"
+ ],
+ "license": "adapted from OpenRGB (Jan Rettig; GPL-2.0-or-later) and liquidctl (Marshall Asch, Jonas Malaco; GPL-3.0-or-later)",
+ "note": "off until you switch it on; one still color or an effect of its own",
+ "warn": "Nobody here has this card. If something goes wrong, its light can stay wrong or dark until the computer was without power. With an AMD card save your work first: on some newer ones the computer stopped when another program looked for lights on the same way."
+}

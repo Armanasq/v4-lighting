@@ -52,6 +52,7 @@ def _log(name):
 def _linux():
     """What only Linux has: what the package or a password installed, and which lights this user can use."""
     try:
+        from ..devices import inside
         from ..system import qt, setup
         try:
             name = platform.freedesktop_os_release().get("PRETTY_NAME", "Linux")
@@ -59,12 +60,12 @@ def _linux():
             name = "Linux"
         lines = [f"{name}, {os.environ.get('XDG_SESSION_TYPE') or 'unknown'} session, desktop {os.environ.get('XDG_CURRENT_DESKTOP') or 'unknown'}",
                  f"The app is in {setup.PACKAGE.parent}", f"Qt: {qt.problem() or 'can be used'}"]
-        for what, paths in (("Device rules", (setup.RULES, setup.PACKAGED_RULES, setup.QMK_RULES)), ("Programs that run as root", (setup.MOUSE, setup.LINK))):
+        for what, paths in (("Device rules", (setup.RULES, setup.PACKAGED_RULES, setup.QMK_RULES)), ("Programs that run as root", (setup.MOUSE, setup.LINK, setup.BUS))):
             lines.append(f"{what}: {', '.join(str(path) for path in paths if path.exists()) or 'none'}")
         lines += [f"parec, for music: {'there' if shutil.which('parec') else 'missing'}", f"OpenRazer: {'there' if importlib.util.find_spec('openrazer') else 'not installed'}",
                   f"Missing: {', '.join(setup.missing()) or 'nothing'}", "Lights with a driver of this app:"]
         nodes = [f"  {light}: {'can be used' if os.access(node, os.R_OK | os.W_OK) else 'no access'}" for light, node in setup.all_light_nodes()]
-        return lines + (nodes or ["  none found"])
+        return lines + (nodes or ["  none found"]) + ["Memory modules that Linux shows:", *(f"  {one}" for one in inside.told() or ["none"])]
     except Exception as error:
         return [f"could not be read: {type(error).__name__}: {error}"]
 

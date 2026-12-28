@@ -1,0 +1,20 @@
+{
+ "name": "Galax and KFA2 graphics cards, first version, chip at 23",
+ "driver": "backends.bus",
+ "bus": "smbus",
+ "systems": [
+  "linux"
+ ],
+ "control": "one color",
+ "keeps": "unknown",
+ "power": "maker",
+ "fps": 1,
+ "danger": "The card's bus can also carry its voltage controller. Only native/bus_light.c may write there: it finds the card by four PCI numbers and its own bus, and writes nothing before the sign was read. The sign is one byte only (27 or 30 at 00), so it rests on the PCI numbers. Stored: not known, no message that stores is known (OpenRGB, GalaxGPUv1Controller.cpp).",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/GalaxGPUController/GalaxGPUControllerDetect.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/GalaxGPUController/GalaxGPUv1Controller/GalaxGPUv1Controller.cpp"
+ ],
+ "license": "adapted from OpenRGB (Niels Westphal; GPL-2.0-or-later)",
+ "note": "off until you switch it on; one still color or an effect of its own",
+ "warn": "Nobody here has this card. If something goes wrong, its light can stay wrong or dark until the computer was without power."
+}

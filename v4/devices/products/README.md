@@ -28,11 +28,13 @@ Is it sold under another name but known to work like one that is here? Then one 
 {"id": "1532:0287", "name": "Razer BlackWidow V4", "kind": "keyboard", "family": "razer", "proof": "tested"}
 ```
 
-- `id`: the USB number, from `lsusb`.
+- `id`: the USB number, from `lsusb`. Of a graphics card it is the maker and the model of the card (`subsystem_vendor:subsystem_device` below
+  `/sys/bus/pci/devices`), and `when` has `pci`, the vendor and device of its chip: without that a USB device with the same number could be taken for it.
+  Memory has `029e:0058`, Corsair's number at JEDEC and where the lights of its first module are, and `part`, how its part number begins.
 - `family`: the name of a file in `families/`.
 - `proof`: `tested` only if someone saw the right colors on a real one. Otherwise `written`, and the app says so.
 - `when`: what tells it from others with the same USB number. Many cheap devices share the number of their chip's
-  maker, and the wrong commands have broken some for good. Possible: `release`, `product`, `board`, `usage`, `descriptor`.
+  maker, and the wrong commands have broken some for good. Possible: `release`, `product`, `board`, `usage`, `descriptor`, `pci`, `part`.
 - `model`, `lights`, `sources`: if you know them.
 - `battery`: `true` only if a source says that it runs on one. Then a picture that stands still is repeated after 20 s at the earliest, and its
   lights go off after 10 minutes in which nobody used the computer, or what the user sets (`"app": {"battery_minutes": 10}` in `looks.json`).
@@ -50,7 +52,7 @@ python3 -m v4.devices.products
 python3 tests/catalog_check.py
 ```
 
-A line here is not enough to make a driver send something new: each driver has its own list of what it accepts. So for a
+A line here is not enough to make a driver send something new: each driver has its own list of what it accepts (for cards `native/bus_cards.h`). So for a
 model that the driver does not know yet, add it there too.
 
 ## Add a family

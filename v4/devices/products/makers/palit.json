@@ -1,0 +1,55 @@
+{
+ "maker": "Palit",
+ "products": [
+  {
+   "id": "10de:1c03",
+   "name": "Palit GeForce GTX 1060",
+   "kind": "gpu",
+   "family": "palit-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1c03"
+   }
+  },
+  {
+   "id": "10de:1b81",
+   "name": "Palit GeForce GTX 1070",
+   "kind": "gpu",
+   "family": "palit-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1b81"
+   }
+  },
+  {
+   "id": "10de:1b82",
+   "name": "Palit GeForce GTX 1070 Ti",
+   "kind": "gpu",
+   "family": "palit-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1b82"
+   }
+  },
+  {
+   "id": "10de:1b80",
+   "name": "Palit GeForce GTX 1080",
+   "kind": "gpu",
+   "family": "palit-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1b80"
+   }
+  },
+  {
+   "id": "10de:1b06",
+   "name": "Palit GeForce GTX 1080 Ti",
+   "kind": "gpu",
+   "family": "palit-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1b06"
+   }
+  }
+ ]
+}

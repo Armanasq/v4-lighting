@@ -35,7 +35,7 @@ def each(reason, *names):
 
 # Why a check does not run on Windows. What is not here runs there.
 LINUX = {
-    **each("its made-up device is a library that Linux loads in front of the system's (cc, LD_PRELOAD)", "asus_mouse", "corsair", "lamparray",
+    **each("its made-up device is a library that Linux loads in front of the system's (cc, LD_PRELOAD)", "asus_mouse", "bus", "corsair", "lamparray",
            "mouse", "mouse_storage", "native/controls", "native/logitech", "qmk", "razer", "start", "steelseries"),
     **each("drives the window on a virtual X display, with made-up devices on a private D-Bus (the resource module)", "adding", "tester", "window", "window_flows"),
     **each("runs in an empty network of its own (unshare, fcntl)", "network", "network_govee", "network_lamps", "network_lifx", "network_nanoleaf", "network_twinkly"),
@@ -111,6 +111,7 @@ def environment(work, name):
                    APPDATA=str(own / "home"), USERPROFILE=str(own / "home"), PROGRAMDATA=str(own / "programdata"),
                    TEMP=str(own / "temp"), TMP=str(own / "temp"), QT_QPA_PLATFORM="offscreen")  # no window of a check is shown
     else:  # XDG_RUNTIME_DIR keeps the locks apart, and a check's own copy of the app has its data beside the program
+        env.update(V4_PCI=str(own / "no-cards"), V4_MODULES=str(own / "no-memory"))  # what is really in this computer is no matter of a check
         env.update(HOME=str(own / "home"), V4_OUTER_NET=os.readlink("/proc/self/ns/net"))  # support/guard keeps every process in it off the network
     return env
 

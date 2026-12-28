@@ -18,14 +18,15 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 KINDS = ("keyboard", "keypad", "mouse", "mousepad", "headset", "headset stand", "microphone", "speaker", "gamepad", "strip", "light",
-         "monitor", "laptop", "motherboard", "gpu", "cooler", "fan", "case", "accessory", "receiver")
+         "monitor", "laptop", "motherboard", "gpu", "memory", "cooler", "fan", "case", "accessory", "receiver")
 PROOFS = {"tested": "", "written": "never tried on a real one"}  # and what the user should know about it
-BUSES, SYSTEMS = ("usb", "bluetooth", "network", "serial", "program"), ("linux", "win32")
+BUSES, SYSTEMS = ("usb", "bluetooth", "network", "serial", "program", "smbus"), ("linux", "win32")
 CONTROLS = "each light", "zones", "one color", "effects"
 # What feeds the lights: the maker's own supply that fits them, one that the user chose, or a plug of the device on which the user's strips hang.
 POWERS = "maker", "user", "port"
 # What an entry can ask for in "when", and how that is written.
-WHEN = {"board": r".+", "release": r"[0-9a-f]{4}", "product": r".+", "usage": r"[0-9a-f]{4}:[0-9a-f]{4}", "descriptor": r"[0-9a-f]{16}"}
+WHEN = {"board": r".+", "release": r"[0-9a-f]{4}", "product": r".+", "usage": r"[0-9a-f]{4}:[0-9a-f]{4}", "descriptor": r"[0-9a-f]{16}",
+        "pci": r"[0-9a-f]{4}:[0-9a-f]{4}", "part": r"[A-Z0-9]+"}  # the chip of a graphics card; how the part number of a memory module begins
 FAMILY = {"name": str, "driver": str, "bus": str, "systems": list, "control": str, "keeps": (bool, str), "power": str, "fps": int, "danger": str, "sources": list, "note": str}
 FAMILY_MORE = {"needs": list, "function": str, "brands": list, "license": str, "native": str, "shape": list, "match": dict, "moves": str, "warn": str, "outputs": list, "amps": (dict, type(None)), "after": str, "still": int, "apart": dict}
 # How a family recognizes a device of any maker by itself: the usage that an interface declares, and if needed its maker and a part of its serial text.
