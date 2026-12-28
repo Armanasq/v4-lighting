@@ -189,6 +189,28 @@ static struct rgb fountain(const struct frame *f, const struct spot *k)
     return add(lit(f, sum), pick(f, 0), pool);
 }
 
+/* A drum kit on the desk: snare left, kick in the middle, cymbal right. Each is there all the time, and answers when it is hit. */
+static struct rgb drums(const struct frame *f, const struct spot *k)
+{
+    const struct played *m = &f->e->played;
+    const struct view a = view(f, k);
+    const double x = a.x / a.one * 22 / fmax(22, a.w / a.one), y = a.y / a.one, rest = .3 + .1 * m->loud + .06 * m->calm * sin(2 * PI * m->clock / 6);
+    const double kick = hit_on(f, KICK, .28), snare = hit_on(f, SNARE, .16), hat = .8 * hit_on(f, HAT, .13);
+    if (small(f))
+        return glow_along(f, pick(f, 0));
+    const struct hit *last = last_hit(m, KICK);
+    const double r = hypot(x, (y - .3) * 1.25), age = m->clock - last->clock;
+    struct light sum = {0};
+    shine(&sum, pick(f, 0), fmax(rest * soft(r - 2.7, 1.2), kick * soft(fmax(0, r - 2.5 * (.5 + .5 * kick)), 1.2)));  /* the skin and its rim */
+    shine(&sum, pick(f, 4), .14 * kick * exp(-age / .18) * soft(r - 3.2 - 26 * age, 1.3));  /* the push of air */
+    const double sx = fabs(x + 7.8), sy = fabs(y - .2), wires = .8 + .2 * (chance(k->id, last_hit(m, SNARE)->id, 240) > .4);
+    shine(&sum, pick(f, 1), (sx < 3.5 && sy < 2.7) * fmax(rest * (sy > 1), snare * wires));
+    const double cx = x - 7.8, cy = (y + 1 - .16 * cx * sin(m->clock * 30) * hat) * 1.7, c = hypot(cx * .85, cy);
+    shine(&sum, pick(f, 2), fmax(rest * soft(c - 2, 1.4), hat * soft(c, 3.1)));
+    shine(&sum, pick(f, 3), .9 * clamp(m->now.middle - .6 * m->now.snare, 0, 1) * soft(y + 2.6, 1.1) * soft(x, 5.6));
+    return lit(f, sum);
+}
+
 /* A land whose hills are the loudness of the song so far. It is night while the song is quiet, and day while it is loud.
  * The ridge glows where something plays now, low notes on the left and high ones on the right. */
 static struct rgb land(const struct frame *f, const struct spot *k)

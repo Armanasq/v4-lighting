@@ -207,4 +207,6 @@ SAMPLES = [
     _sample("Music", "Song Land", "land", spread=1, about="The hills are how loud the last 20 seconds were, and their ridge glows where low and high notes play now. "
             "The sun rises while the song grows and sets when it goes quiet."),
     _sample("Music", "Red Planet", "land", spread=1, colors=[0x12041E, 0xC8643C, 0xDC9664, 0xDCF0FF, 0x4B1908]),
+    _sample("Music", "Drum Kit", "drums", spread=1, about="The snare on the left, the big drum in the middle and the cymbal on the right light up when they "
+            "are struck. The line above the big drum is the tune."),
 ]
