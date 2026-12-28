@@ -184,10 +184,11 @@ Item {
     Item {
         anchors.fill: shelf; anchors.margins: 14
         Segment {
+            id: kinds
             value: root.shelf; onPicked: n => root.shelf = n
             options: root.page.role === "type" ? [{name: "keys", label: "From your typing", icon: "zap"}] : [{name: "moving", label: "By itself"}, {name: "sound", label: "From sound", icon: "music"}, {name: "pointer", label: "From the mouse", icon: "mouse-pointer-2"}]
         }
-        Txt { anchors.right: parent.right; height: 34; size: 14; color: T.muted; text: root.shelf === "keys" ? "Previews show typing" : root.shelf === "sound" ? "Previews show a test sound" : root.shelf === "pointer" ? "Previews show a made-up pointer" : root.many ? "One click puts it on the selected lights" : "One click puts it on" }
+        Txt { anchors.right: parent.right; height: 34; size: 14; color: T.muted; visible: kinds.width + 12 + width <= parent.width; text: root.shelf === "keys" ? "Previews show typing" : root.shelf === "sound" ? "Previews show a test sound" : root.shelf === "pointer" ? "Previews show a made-up pointer" : root.many ? "One click puts it on the selected lights" : "One click puts it on" }
         Scroll {   // not a GridView: that builds what is out of sight bit by bit, and a screen reader met tiles without a name
             id: grid
             y: 46; width: parent.width + 10; height: parent.height - 46 + 10; contentHeight: tiles.height

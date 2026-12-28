@@ -4237,7 +4237,7 @@ def sizes(page=""):
             w.view.resize(*size)
             w.spin(.4)
             w.click("Change its effects", seconds=.6)
-            for kind in ("By itself", "From sound"):
+            for kind in ("By itself", "From sound", "From the mouse"):
                 w.click(kind, seconds=.5)
                 look(f"studio {kind} {size[0]}")
             w.click("When idle", seconds=.5)
@@ -4474,11 +4474,14 @@ def sizes(page=""):
         for name in ("BlackWidow V4", "Goliathus Extended Chroma"):
             w.click("Open " + name, seconds=.4)
             look(f"{name.split()[0]} {size[0]}")
-            for tab in ("When you type", "When idle", "Base", "From sound"):
+            for tab in ("When you type", "When idle", "Base", "From sound", "From the mouse"):
                 w.click(tab)
                 look(f"{name.split()[0]} {tab} {size[0]}")
+            if name == "BlackWidow V4":
+                w.click("Cursor")  # its settings and what it says about the place of the pointer
+                look(f"cursor {size[0]}")
             w.click("All gear")
-    fits("3 sizes, 3 pages, 4 tabs")
+    fits("3 sizes, 3 pages, 5 tabs")
 
 
 def main(names):
