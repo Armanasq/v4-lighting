@@ -20,10 +20,10 @@
  ],
  "not yet": {},
  "blocked": {
-  "10f5:5023": "OpenRGB sends it the first protocol (15 00 01, 436 bytes). The Windows key of a Vulcan 120 hung until it was unplugged after OpenRGB had lit it (OpenRGB issue 4095). The cause is not known. All that speak the first protocol are left out for it",
-  "1e7d:2fee": "The Windows key of a Vulcan 120 hung until it was unplugged after OpenRGB had lit it (OpenRGB issue 4095). The cause is not known. All that speak the first protocol are left out for it",
-  "1e7d:307a": "The Windows key of a Vulcan 120 hung until it was unplugged after OpenRGB had lit it (OpenRGB issue 4095). The cause is not known. All that speak the first protocol are left out for it",
-  "1e7d:3098": "The Windows key of a Vulcan 120 hung until it was unplugged after OpenRGB had lit it (OpenRGB issue 4095). The cause is not known. All that speak the first protocol are left out for it"
+  "10f5:5023": "OpenRGB sends it the first protocol (15 00 01, 436 bytes). The Windows key of a Vulcan 120 hung until it was unplugged after OpenRGB had lit it (OpenRGB issue 4095). The cause is not known: three other projects (Eruption, duncanthrax/roccat-vulcan e953ae3, mskpluk/roccat-vulcan-rgb 3600fdc) write the stored key maps too before they light it and have no such report. Missing: which message does it. All that speak the first protocol are left out for it",
+  "1e7d:2fee": "The Windows key of a Vulcan 120 hung until it was unplugged after OpenRGB had lit it (OpenRGB issue 4095). The cause is not known: three other projects (Eruption, duncanthrax/roccat-vulcan e953ae3, mskpluk/roccat-vulcan-rgb 3600fdc) write the stored key maps too before they light it and have no such report. Missing: which message does it. All that speak the first protocol are left out for it",
+  "1e7d:307a": "The Windows key of a Vulcan 120 hung until it was unplugged after OpenRGB had lit it (OpenRGB issue 4095). The cause is not known: three other projects (Eruption, duncanthrax/roccat-vulcan e953ae3, mskpluk/roccat-vulcan-rgb 3600fdc) write the stored key maps too before they light it and have no such report. Missing: which message does it. All that speak the first protocol are left out for it",
+  "1e7d:3098": "The Windows key of a Vulcan 120 hung until it was unplugged after OpenRGB had lit it (OpenRGB issue 4095). The cause is not known: three other projects (Eruption, duncanthrax/roccat-vulcan e953ae3, mskpluk/roccat-vulcan-rgb 3600fdc) write the stored key maps too before they light it and have no such report. Missing: which message does it. All that speak the first protocol are left out for it"
  },
  "not possible": {
   "10f5:5024": "The Magma of Roccat under the number of its new owner (OpenRGB 7fecfc8, newer than a4d6ce2). Its lights are on interface 3, whose descriptor also declares keys (page FF00 with a list of page 07; recording of a real one, OpenRGB issue 3205). This app never opens such an interface",

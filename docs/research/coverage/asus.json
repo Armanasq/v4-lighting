@@ -95,7 +95,7 @@
  "not yet": {},
  "blocked": {
   "195d:1016": "Strix Claw: OpenRGB can switch its light on and off, but knows no color for it",
-  "195d:2047": "Cerberus: each picture is stored in one of its profiles, and no source can ask which one is in use, so it could overwrite another one"
+  "195d:2047": "Cerberus: each color is stored key by key in profile 1 (07 0D 01), which can't be read first. To be seen, the keyboard must also be switched to that profile (07 03), whose macros and keys then apply instead of the owner's. No source can ask which profile was in use, so nothing can be given back"
  },
  "unknown": {
   "0b05:184d": "Missing: whether the switch to colors from the computer (41 03) is stored. Its lights also depend on where the number pad hangs",
