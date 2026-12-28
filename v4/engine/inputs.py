@@ -111,8 +111,6 @@ class Analyzer:
     """Turns samples into 110 log-spaced bands from 30 Hz to 20 kHz, plus the peak frequency."""
     def __init__(self, rate):
         self.rate = rate
-        self.size = 8192 * max(1, round(rate / 48000))
-        self.windows = [np.hanning(self.size // div) for div in (1, 2, 8)]
         self.edges = np.geomspace(30, min(20000, rate * .48), 111)
         self.centers = np.sqrt(self.edges[:-1] * self.edges[1:])
         # Music gets weaker by about 4.5 dB with each octave, so without this what lies on the right of the desk stays nearly dark.
@@ -121,32 +119,20 @@ class Analyzer:
         self.last = time.monotonic()
 
     def analyze(self, samples, gain=0, release=.14):
+        """Of these samples alone."""
+        listener = Listener(self.rate, samples.shape[1])
+        listener.hear(samples)
+        return self.bands(listener, gain, release)
+
+    def bands(self, listener, gain=0, release=.14):
         # Long windows resolve bass, short ones follow treble. Channel powers are
         # combined, so opposite phases do not cancel.
-        peaks = np.zeros(110)
-        top = (0., 0.)
-        for w, lo, hi in zip(self.windows, (0, 180, 1200), (180, 1200, 22000)):
-            n = len(w)
-            size = n * (4 if lo == 0 else 2)
-            z = np.fft.rfft(samples[-n:] * w[:, None], n=size, axis=0)
-            a = np.sqrt(np.mean(np.abs(z) ** 2, axis=1)) * 2 / w.sum()
-            f = np.fft.rfftfreq(size, 1 / self.rate)
-            mask = (self.centers >= lo) & (self.centers < hi)
-            peaks[mask] = np.interp(self.centers[mask], f, a)
-            idx = np.searchsorted(self.edges, f) - 1
-            keep = (f >= max(lo, 30)) & (f < min(hi, self.edges[-1])) & (idx >= 0) & (idx < 110)
-            np.maximum.at(peaks, idx[keep], a[keep])
-            if keep.any():
-                k = np.argmax(np.where(keep, a, 0))
-                if a[k] > top[0] and 0 < k < len(a) - 1:
-                    l, m, r = np.log(a[k - 1:k + 2] + 1e-14)
-                    shift = np.clip(.5 * (l - r) / (l - 2 * m + r + 1e-14), -.5, .5)
-                    top = (a[k], (k + shift) * self.rate / size)
+        peaks, (size, note) = listener.levels()
         now = time.monotonic()
         target = np.clip((20 * np.log10(peaks + 1e-10) + 68 + self.tilt + gain) / 68, 0, 1)
         self.env = np.maximum(target, self.env * math.exp(-(now - self.last) / release))
         self.last = now
-        return self.env.copy(), float(top[1]) if top[0] > .0004 else 0.
+        return self.env.copy(), note if size > .0004 else 0.
 
 
 def _default_output():
@@ -250,9 +236,9 @@ class Sound:
     def _analyze(self, rate, channels, alive, moved=None):
         """Until the stream ends, or moved() says that the sound goes to another device now. It is asked once a second."""
         analyzer, listener = Analyzer(rate), Listener(rate, channels)
-        buffer = np.zeros((analyzer.size, channels), dtype="float32")
         self.info, self.fix = f"{rate / 1000:g} kHz, {channels} channels", None
         last = asked = time.monotonic()
+        pause = .09  # seconds without samples after which nothing plays
         while not self.stop.wait(.012):
             if not alive():
                 raise RuntimeError("the playback device closed")
@@ -260,16 +246,14 @@ class Sound:
                 asked = time.monotonic()
                 if moved():
                     return  # _run() starts over, on the new one
+            now = time.monotonic()
             if self.chunks:
-                data = b"".join(self.chunks.popleft() for _ in range(len(self.chunks)))
-                part = np.frombuffer(data, dtype=np.float32).reshape(-1, channels)[-analyzer.size:]
-                buffer = np.roll(buffer, -len(part), axis=0)
-                buffer[-len(part):] = part
-                last = time.monotonic()
-                self.music = listener.hear(part)
-            elif time.monotonic() - last > .09:
-                buffer.fill(0)
-                self.music = listener.hear(np.zeros((round(.012 * rate), channels)))
+                part = np.frombuffer(b"".join(self.chunks.popleft() for _ in range(len(self.chunks))), dtype=np.float32).reshape(-1, channels)
+                pause = .09
+            elif now - last > pause:
+                part, pause = np.zeros((round(min(.2, now - last) * rate), channels), np.float32), 0
             else:
                 continue
-            self.bands, self.peak = analyzer.analyze(buffer, self.gain, self.release)
+            last = now
+            self.music = listener.hear(part)
+            self.bands, self.peak = analyzer.bands(listener, self.gain, self.release)
