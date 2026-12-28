@@ -80,9 +80,9 @@ def qt_parts():
 
 def drivers():
     built = set(setup.drivers())
-    asked = {family["native"] for family in families().values() if "native" in family}
+    asked = {family["native"] for family in families().values() if "native" in family and not family.get("helper")}
     asked |= {name for path in (ROOT / "v4").rglob("*.py") for name in re.findall(r'build_driver\("(\w+)"\)', path.read_text(encoding="utf-8"))}
-    roots = {PurePosixPath(name).stem for name in (*setup.MOUSE_SOURCES, *setup.LINK_SOURCES)}
+    roots = {PurePosixPath(name).stem for name in (*setup.MOUSE_SOURCES, *setup.LINK_SOURCES, *setup.KEY_SOURCES)}
     check("drivers", asked <= built and len(built) > 30 and not built & {*roots, "engine", "room_light", "hid_windows"},
           f"{len(built)} drivers; asked for and not built: {sorted(asked - built)}")
 
@@ -114,7 +114,7 @@ def root():
     result = run_shell(sh, script, "helpers.sh")
     folder = WORK / "build"
     policies = {}
-    for job, program in (("mouse", "mouse-light"), ("link", "light-link")):
+    for job, program in (("mouse", "mouse-light"), ("link", "light-link"), ("keys", "key-light")):
         written = folder / f"policies/v4lighting.package.{job}.policy"
         if not written.exists():
             check("root", False, f"no rule for {job}: {result.stderr.strip()[-500:]}")
@@ -122,15 +122,16 @@ def root():
         action = xml.etree.ElementTree.fromstring(build.package_policy(written.read_text(encoding="utf-8"), work / "helpers")).find("action")
         policies[job] = action.get("id"), action.findtext("annotate"), action.findtext("defaults/allow_active"), action.findtext("defaults/allow_any")
     wanted = {job: (f"v4lighting.package.{job}", f"/usr/libexec/v4-lighting/{program}", "yes", "no")
-              for job, program in (("mouse", "mouse-light"), ("link", "light-link"))}
+              for job, program in (("mouse", "mouse-light"), ("link", "light-link"), ("keys", "key-light"))}
     check("root", count == 1 and policies == wanted and (folder / "count").is_dir(), f"{policies}")
     check("root", setup._built_from(folder / "helpers/mouse-light", setup.MOUSE_SOURCES)
-          and setup._built_from(folder / "helpers/light-link", setup.LINK_SOURCES), "the app sees both programs as built from its sources")
+          and setup._built_from(folder / "helpers/light-link", setup.LINK_SOURCES)
+          and setup._built_from(folder / "helpers/key-light", setup.KEY_SOURCES), "the app sees the programs as built from its sources")
 
     # the package's scripts, on a made-up system: nothing of this computer is named in what runs
     system = WORK / "system"
     places = {"RULES": "etc/rules", "MOUSE": "local/mouse-light", "MOUSE_RULE": "polkit/mouse", "MOUSE_COUNT": "count", "LINK": "local/light-link",
-              "LINK_RULE": "polkit/link", "LINK_COUNT": "run/link", "QMK_RULES": "etc/qmk", "OPENRGB_RULES": "etc/openrgb"}
+              "LINK_RULE": "polkit/link", "KEY_LIGHT": "local/key-light", "KEY_LIGHT_RULE": "polkit/keys", "LINK_COUNT": "run/link", "QMK_RULES": "etc/qmk", "OPENRGB_RULES": "etc/openrgb"}
     results = {}
     for name, argument, udev in (("postinst", "configure", False), ("postinst", "configure", True), ("prerm", "upgrade", False),
                                  ("postrm", "upgrade", False), ("postrm", "remove", True), ("postrm", "purge", False)):
@@ -143,14 +144,14 @@ def root():
             text = re.sub(r"(?m)^PATH=.*$", lambda _: path, text, count=1)
         else:
             text = text.replace("/usr/lib/v4-lighting", (system / "lib").as_posix()).replace("py3clean", "py3clean-not-here")
-        for place in ("etc/rules", "etc/qmk", "local/mouse-light", "local/light-link", "polkit/mouse", "polkit/link", "run/link", "lib/a/__pycache__/x"):
+        for place in ("etc/rules", "etc/qmk", "local/mouse-light", "local/light-link", "local/key-light", "polkit/mouse", "polkit/link", "polkit/keys", "run/link", "lib/a/__pycache__/x"):
             (system / place).parent.mkdir(parents=True, exist_ok=True)
             (system / place).write_bytes(b"x")
         result = run_shell(sh, text, name, argument)
-        left = sorted(place for place in ("etc/rules", "etc/qmk", "local/mouse-light", "local/light-link", "lib/a/__pycache__/x")
+        left = sorted(place for place in ("etc/rules", "etc/qmk", "local/mouse-light", "local/light-link", "local/key-light", "lib/a/__pycache__/x")
                       if (system / place).exists())
         results[name, argument, udev] = syntax.returncode, result.returncode, left, result.stderr.strip()[-300:]
-    every = ["etc/qmk", "etc/rules", "lib/a/__pycache__/x", "local/light-link", "local/mouse-light"]
+    every = ["etc/qmk", "etc/rules", "lib/a/__pycache__/x", "local/key-light", "local/light-link", "local/mouse-light"]
     for (name, argument, udev), (syntax, code, left, said) in results.items():
         wanted = [] if (name, argument) in (("postrm", "remove"), ("postrm", "purge")) else every
         if name == "prerm":

@@ -28,7 +28,8 @@ HEADERS = "hid_windows.c", "hid_windows.h", "hid_light.h", "hid_table.h", "qmk.h
 # msi_board takes only a descriptor of exactly the known length, and Windows gives none. gigabyte_fusion2 checks a report that is declared
 # without a usage, which Windows tells nothing of. alienware_elc sends feature reports to a device that declares none, which Windows refuses.
 # In the same way the family roccat-horde of peripherals.c is for Linux only, as its reports have no usage.
-LINUX_ONLY = "alienware_elc", "gigabyte_fusion2", "msi_board"
+# hyperx_alone and razer_keys are in native/key_light.c, a program for Linux.
+LINUX_ONLY = "alienware_elc", "gigabyte_fusion2", "msi_board", "hyperx_alone", "razer_keys"
 # No driver here gets these, see NEVER in native/hid_windows.c, which is what keeps them from it
 NEVER = "1038:113a", "1038:1146", "1038:2054", "04d9:a31c"
 FUNCTIONS = "open", "lights", "place", "version", "frame", "release", "close"

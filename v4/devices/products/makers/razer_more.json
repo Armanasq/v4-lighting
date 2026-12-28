@@ -163,6 +163,150 @@
    "family": "razer-leviathan",
    "proof": "written",
    "interface": 2
+  },
+  {
+   "id": "1532:022c",
+   "name": "Razer Cynosa Chroma Pro",
+   "kind": "keyboard",
+   "family": "razer-keys",
+   "proof": "written",
+   "shape": [
+    6,
+    22
+   ],
+   "interface": 1
+  },
+  {
+   "id": "1532:0237",
+   "name": "Razer BlackWidow Essential",
+   "kind": "keyboard",
+   "family": "razer-keys",
+   "proof": "written",
+   "shape": [
+    6,
+    22
+   ],
+   "interface": 1
+  },
+  {
+   "id": "1532:024b",
+   "name": "Razer Blade Advanced (Late 2019)",
+   "kind": "laptop",
+   "family": "razer-keys",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1532:026e",
+   "name": "Razer Blade 17 Pro (Early 2021)",
+   "kind": "laptop",
+   "family": "razer-keys",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1532:028b",
+   "name": "Razer Blade 17 (2022)",
+   "kind": "laptop",
+   "family": "razer-keys",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1532:029e",
+   "name": "Razer Blade 15 (2023)",
+   "kind": "laptop",
+   "family": "razer-keys",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1532:029f",
+   "name": "Razer Blade 16 (2023)",
+   "kind": "laptop",
+   "family": "razer-keys",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1532:02a0",
+   "name": "Razer Blade 18 (2023)",
+   "kind": "laptop",
+   "family": "razer-keys",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1532:02b6",
+   "name": "Razer Blade 14 (2024)",
+   "kind": "laptop",
+   "family": "razer-keys",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1532:02b8",
+   "name": "Razer Blade 18 (2024)",
+   "kind": "laptop",
+   "family": "razer-keys",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1532:02c5",
+   "name": "Razer Blade 14 (2025)",
+   "kind": "laptop",
+   "family": "razer-keys",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1532:02c6",
+   "name": "Razer Blade 16 (2025)",
+   "kind": "laptop",
+   "family": "razer-keys",
+   "proof": "written",
+   "shape": [
+    6,
+    17
+   ],
+   "interface": 1
+  },
+  {
+   "id": "1532:02c7",
+   "name": "Razer Blade 18 (2025)",
+   "kind": "laptop",
+   "family": "razer-keys",
+   "proof": "written",
+   "shape": [
+    6,
+    19
+   ],
+   "interface": 1
+  },
+  {
+   "id": "1532:02e0",
+   "name": "Razer Blade 16 (2026)",
+   "kind": "laptop",
+   "family": "razer-keys",
+   "proof": "written",
+   "shape": [
+    6,
+    17
+   ],
+   "interface": 1
+  },
+  {
+   "id": "1532:02e1",
+   "name": "Razer Blade 18 (2026)",
+   "kind": "laptop",
+   "family": "razer-keys",
+   "proof": "written",
+   "shape": [
+    6,
+    19
+   ],
+   "interface": 1
   }
  ]
 }

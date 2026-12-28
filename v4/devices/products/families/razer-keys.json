@@ -1,0 +1,29 @@
+{
+ "name": "Razer keyboards and laptops with lights beside the keys",
+ "driver": "backends.hid",
+ "native": "razer_keys",
+ "helper": true,
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "shape": [
+  6,
+  16
+ ],
+ "fps": 25,
+ "power": "maker",
+ "danger": "Stored: no, by the reports that show a picture: their storage byte is 0, NOSTORE (OpenRazer, razercommon.h). The rows and the older spectrum have no such byte.",
+ "brands": [
+  "Razer"
+ ],
+ "license": "facts only: OpenRazer is GPL-2.0-or-later",
+ "sources": [
+  "https://github.com/openrazer/openrazer/blob/v3.12.1/driver/razerkbd_driver.c",
+  "https://github.com/openrazer/openrazer/blob/v3.12.1/driver/razerchromacommon.c",
+  "https://github.com/openrazer/openrazer/blob/v3.12.1/driver/razercommon.h"
+ ],
+ "note": "The colors go to a part that also reports keys. So only a small program that runs as root sends them, and it can't read keys. Switched off, it shows its spectrum."
+}

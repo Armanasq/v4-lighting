@@ -147,6 +147,11 @@ def headers():
 print(json.dumps({"engine.c": [p.name for p in native.SOURCES], "room_light.c": [p.name for p in room_light.SOURCES]}))"""))
     found["mouse_light.c"] = [*json.loads(py("import json; from v4.system import setup; print(json.dumps([Path(name).name for name in setup.MOUSE_SOURCES]))".replace("import json;", "import json; from pathlib import Path;")))]
     found["light_link.c"] = [Path(name).name for name in json.loads(py("import json; from v4.system import setup; print(json.dumps(setup.LINK_SOURCES))"))]
+    found["key_light.c"] = [Path(name).name for name in json.loads(py("import json; from v4.system import setup; print(json.dumps(setup.KEY_SOURCES))"))]
+    for driver in re.findall(r"\w+\.c", " ".join(found["key_light.c"][:-1])):  # they become one program with it
+        rule = subprocess.run(["gcc", "-MM", "-DHL_KEYS", str(native / driver)], capture_output=True, text=True).stdout.replace("\\\n", " ")
+        needs["key_light.c"] |= {Path(word).name for word in re.findall(r"native/[\w.]+", rule)}
+        del needs[driver]
     folder = copy()
     wanted = {name: sorted(files) for name, files in needs.items() if name not in found}
     missed = json.loads(py("""import json; from pathlib import Path; from v4.system import setup
@@ -497,11 +502,14 @@ def rooted(command, before="", **stubs):
     return out, result
 
 
-EVIL = """for file in system/setup-root.sh native/holtek_mouse.h native/mouse_light.c native/light_link.c; do mv "$APP/v4/$file" "$APP/v4/$file.old"; done
+EVIL = """for file in system/setup-root.sh native/holtek_mouse.h native/mouse_light.c native/light_link.c native/hid_keys.h native/hyperx_alone.c native/key_light.c; do mv "$APP/v4/$file" "$APP/v4/$file.old"; done
 printf '%s\\n' '#!/bin/sh' 'touch "/usr/local/taken"' >"$APP/v4/system/setup-root.sh"
 echo >"$APP/v4/native/holtek_mouse.h"
 echo 'int main(void) { return !"EVIL"; }' >"$APP/v4/native/mouse_light.c"
 cp "$APP/v4/native/mouse_light.c" "$APP/v4/native/light_link.c"
+printf '%s\\n' '#define FAMILIES(X) X(hyperx_alone)' 'int main(void) { return !"EVIL"; }' >"$APP/v4/native/key_light.c"
+echo >"$APP/v4/native/hid_keys.h"
+echo 'const char evil[] = "EVIL";' >"$APP/v4/native/hyperx_alone.c"
 """
 
 
@@ -510,11 +518,12 @@ def swapped():
     code = """import os, subprocess, sys; sys.path.insert(0, os.environ["APP"]); os.geteuid = lambda: 1000
 from v4.system import setup
 if os.environ["WHEN"] == "pressed": subprocess.run(["sh", "-c", os.environ["EVIL"]])
-print(setup.as_root(["sound", "access", "mouse", "link"]))"""
+print(setup.as_root(["sound", "access", "mouse", "link", "keys"]))"""
     for when in ("never", "pressed", "window", "packages", "way"):
         app = copy()
         good = hashlib.sha256((app / "v4/native/holtek_mouse.h").read_bytes() + (app / "v4/native/mouse_light.c").read_bytes()).hexdigest()
         good_link = hashlib.sha256((app / "v4/native/light_link.c").read_bytes()).hexdigest()
+        good_keys = hashlib.sha256(b"".join((app / "v4" / name).read_bytes() for name in json.loads(py("import json; from v4.system import setup; print(json.dumps(setup.KEY_SOURCES))")))).hexdigest()
         line = app.parent / "line"
         (app.parent / "evil").write_text(EVIL)
         window = f"""shift; printf '%s ' "$@" >"{line}"
@@ -532,11 +541,13 @@ exec "$@"
             continue
         link = program.with_name("light-link")
         fine = link.exists() and b"EVIL" not in link.read_bytes() and Path(f"{link}.source").read_text().split()[0] == good_link
+        keys = program.with_name("key-light")
+        fine &= keys.exists() and b"EVIL" not in keys.read_bytes() and Path(f"{keys}.source").read_text().split()[0] == good_keys and (out / "actions/v4lighting.keys.policy").exists() and not Path(f"{keys}.parts").exists()
         fine &= program.exists() and b"EVIL" not in program.read_bytes() and Path(f"{program}.source").read_text().split()[0] == good
         listed = rule.exists() and rule.read_text().count("idVendor") > 90
         check("swapped", not taken and fine and listed and "True" in result.stdout, f"{when}: another script {'ran' if taken else 'did not run'}, helper {'right' if fine else 'WRONG'}, "
               f"list {'right' if listed else 'WRONG'}, {result.stdout.strip()} {result.stderr.strip()[-200:]}")
-    check("swapped", "V4 Lighting" in shown[:38] and shown.endswith("sound access mouse link ") and len(shown) < 1500, f"the window can show: {shown[:38]} ... {shown[-37:]}")
+    check("swapped", "V4 Lighting" in shown[:38] and shown.endswith("sound access mouse link keys ") and len(shown) < 1500, f"the window can show: {shown[:38]} ... {shown[-37:]}")
 
 
 KEYS = {"a keyboard": "05010906a101050719e029e71500250175019508 8102c0", "page in two bytes": "050c0901a101 060700 1900 29ff c0", "page in four bytes": "050c0901a101 0707000000 1900 29ff c0",

@@ -5,7 +5,8 @@
  *
  * Over Linux hidraw, in user space: a mistake here can end this program but not the system. Rules that hold for every family:
  *
- *  1. An interface that can report keys is refused, whatever the family says: this app never reads what is typed.
+ *  1. An interface that can report keys is refused, whatever the family says: this app never reads what is typed. Only native/key_light.c,
+ *     which root runs, is built with HL_KEYS and lights such ones, without a way to read them: see hid_keys.h.
  *  2. Nothing is sent before FAMILY.fits() knows exactly this product, interface and release, from the open file itself.
  *  3. FAMILY.allowed() sees every report before it goes out, all bytes of it. hl_send() and hl_ask() are the only ways out.
  *  4. Reports and frames keep the gaps of the family. A frame that shows nothing new is sent again only after FAMILY.again.
@@ -46,6 +47,9 @@ HL_EXPORT void hl_close(struct hl *h);
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
+#ifdef HL_KEYS
+#include "hid_keys.h" /* the same calls, for what the app itself never opens */
+#endif
 #endif
 
 enum { HL_LIGHTS = 4096, HL_REPORT = 4096, HL_ANSWER_MS = 400, HL_OUTPUTS = 32, HL_PATIENCE = 25 };
@@ -79,6 +83,8 @@ struct hl_family {
     int64_t report_gap, frame_gap, again;                             /* ns. again 0: an unchanged frame is never repeated */
     const char *serial;                                               /* what the USB serial text must contain, or NULL */
     int asks;                                                         /* start() changes nothing on the device */
+    int keyed;                                                        /* for native/key_light.c only: its interface also reports keys, */
+    int alone;                                                        /* or it can report nothing, so that Linux makes no device file for it */
 };
 static const struct hl_family FAMILY;
 
@@ -405,7 +411,11 @@ static inline int hl_know(int fd, int release, struct hl_facts *f)
         fits = ioctl(fd, HIDIOCGRAWUNIQ(sizeof text - 1), text) >= 0 && strstr(text, FAMILY.serial);
         explicit_bzero(text, sizeof text);
     }
+#ifdef HL_KEYS /* root has no business with an interface that the app can open by itself */
+    return !fits ? -ENODEV : FAMILY.alone ? fd == hk.fd ? 0 : -EACCES : FAMILY.keyed && fd != hk.fd && hl_has_keys(f->descriptor, f->size) ? 0 : -EACCES;
+#else
     return hl_has_keys(f->descriptor, f->size) ? -EACCES : fits ? 0 : -ENODEV;
+#endif
 }
 
 /* Kept, never freed, so that a handle used after hl_close() is an error and not a crash. */

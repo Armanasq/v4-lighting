@@ -18,6 +18,9 @@ KEEPS: no source shows that it forgets the colors, so the product list must say 
 bare() is for a protocol that numbers its reports: it gives a report with a right checksum back as frame() writes it, and numbered() says
 whether the numbers of some reports in a row go on as they must.
 BRIEF are variants of a slow family that only get the checks build and never.
+KEYED: its interface also reports keys. ALONE: it can report nothing, so Linux makes no device file for it. Such drivers are only for native/key_light.c,
+so here they are built as for that, and the app gets them through that program, without pkexec. "others" then also asks that the driver built as for the app is
+refused, and that a KEYED one is refused without keys and an ALONE one through a device file.
 Pass criteria, written before the first run:
 
  build      compiles as the app does it, without a warning, and shows only the seven names of hid_light.h
@@ -95,6 +98,7 @@ VENDOR = bytes.fromhex("0600ff0901a101150026ff007508954009018102090191020901b102
 WINDOWS = sys.platform == "win32"
 if WINDOWS:  # elsewhere it would load v4 from this folder before a check that imports this one has made its own copy of the app
     import fake_windows  # noqa: E402
+import key_light  # noqa: E402
 results = []
 
 
@@ -149,6 +153,10 @@ def outputs(f):
     return list(f.OUTPUTS) if getattr(f, "TOLD", False) else []
 
 
+def helped(f):
+    return hasattr(f, "KEYED") or hasattr(f, "ALONE")
+
+
 def device(folder, f, number=None, release=None, interface=None, descriptor=None, name="hidraw70", serial=None):
     """A folder as /sys has it, with the simulated device in it. Returns the folder of its files."""
     number, interface = number or f.ID, f.INTERFACE if interface is None else interface
@@ -157,7 +165,19 @@ def device(folder, f, number=None, release=None, interface=None, descriptor=None
     entry.mkdir()
     place, serial = f"usb-0000:00:14.0-7/input{interface}", getattr(f, "SERIAL", "") if serial is None else serial
     (entry / "serial").write_text(serial)
-    if WINDOWS:  # it takes the release from the device, and no symbolic links
+    if hasattr(f, "ALONE"):
+        (entry / "usb").write_bytes(key_light.endpoints(int(number[:4], 16), int(number[5:], 16), interface, None, len(descriptor or f.DESCRIPTOR)))
+        usb = folder / f"usb/1-{name[6:]}"
+        usb.mkdir(parents=True)
+        for file, text in {"idVendor": number[:4], "idProduct": number[5:], "bcdDevice": release, "busnum": "1", "devnum": name[6:]}.items():
+            (usb / file).write_text(text + "\n")
+        part = folder / f"usb/{usb.name}:1.{interface}"
+        part.mkdir()
+        (part / "bInterfaceClass").write_text("03\n")
+        (part / "bInterfaceNumber").write_text(f"{interface:02x}\n")
+        if not (folder / "bus1").exists():
+            (folder / "bus1").symlink_to(".")
+    elif WINDOWS:  # it takes the release from the device, and no symbolic links
         (entry / "release").write_text(release)
     else:
         usb = folder / f"usb-{name}"
@@ -178,6 +198,8 @@ def device(folder, f, number=None, release=None, interface=None, descriptor=None
 
 def node(entry):
     """What a driver opens: a file of the made-up device, or on Windows the name of its USB interface."""
+    if (entry / "usb").exists():
+        return f"{entry}/node#{(entry / 'identity').read_text().rpartition('/input')[2]}"
     if not WINDOWS:
         return str(entry / "node")
     vendor, product, place = (entry / "identity").read_text().split()
@@ -214,6 +236,12 @@ def colors(count, start=0):
     return bytes(v for i in range(start, start + count) for v in (1 + i % 251, 1 + i * 7 % 241, 1 + (i // 251 * 50 + i * 13) % 239))
 
 
+def built_for_keys(folder, native):
+    path = folder / f"{native}.so"
+    subprocess.run(["cc", "-std=gnu11", "-O2", "-Wall", "-Wextra", "-Werror", "-DHL_KEYS", "-shared", "-fPIC", "-o", path, ROOT / f"v4/native/{native}.c"], check=True)
+    return path
+
+
 # In a process of its own, with the simulated devices in front of the system's calls.
 
 def inside(family, folder):
@@ -221,10 +249,13 @@ def inside(family, folder):
     import time
     from v4.devices.backends import hid
     from v4.devices.products import families, products
+    from v4.system import setup
     f, folder, native = told(family), Path(folder), families()[family.partition("@")[0]]["native"]
+    if helped(f):  # as native/key_light.c has it, and as the app would
+        usual, setup.build_driver = hid.load(native), lambda name: built_for_keys(folder.parent, name)
     driver = hid.load(native)
 
-    def opened(entry, release=None):
+    def opened(entry, release=None, driver=driver):
         error, said = ctypes.c_int(), outputs(f)
         return driver.hl_open(node(entry).encode(), int((f.RELEASE if release is None else release) or "0", 16), ctypes.byref(error),
                               (ctypes.c_int * len(said))(*said), len(said)), error.value
@@ -235,7 +266,15 @@ def inside(family, folder):
         handle, error = opened(entry, release)
         wrong += [(number, release, interface, *more, error)] * bool(handle or sent(entry))
     entry = device(folder, f, descriptor=f.DESCRIPTOR + KEYS, name="hidraw79")
-    handle, error = opened(entry)
+    if helped(f):
+        (entry / "usb").unlink(missing_ok=True)
+        handle, error = opened(entry, driver=usual)  # a device file with keys, by the driver that the app would build
+        other = device(folder, f, descriptor=f.DESCRIPTOR.removeprefix(KEYS), name="hidraw77")
+        (other / "usb").unlink(missing_ok=True)
+        refused = opened(other)
+        wrong += [("without keys, or with a device file", refused)] * (refused != (None, -13) or bool(sent(other)))
+    else:
+        handle, error = opened(entry)
     check("others", not wrong and not handle and error == -13 and not sent(entry), f"{len(f.OTHERS)} others and one with keys (error {error}); {wrong or 'all refused'}")
 
     if hasattr(f, "WRONG_SIZES"):
@@ -502,7 +541,10 @@ def through_app(family, folder):
     from v4.devices import catalog, hub, untried, wear
     from v4.devices.backends import hid
     from v4.devices.products import dangers, families, products
+    from v4.system import setup
     f = told(family)
+    if helped(f):
+        setup.KEY_LIGHT, hid.Helper.COMMAND = key_light.build(Path(folder).parent, Path(folder)), ()
     untried.PROC = Path(folder)  # an OpenRGB of whoever runs this is not looked for
     if hasattr(f, "BOARD"):
         catalog.DMI = Path(folder)
@@ -662,13 +704,13 @@ def cases(family, folder):
 
 def allow_list(family, f, folder):
     from v4.devices.products import families
-    native = ROOT / f"v4/native/{families()[family.partition('@')[0]]['native']}.c"
+    native, keys = ROOT / f"v4/native/{families()[family.partition('@')[0]]['native']}.c", ["-DHL_KEYS"] * helped(f)
     program, library = folder / "allowed", folder / "driver.so"
     app = subprocess.run(["cc", "-std=gnu11", "-O2", "-Wall", "-Wextra", "-Werror", "-D_FORTIFY_SOURCE=2", "-fstack-protector-strong", "-fvisibility=default",
                           "-shared", "-fPIC", "-o", library, native], capture_output=True, text=True)
     names = subprocess.run(["nm", "-D", "--defined-only", library], capture_output=True, text=True).stdout.split()[2::3]
     check("build", not app.returncode and set(names) == {f"hl_{n}" for n in ("open", "lights", "place", "version", "frame", "release", "close")}, app.stderr[-300:])
-    built = subprocess.run(["cc", "-std=gnu11", "-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=all", f'-DDRIVER="{native}"', f"-DLIGHTS={f.LIGHTS}",
+    built = subprocess.run(["cc", *keys, "-std=gnu11", "-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=all", f'-DDRIVER="{native}"', f"-DLIGHTS={f.LIGHTS}",
                             "-o", program, HERE / "native/hid_light_check.c", HERE / "support/fake_hid.c", "-pthread", "-ldl"], capture_output=True, text=True)
     dice, good = random.Random(7), f.OPENING + f.frame(colors(f.LIGHTS)) + f.CLOSING
     changed = []
@@ -686,7 +728,7 @@ def allow_list(family, f, folder):
         changed.append((dice.choice("ofa") if dice.random() < .1 else way, bytes(report)))
     asked = good + f.NEVER + changed
     descriptors = [f.DESCRIPTOR, KEYS, f.DESCRIPTOR + KEYS, f.DESCRIPTOR + b"\x06", bytes.fromhex("0b060001 00a101c0".replace(" ", ""))]
-    run = subprocess.run([program, device(folder, f) / "node", f.RELEASE or "0", *map(str, outputs(f))], input="\n".join([f"{way} {r.hex()}" for way, r in asked] + [f"k {d.hex()}" for d in descriptors]) + "\n", capture_output=True, text=True,
+    run = subprocess.run([program, node(device(folder, f)), f.RELEASE or "0", *map(str, outputs(f))], input="\n".join([f"{way} {r.hex()}" for way, r in asked] + [f"k {d.hex()}" for d in descriptors]) + "\n", capture_output=True, text=True,
                          env={**os.environ, "XDG_RUNTIME_DIR": str(folder)})
     said = [line == "1" for line in run.stdout.split()]
     if built.returncode or run.returncode or len(said) != len(asked) + len(descriptors):
@@ -694,7 +736,7 @@ def allow_list(family, f, folder):
     out = [r for r, yes in zip(asked[len(good) + len(f.NEVER):], said[len(good) + len(f.NEVER):]) if yes]
     wrong = [r for r in out if not f.valid(*r)]
     refused = not any(said[len(good):len(good) + len(f.NEVER)])
-    check("never", all(said[:len(good)]) and refused and not wrong and len(out) > 100 and said[len(asked):] == [False, True, True, True, True],
+    check("never", all(said[:len(good)]) and refused and not wrong and len(out) > 100 and said[len(asked):] == [hasattr(f, "KEYED"), True, True, True, True],
           f"{len(f.NEVER)} by name refused: {refused}; {len(out)} of {len(changed)} changed ones may go out, of these wrong: {[(w, r[:12].hex(' ')) for w, r in wrong[:3]]}")
 
 

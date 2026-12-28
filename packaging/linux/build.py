@@ -94,8 +94,8 @@ DESCRIPTION = """lighting effects for keyboards, mice and other RGB devices
  where that is installed. A list of looks can be changed in layers, with a look
  of its own for each program."""
 # The parts of setup-root.sh that the scripts of the package take over, so that what gets removed is not written down twice
-ROOT_VARIABLES = "RULES", "MOUSE", "MOUSE_RULE", "MOUSE_COUNT", "LINK", "LINK_RULE", "LINK_COUNT", "QMK_RULES", "OPENRGB_RULES", "LEDS"
-ROOT_FUNCTIONS = "fail", "reload_rules", "given", "remove_openrgb", "remove_access", "remove_mouse", "remove_link"
+ROOT_VARIABLES = "RULES", "MOUSE", "MOUSE_RULE", "MOUSE_COUNT", "LINK", "LINK_RULE", "LINK_COUNT", "KEY_LIGHT", "KEY_LIGHT_RULE", "QMK_RULES", "OPENRGB_RULES", "LEDS"
+ROOT_FUNCTIONS = "fail", "reload_rules", "given", "remove_openrgb", "remove_access", "remove_mouse", "remove_link", "remove_keys"
 
 
 def run(*command, **options):
@@ -224,13 +224,14 @@ def redirect(script, places):
 
 
 def helper_script(script, system, work):
-    """A shell script that builds the two programs for root, and writes their polkit rules, into `work` instead of the system: the text of
+    """A shell script that builds the programs for root, and writes their polkit rules, into `work` instead of the system: the text of
     setup-root.sh with its own functions called in place of its main."""
-    places = {"MOUSE": work / "helpers/mouse-light", "LINK": work / "helpers/light-link", "MOUSE_COUNT": work / "count",
-              "MOUSE_RULE": work / "policies/v4lighting.package.mouse.policy", "LINK_RULE": work / "policies/v4lighting.package.link.policy"}
+    places = {"MOUSE": work / "helpers/mouse-light", "LINK": work / "helpers/light-link", "KEY_LIGHT": work / "helpers/key-light", "MOUSE_COUNT": work / "count",
+              "MOUSE_RULE": work / "policies/v4lighting.package.mouse.policy", "LINK_RULE": work / "policies/v4lighting.package.link.policy",
+              "KEY_LIGHT_RULE": work / "policies/v4lighting.package.keys.policy"}
     if not script.endswith('\nmain "$@"\n'):
         raise ValueError('setup-root.sh no longer ends with main "$@"')
-    calls = "".join(f"allow_{job} {shlex.quote(str(system))}\n" for job in ("mouse", "link"))
+    calls = "".join(f"allow_{job} {shlex.quote(str(system))}\n" for job in ("mouse", "link", "keys"))
     return redirect(script, places).removesuffix('main "$@"\n') + calls
 
 
@@ -335,7 +336,7 @@ def build_helpers(stage, work):
     script = (ROOT / "v4/system/setup-root.sh").read_text(encoding="utf-8")
     put(work, "helpers.sh", helper_script(script, stage / APP / "v4/system", work))
     run("sh", str(work / "helpers.sh"))
-    for name in ("mouse-light", "light-link"):
+    for name in ("mouse-light", "light-link", "key-light"):
         put(stage, f"{LIBEXEC}/{name}", (work / "helpers" / name).read_bytes(), executable=True)
         put(stage, f"{LIBEXEC}/{name}.source", (work / "helpers" / f"{name}.source").read_bytes())
     for policy in sorted((work / "policies").glob("*.policy")):

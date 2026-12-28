@@ -22,6 +22,8 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 
 - 60 more Corsair keyboards and mice and 5 Roccat mice. They stay off until you switch them on, and the window says which special keys rest meanwhile.
   Nobody has tried them on a real one yet.
+- Linux: 18 HyperX and 15 Razer devices whose lights share a part with the keys, or have no device file in Linux. A small program that you install once with your password
+  sets their colors and can't read what you type. Nobody has tried them on a real one yet, so they stay dark until you switch them on.
 - Effects can follow Counter-Strike 2 and Dota 2 through Valve's Game State Integration: health, armor, ammunition, the bomb, the round and flashes; health,
   mana and whether the hero is alive. Switch it on in Settings, Apps; the app shows the file that the game needs and writes it when you click. Not
   yet tried with the real games.

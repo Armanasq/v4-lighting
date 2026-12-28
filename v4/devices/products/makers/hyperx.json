@@ -2,12 +2,76 @@
  "maker": "HyperX",
  "products": [
   {
+   "id": "03f0:028c",
+   "name": "HyperX QuadCast S (HP)",
+   "kind": "microphone",
+   "family": "hyperx-quadcast-s",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "03f0:0294",
+   "name": "HyperX QuadCast S (HP)",
+   "kind": "microphone",
+   "family": "hyperx-quadcast-s",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "03f0:02b5",
+   "name": "HyperX QuadCast 2 S",
+   "kind": "microphone",
+   "family": "hyperx-quadcast-2s",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "03f0:038f",
+   "name": "HyperX Alloy Origins 65 (HP)",
+   "kind": "keyboard",
+   "family": "hyperx-alloy",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "03f0:048c",
+   "name": "HyperX QuadCast S (HP)",
+   "kind": "microphone",
+   "family": "hyperx-quadcast-s",
+   "proof": "written",
+   "interface": 0
+  },
+  {
    "id": "03f0:0490",
    "name": "HyperX Pulsefire Surge (HP)",
    "kind": "mouse",
    "family": "hyperx-surge",
    "proof": "written",
    "interface": 1
+  },
+  {
+   "id": "03f0:058f",
+   "name": "HyperX Alloy Elite 2 (HP)",
+   "kind": "keyboard",
+   "family": "hyperx-alloy",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "03f0:0591",
+   "name": "HyperX Alloy Origins (HP)",
+   "kind": "keyboard",
+   "family": "hyperx-alloy",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "03f0:068c",
+   "name": "HyperX QuadCast S (HP)",
+   "kind": "microphone",
+   "family": "hyperx-quadcast-s",
+   "proof": "written",
+   "interface": 0
   },
   {
    "id": "03f0:068e",
@@ -36,12 +100,28 @@
    "interface": 2
   },
   {
+   "id": "03f0:098c",
+   "name": "HyperX DuoCast",
+   "kind": "microphone",
+   "family": "hyperx-quadcast-s",
+   "proof": "written",
+   "interface": 0
+  },
+  {
    "id": "03f0:098f",
    "name": "HyperX Alloy Origins Core (HP)",
    "kind": "keyboard",
    "family": "hyperx-alloy-origins-core",
    "proof": "written",
    "interface": 2
+  },
+  {
+   "id": "03f0:0c8e",
+   "name": "HyperX Alloy Origins 60 (HP)",
+   "kind": "keyboard",
+   "family": "hyperx-alloy",
+   "proof": "written",
+   "interface": 3
   },
   {
    "id": "03f0:0cc2",
@@ -52,10 +132,34 @@
    "interface": 3
   },
   {
+   "id": "03f0:0d8b",
+   "name": "HyperX QuadCast S (HP)",
+   "kind": "microphone",
+   "family": "hyperx-quadcast-s",
+   "proof": "written",
+   "interface": 0
+  },
+  {
    "id": "03f0:0d8f",
    "name": "HyperX Pulsefire Core (HP)",
    "kind": "mouse",
    "family": "hyperx-pulsefire",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "03f0:0f8b",
+   "name": "HyperX QuadCast S (HP)",
+   "kind": "microphone",
+   "family": "hyperx-quadcast-s",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "03f0:0f8d",
+   "name": "HyperX Pulsefire Mat",
+   "kind": "mousepad",
+   "family": "hyperx-mat",
    "proof": "written",
    "interface": 1
   },
@@ -126,6 +230,14 @@
    "interface": 1
   },
   {
+   "id": "0951:16e5",
+   "name": "HyperX Alloy Origins",
+   "kind": "keyboard",
+   "family": "hyperx-alloy",
+   "proof": "written",
+   "interface": 3
+  },
+  {
    "id": "0951:16e6",
    "name": "HyperX Alloy Origins Core",
    "kind": "keyboard",
@@ -134,11 +246,47 @@
    "interface": 2
   },
   {
-   "id": "03f0:02b5",
-   "name": "HyperX QuadCast 2 S",
-   "kind": "microphone",
-   "family": "hyperx-quadcast-2s",
+   "id": "0951:1705",
+   "name": "HyperX Fury Ultra",
+   "kind": "mousepad",
+   "family": "hyperx-mat",
    "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0951:1711",
+   "name": "HyperX Alloy Elite 2",
+   "kind": "keyboard",
+   "family": "hyperx-alloy",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "0951:171f",
+   "name": "HyperX QuadCast S",
+   "kind": "microphone",
+   "family": "hyperx-quadcast-s",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0951:1734",
+   "name": "HyperX Alloy Origins 60",
+   "kind": "keyboard",
+   "family": "hyperx-alloy",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "0951:1741",
+   "name": "HyperX Pulsefire Mat RGB XL",
+   "kind": "mousepad",
+   "family": "hyperx-mat",
+   "proof": "written",
+   "shape": [
+    1,
+    2
+   ],
    "interface": 1
   }
  ]

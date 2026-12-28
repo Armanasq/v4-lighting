@@ -111,8 +111,8 @@ def _package():
         except Exception as error:
             failed.append(f"{name}: {type(error).__name__}: {error}")
     if installed:
-        failed += [f"missing: {path}" for path in (setup.PACKAGED_RULES, setup.PACKAGED / "mouse-light", setup.PACKAGED / "light-link") if not path.exists()]
-        failed += [f"{program} is of other sources" for program in (setup.MOUSE, setup.LINK) if program.parent != setup.PACKAGED]
+        failed += [f"missing: {path}" for path in (setup.PACKAGED_RULES, setup.PACKAGED / "mouse-light", setup.PACKAGED / "light-link", setup.PACKAGED / "key-light") if not path.exists()]
+        failed += [f"{program} is of other sources" for program in (setup.MOUSE, setup.LINK, setup.KEY_LIGHT) if program.parent != setup.PACKAGED]
     return failed, f"{len(builds)} ready-built libraries" + (", the device rule and both programs" if installed else "")
 
 
