@@ -166,7 +166,7 @@ How it should be built:
 
 - **Effects of the ASUS cards** (07=02 breathing, 07=04 the card's own colors): both sources have them, and they are one write, not a stream. 07=03 flashes, and nobody knows how fast: it isn't offered.
 - **Limits**: 6 in a minute, 50 in a day, 1000 in a year in the root program, and 40 a day in the app before that. A color goes out only after it has stood still.
-- **The bus**: on NVIDIA the one named "NVIDIA i2c adapter 1 at …" (only their own driver has it). On AMD "AMDGPU DM i2c OEM bus" or "AMDGPU i2c bit bus OEM 0x97", which Linux has since 6.15 [25]. None or two: nothing is sent.
+- **The bus**: on NVIDIA the one named "NVIDIA i2c adapter 1 at …" (only their own driver has it). On AMD "AMDGPU DM i2c OEM bus" or "AMDGPU i2c bit bus OEM 0x97", which Linux has since 6.15 [25]. None or two: nothing is sent. **T** for one Palit card: the owner of a GTX 1070 (10DE:1B81, maker of the card 10DE:1B81) sets its color on Linux through just this bus of NVIDIA's, and on none of the other six [G5870].
 - **A computer that stops** (4888 below): the program notes on disk that it begins and that it is done. If it finds a beginning without an end, it never asks that light again, until an administrator deletes the note.
 - On Vega and Navi cards nobody can say from the sources whether 0E=01 is the only thing that stores. So all of it counts as "maybe stored".
 
