@@ -472,6 +472,10 @@ static int fuzz(long calls)
             for (size_t i = 0; i < bars; i++)
                 bands[i] = (float)nasty(0, 1);
             v4e_bands(e, below(20) ? bands : NULL, bars);
+            struct v4e_music music = {.kicks = roll(), .tempo = nasty(0, 200), .beat = nasty(0, 1), .bar = nasty(0, 1), .side = nasty(-1, 1), .kick = nasty(0, 1)};
+            for (int i = 0; i < V4E_WAVE; i++)
+                music.wave[i] = nasty(-1, 1);
+            v4e_music(e, below(20) ? &music : NULL);
         } else if (what < 402) {
             static int32_t over_[V4E_POINTS];
             for (size_t i = 0; i < size / 3; i++)
