@@ -4227,6 +4227,11 @@ def surprises():
     w.click("Switch it on")
     check("dark", dark and count.startswith("1 device lit") and w.spin(4, lambda: w.bridge.property("status")["text"].startswith("2 devices lit")), f"{count!r}, then {w.bridge.property('status')['text']!r}")
 
+    w.bridge.setBrightness(0, False)
+    w.spin(.3)
+    none = w.bridge.property("status")["text"]
+    w.bridge.undo()
+    check("none", none == "The brightness is at 0 %", none)
     small = w.bridge._preview("effect/cursor")
     lit = min((small.draw(i / 30).max(axis=1) > .4).sum() for i in range(15, 300))  # the mousepad is one light, so more than that is on the keyboard
     S.add("cursor")

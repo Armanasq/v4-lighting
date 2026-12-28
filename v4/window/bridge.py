@@ -677,9 +677,10 @@ class Bridge(QObject):
                 why = ipc.last_error()
                 trouble = "The lights don't start" + (f": {why}" if why else ". See status.log beside your presets.")
             return {"text": trouble or "Starting the lights", "good": not trouble, "action": "", "about": "", "brief": "", "busy": not trouble}
-        lit, off = sum(light["state"] == "Lit" and not light.get("unlit") and id not in self._dark() for id, light in f["lights"].items()), self.off and not f.get("rule") and not f.get("by")
+        none = self.brightness == 0
+        lit, off = 0 if none else sum(light["state"] == "Lit" and not light.get("unlit") and id not in self._dark() for id, light in f["lights"].items()), self.off and not f.get("rule") and not f.get("by")
         text = ("The lights are off" if off else f["status"] if not f["ready"] or job and job not in setup.OFFERS
-                else f"{lit} device{'s' * (lit != 1)} lit" if lit else "No device is lit")
+                else "The brightness is at 0 %" if none else f"{lit} device{'s' * (lit != 1)} lit" if lit else "No device is lit")
         if f["asleep"]:
             text += ". Dark while you are away"
         if f.get("rule"):
