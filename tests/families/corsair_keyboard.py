@@ -4,10 +4,10 @@ led_keyboard.c, device_keyboard.c (it decides how the lights are given back) and
 from v4.core.layout import NAMES
 
 ID, RELEASE, INTERFACE, LIGHTS = "1b1c:1b33", "0100", 1, 132
-# The same keyboard's other interfaces, another vendor, and Corsair's K70 RGB, K65 RGB, K95, K95 Platinum, K70 MK.2, Scimitar, K55, K68,
-# M65 and K100.
+# The same keyboard's other interfaces, another vendor, and Corsair's Strafe RED (first), K70 RAPIDFIRE RED, K66, K95 Platinum SE, K70 PRO Opto,
+# Scimitar, K57, M65 and K100. For those that the driver lights in another way see corsair-keyboard-map.py.
 OTHERS = [("1b1c:1b33", "0100", 0), ("1b1c:1b33", "0100", 2), ("1532:1b33", "0100", 1), *((f"1b1c:{product}", "0100", 1) for product in (
-    "1b13", "1b17", "1b11", "1b2d", "1b49", "1b1e", "1b3d", "1b4f", "1b12", "1b7c"))]
+    "1b15", "1b3a", "1b41", "1b82", "1bc6", "1b1e", "1b6e", "1b12", "1b7c"))]
 DESCRIPTOR = bytes.fromhex("06c2ff0904a101150026ff00954075080902b1020902810209049102c0")  # as seen on real ones
 ANSWERS, OPENING, VERSION = [], [], 0
 GAP, FPS = 2.5, 25  # ms between reports, frames in a second: chosen by this project

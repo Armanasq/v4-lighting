@@ -1,0 +1,36 @@
+{
+ "name": "Corsair keyboards of the newer protocol",
+ "driver": "backends.hid",
+ "native": "corsair_bragi",
+ "bus": "usb",
+ "systems": [
+  "linux",
+  "win32"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "shape": [
+  6,
+  22
+ ],
+ "fps": 25,
+ "power": "maker",
+ "danger": "The table of keys that OpenLinkHub sends (0d with resource 02) has values that differ by model: never sent. Keys type on without it. Never 08 01 with brightness, polling rate, the Windows lock or sleep: some of it is stored. Stored: no, the mode lasts until it is unplugged at most (OpenRGB, CorsairPeripheralV2Controller.cpp line 149).",
+ "license": "new code. OpenRGB is GPL-2.0-or-later (Chris M), OpenLinkHub GPL-3.0 or later (Nikola Jurkovic); facts only from ckb-next (GPL-2.0)",
+ "sources": [
+  "https://github.com/jurkovic-nikola/OpenLinkHub/blob/4bf0a064de6a4540d3480e85c2b7d1e39951d601/src/devices/k57rgbWU/k57rgbWU.go",
+  "https://github.com/jurkovic-nikola/OpenLinkHub/blob/4bf0a064de6a4540d3480e85c2b7d1e39951d601/src/devices/k95platinumXT/k95platinumXT.go",
+  "https://github.com/jurkovic-nikola/OpenLinkHub/blob/4bf0a064de6a4540d3480e85c2b7d1e39951d601/src/devices/k70core/k70core.go",
+  "https://github.com/jurkovic-nikola/OpenLinkHub/blob/4bf0a064de6a4540d3480e85c2b7d1e39951d601/src/devices/k70pro/k70pro.go",
+  "https://github.com/jurkovic-nikola/OpenLinkHub/blob/4bf0a064de6a4540d3480e85c2b7d1e39951d601/src/devices/k100/k100.go",
+  "https://github.com/jurkovic-nikola/OpenLinkHub/tree/4bf0a064de6a4540d3480e85c2b7d1e39951d601/database/keyboard",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CorsairPeripheralV2Controller/CorsairPeripheralV2Controller.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CorsairPeripheralV2Controller/CorsairPeripheralV2Devices.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/3151",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/4641",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/5269",
+  "https://github.com/ckb-next/ckb-next/blob/e22eaf2fba7f93764b4c6d4413bb83eeca75d10a/src/daemon/device_bragi.c"
+ ],
+ "note": "By cable. Typing goes on. What the keyboard does itself with Fn, brightness, media keys, volume wheel, Windows lock, profiles and macro keys belongs to the program in that time, and this app does nothing with it. Everything is back when the app gives the lights back, or after replugging. Lights that the picture has no place for show the color of a key beside them. The bar at the top edge of a K70 RGB PRO is not lit by this app.",
+ "warn": "While V4 Lighting drives its lights, the Fn key, the media keys, the volume wheel and the keys for brightness, Windows lock, profiles and macros (G keys) may do nothing. Typing goes on. All of them are back when you switch it off here or replug it."
+}

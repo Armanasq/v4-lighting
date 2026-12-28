@@ -4,7 +4,7 @@
  "own": [],
  "not yet": {},
  "blocked": {
-  "1c57:7ed0": "bricks: OpenRGB turned its own driver off \"due to bricking, cause unknown, but seems to also happen with official software\" (safety/pc.json)"
+  "1c57:7ed0": "Firmware 0.7.1 can stop for good when a program changes its effect, the maker's own too (OpenRGB issue 628), and the USB numbers don't tell which firmware is inside. OpenRGB had turned its driver off \"due to bricking, cause unknown\" and has registered it again (a4d6ce27) without naming a cause or a repair (safety/pc.json)"
  },
  "unknown": []
 }

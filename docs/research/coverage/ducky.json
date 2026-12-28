@@ -4,9 +4,9 @@
  "own": [],
  "not yet": {},
  "blocked": {
-  "04d9:0245": "Opens the same settings session (41 01) as the One 2, whose Fn key and macros stopped (OpenRGB issue 2202). No report of a One itself",
-  "04d9:0348": "The Fn key and the macros stopped working while OpenRGB held the keyboard (OpenRGB issue 2202). The cause is not known",
-  "04d9:0356": "The Fn key and the macros stopped working while OpenRGB held the keyboard (OpenRGB issue 2202). The cause is not known"
+  "04d9:0245": "Opens the same settings session (41 01) as the One 2, whose Fn key and macros stopped (OpenRGB issue 2202). No report of a One itself. 41 01 hands the keyboard to the program, and Fn and macros rest from then on. No source has the message that gives it back: OpenRGB never does. The twin protocol of Cooler Master ends with 41 00, but nobody has shown that a Ducky knows it",
+  "04d9:0348": "The Fn key and the macros stopped working while OpenRGB held the keyboard (OpenRGB issue 2202). The cause is not known. 41 01 hands the keyboard to the program, and Fn and macros rest from then on. No source has the message that gives it back: OpenRGB never does. The twin protocol of Cooler Master ends with 41 00, but nobody has shown that a Ducky knows it",
+  "04d9:0356": "The Fn key and the macros stopped working while OpenRGB held the keyboard (OpenRGB issue 2202). The cause is not known. 41 01 hands the keyboard to the program, and Fn and macros rest from then on. No source has the message that gives it back: OpenRGB never does. The twin protocol of Cooler Master ends with 41 00, but nobody has shown that a Ducky knows it"
  },
  "not possible": {},
  "unknown": []

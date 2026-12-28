@@ -8,6 +8,8 @@
  *     Kone XP                          the same around feature 0d 7a, 20 times a color and ff ff ff (full brightness)
  *     Kone Aimo                        feature 0e 06 01 01 00 ff to take over; 0d 2e, 11 times a color and an empty byte
  *     Kone XTD                         feature 10 10 02 01, 4 colors; 10 10 00 ff to give back
+ *     Kova (of 2016) and Nyth          feature 10 10 00 00 00 01, 03 for the Kova or 04 for the Nyth, 01 01 02, one color for the whole mouse twice;
+ *                                      10 10 ff ff ff to give back. Nothing for 150 ms after each, as the source waits
  *     Kone Pro Air                     output  00 10 10 0b 00 09 64 64 64 0b, 2 colors; the same on its cable and through its receiver
  *
  * OpenRGB stores the settings of the Kone Pro, the Kone XP, the Bursts and the Kone XTD with report 06, and those of the Kone Pro Air
@@ -26,6 +28,10 @@
  * Eruption 00edb6b9 (GPL-3.0-or-later, The Eruption Development Team), eruption/src: hwdevices/roccat_kone_aimo.rs lines 205 and 789 to 868,
  * roccat_kone_aimo_remastered.rs, roccat_kone_xp.rs lines 203 to 277 and 425 to 472,
  * constants.rs line 85. It fills the byte behind each color, which is empty in OpenRGB and here.
+ *
+ * roccat-tools 1e29179 (GPL-2.0-or-later, erazor_de): kova2016/libroccatkova2016/kova2016_gfx.c and nyth/libroccatnyth/nyth_gfx.c, the live colors
+ * that games send, seen by its author on firmware 1.16 and 1.35; kova2016_talk.c and nyth_talk.c, how they end, which he could not try. He found that
+ * only one of the two colors counts, for both lights. OpenRGB goes another way with the Kova: it writes its whole stored profile (06) for each color.
  *
  * Not here: Sense Aimo (the source stores its settings before it takes over), the keyboards (the same, on two interfaces).
  * Never tried by this project on a real one.
@@ -48,6 +54,10 @@ static const struct message KONE_XP[] = {TAKE_OVER, COLORS(HL_FEATURE, 122, 2, 6
 static const struct message KONE_AIMO[] = {TAKE_OVER, COLORS(HL_FEATURE, 46, 2, 4, 11, 0x0D, 0x2E)};
 static const struct message KONE_XTD[] = {COLORS(HL_FEATURE, 16, 4, 3, 4, 0x10, 0x10, 2, 1)};
 static const struct message KONE_XTD_BACK = PLAIN(HL_FEATURE, 16, PADDED(16, 0x10, 0x10, 0, 0xFF));
+#define ONE_COLOR(model) \
+    {{.way = HL_FEATURE, .size = 16, .bytes = PADDED(16, 0x10, 0x10, 0, 0, 0, 1, model, 1, 1, 2), .spot = in_a_row, .at = 10, .step = 3, .count = 1, .twice = 3}}
+static const struct message KOVA[] = ONE_COLOR(3), NYTH[] = ONE_COLOR(4);
+static const struct message ONE_COLOR_BACK = PLAIN(HL_FEATURE, 16, PADDED(16, 0x10, 0x10, 0xFF, 0xFF, 0xFF));
 static const struct message KONE_PRO_AIR[] = {COLORS(HL_OUTPUT, 16, 10, 3, 2, 0, 0x10, 0x10, 0x0B, 0, 9, 100, 100, 100, 0x0B)};
 
 static const struct table ROWS[] = {
@@ -56,6 +66,8 @@ static const struct table ROWS[] = {
     {IDS{0x1E7D2C8B, 0}, 3, 0xFF01, 1, .lights = 20, MESSAGES(KONE_XP), .before = 1, .back = &GIVE_BACK, .sized = 1},
     {IDS{0x1E7D2E27, 0x1E7D2E2C, 0}, 0, 0x0B, 0, .lights = 11, MESSAGES(KONE_AIMO), .before = 1},
     {IDS{0x1E7D2E22, 0}, 0, 0x0B, 0, .lights = 4, MESSAGES(KONE_XTD), .back = &KONE_XTD_BACK},
+    {IDS{0x1E7D2CEE, 0x1E7D2CEF, 0x1E7D2CF0, 0}, 0, 0x0B, 0, .lights = 1, MESSAGES(KOVA), .back = &ONE_COLOR_BACK, .sized = 1, .slower = 167, .pause = 150},
+    {IDS{0x1E7D2E7C, 0x1E7D2E7D, 0}, 0, .lights = 1, MESSAGES(NYTH), .back = &ONE_COLOR_BACK, .sized = 1, .slower = 167, .pause = 150}, /* the source names no page */
     {IDS{0x1E7D2C8E, 0}, 2, 0xFF00, 1, .lights = 2, MESSAGES(KONE_PRO_AIR)}, /* its receiver */
     {IDS{0x1E7D2C92, 0}, 1, 0xFF13, 1, .lights = 2, MESSAGES(KONE_PRO_AIR)}, /* its cable */
 };

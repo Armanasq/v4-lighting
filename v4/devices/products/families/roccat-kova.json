@@ -1,0 +1,24 @@
+{
+ "name": "Roccat Kova and Nyth",
+ "driver": "backends.hid",
+ "native": "roccat_mice",
+ "bus": "usb",
+ "systems": [
+  "linux",
+  "win32"
+ ],
+ "control": "one color",
+ "keeps": false,
+ "fps": 6,
+ "power": "maker",
+ "danger": "Report 06 stores the whole profile of the mouse, 0D, 1B and 1C write its firmware. None of them is ever sent. Stored: no, these are the colors that games send while they run, in a report of their own (roccat-tools).",
+ "brands": [
+  "Roccat"
+ ],
+ "license": "facts only: roccat-tools is GPL-2.0-or-later",
+ "sources": [
+  "https://github.com/tux-rampage/roccat-tools/blob/1e29179/kova2016/libroccatkova2016/kova2016_gfx.c",
+  "https://github.com/tux-rampage/roccat-tools/blob/1e29179/nyth/libroccatnyth/nyth_gfx.c"
+ ],
+ "note": "The whole mouse shows one color. At the end it is told to show its own light again. Nobody has tried that message: if the last color stays, unplug the mouse once."
+}

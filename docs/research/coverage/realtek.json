@@ -4,10 +4,10 @@
  "own": [],
  "not yet": {},
  "blocked": {
-  "0bda:9201": "The bridge chip of a storage enclosure. Lights are written through the same vendor channel as its flash and its disk: OpenRGB unlocks vendor writes first, writes flash to save and can restart the chip. A fault can cost data",
-  "0bda:9210": "The bridge chip of a storage enclosure. Lights are written through the same vendor channel as its flash and its disk: OpenRGB unlocks vendor writes first, writes flash to save and can restart the chip. A fault can cost data",
-  "0bda:9220": "The bridge chip of a storage enclosure. Lights are written through the same vendor channel as its flash and its disk: OpenRGB unlocks vendor writes first, writes flash to save and can restart the chip. A fault can cost data",
-  "0bda:9209": "The bridge chip of a storage enclosure. Lights are written through the same vendor channel as its flash and its disk: OpenRGB unlocks vendor writes first, writes flash to save and can restart the chip. A fault can cost data"
+  "0bda:9201": "The bridge chip of a storage enclosure. Lights are written through the same vendor channel as its flash and its disk: OpenRGB unlocks vendor writes first, writes flash to save and can restart the chip. A fault can cost data. The colors have a command of their own (4C 03), but OpenRGB unlocks all vendor writes before it (92, address AC004000), which stay open afterwards. Missing: whether the colors work without that",
+  "0bda:9210": "The bridge chip of a storage enclosure. Lights are written through the same vendor channel as its flash and its disk: OpenRGB unlocks vendor writes first, writes flash to save and can restart the chip. A fault can cost data. The colors have a command of their own (4C 03), but OpenRGB unlocks all vendor writes before it (92, address AC004000), which stay open afterwards. Missing: whether the colors work without that",
+  "0bda:9220": "The bridge chip of a storage enclosure. Lights are written through the same vendor channel as its flash and its disk: OpenRGB unlocks vendor writes first, writes flash to save and can restart the chip. A fault can cost data. The colors have a command of their own (4C 03), but OpenRGB unlocks all vendor writes before it (92, address AC004000), which stay open afterwards. Missing: whether the colors work without that",
+  "0bda:9209": "The bridge chip of a storage enclosure. Lights are written through the same vendor channel as its flash and its disk: OpenRGB unlocks vendor writes first, writes flash to save and can restart the chip. A fault can cost data. The colors have a command of their own (4C 03), but OpenRGB unlocks all vendor writes before it (92, address AC004000), which stay open afterwards. Missing: whether the colors work without that"
  },
  "not possible": {},
  "unknown": {}

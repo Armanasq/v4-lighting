@@ -106,6 +106,46 @@
    "family": "roccat-sense",
    "proof": "written",
    "interface": 0
+  },
+  {
+   "id": "1e7d:2cee",
+   "name": "Roccat Kova",
+   "kind": "mouse",
+   "family": "roccat-kova",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1e7d:2cef",
+   "name": "Roccat Kova White",
+   "kind": "mouse",
+   "family": "roccat-kova",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1e7d:2cf0",
+   "name": "Roccat Kova Black",
+   "kind": "mouse",
+   "family": "roccat-kova",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1e7d:2e7c",
+   "name": "Roccat Nyth Black",
+   "kind": "mouse",
+   "family": "roccat-kova",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1e7d:2e7d",
+   "name": "Roccat Nyth White",
+   "kind": "mouse",
+   "family": "roccat-kova",
+   "proof": "written",
+   "interface": 0
   }
  ]
 }
