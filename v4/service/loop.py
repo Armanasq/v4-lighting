@@ -143,6 +143,8 @@ class Service:
         if now < self.check:
             return
         self.check = now + .1
+        if ipc.receive("again") and self.hub:  # the window was opened, or its user searches
+            self.hub.again()
         before = self.data, self.app
         if self.store.refresh():
             self.data, showing = self.store.data, self.store.data["showing"]
@@ -150,6 +152,7 @@ class Service:
                 self.chosen, self.manual = showing["at"], True
                 if self.hub:  # it can't say what it shows, so a choice made again is sent to it again
                     self.hub.ask(setup.MOUSE_ID, lambda light: getattr(light, "again", lambda: None)())
+                    self.hub.again()
                 logging.info("Selected %s", "off" if showing["off"] else showing["look"])
         self.follow()
         self.app = self.front if self.front and self.front != self.override and looks.rule_for(self.data, self.front) else ""

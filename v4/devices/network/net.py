@@ -18,6 +18,7 @@ TROUBLE = (OSError, ValueError, http.client.HTTPException, RecursionError)  # wh
 
 class Refused(ValueError):
     """The light does not accept our key, or needs the user to do something first. The message is shown."""
+    pause = None  # seconds until it is worth another try, if that is soon: when finding out costs nothing
 
 
 class Busy(ValueError):

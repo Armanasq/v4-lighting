@@ -261,6 +261,7 @@ class Bridge(QObject):
     @Slot()
     def search(self):
         """Look for devices beside the window: Windows takes seconds to answer."""
+        ipc.send("again")  # lights that could not be reached are tried again too
         if self.searching:
             return
         result = []
@@ -651,10 +652,13 @@ class Bridge(QObject):
             text += ". Dark while you are away"
         if f.get("rule"):
             text += f". Showing the profile for {f['rule']}"
+        dark = [light["name"] for light in f["lights"].values() if light["state"] == setup.BLUETOOTH_OFF]
+        if dark and not self.off:
+            text += f". {setup.BLUETOOTH_OFF}. Switch it on to light " + ", ".join(dict.fromkeys(dark))
         if job == "takeover":
             text = f"Another copy of V4 Lighting runs the lights, from {f['folder']}"
         button, about = OWN_JOBS.get(job) or (setup.about(job) if job else ("", ""))
-        return {"text": text, "good": bool(f["ready"] or self.off) and job not in OWN_JOBS, "action": button,
+        return {"text": text, "good": bool(f["ready"] or self.off) and job not in OWN_JOBS and (self.off or not dark), "action": button,
                 "about": about, "brief": setup.BRIEF.get(job, ""), "says": f["status"], "offer": job in setup.OFFERS, "busy": False,  # an offer: nothing is wrong, all lights go on
                 "dark": not lit or self.off and not f.get("rule")}
 

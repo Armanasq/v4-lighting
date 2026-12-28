@@ -652,7 +652,7 @@ def looks():
 
 def apart():
     """A mouse that the service lights, with what it says about itself given here: at its limit, with a profile of its own, switched off.
-    That it is at its limit is on its card and nowhere else (`waits`). The longest of these notices is there in full, over no control of the card,
+    That Bluetooth is off is said on every page, with what to do (`bluetooth`). That it is at its limit is on its card and nowhere else (`waits`). The longest of these notices is there in full, over no control of the card,
     1100 and 1440 wide, and the page Desk is silent about it (`whole`). While another
     program runs that could light it too its card says so instead of "One still picture", though it is lit, and no more after that (`other`)."""
     Bytes()
@@ -694,6 +694,15 @@ def apart():
         whole.append([len(rects), any(rect.x() < 0 or rect.right() > width for rect in rects), over, cut])
         w.shot(f"apart-long-{page}-{width}")
     check("whole", whole == [[page == "Gear", False, [], []] for page in ("Gear", "Desk", "Desk", "Gear")], f"how often, outside, over what, cut off: {whole}")
+    from v4.system import setup
+    told = []
+    for state in (setup.BLUETOOTH_OFF, "Lit"):
+        said["state"] = state
+        w.spin(.6)
+        told.append((w.bridge.status["text"], w.bridge.status["good"], any(w.bridge.status["text"] in text for text in words())))
+        w.shot(f"apart-bluetooth-{len(told)}")
+    check("bluetooth", told[0][0].endswith("Bluetooth is off on this computer. Switch it on to light Test mouse") and told[0][1:] == (False, True)
+          and "Bluetooth" not in told[1][0] and told[1][1], told)
     said["state"] = "Lit"
     w.spin(.6)
     quiet = not [t for t in words() if says in t]

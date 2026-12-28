@@ -37,6 +37,14 @@ class _Later(OSError):
     """Nobody may listen now."""
 
 
+class Off(net.Refused, OSError):
+    """Nothing can be reached before the user does something. To ask costs one question to BlueZ and nothing of the radio's time."""
+    pause = 1
+
+    def __init__(self):
+        super().__init__(setup.BLUETOOTH_OFF)
+
+
 class Foreign(OSError):
     """The device lacks the characteristic that the messages go to."""
 
@@ -134,6 +142,14 @@ def _objects():
     return _call("/", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects")[0]
 
 
+def _radio_on():
+    """The adapter to use. Raises Off if there is none that is switched on."""
+    radio = next((path for path, interfaces in _objects().items() if interfaces.get(ADAPTER, {}).get("Powered")), None)
+    if not radio:
+        raise Off
+    return radio
+
+
 def _busy():
     return any(link.connecting or link.streams() for link in list(_links))
 
@@ -168,10 +184,7 @@ def seen(seconds=0., until=None, silent=False, asked=True):
     now = devices()
     if not seconds or (until and until(now)):
         return now
-    radio = next((path for path, interfaces in _objects().items() if interfaces.get(ADAPTER, {}).get("Powered")), None)
-    if not radio:
-        raise OSError("Bluetooth is off")
-    me = object()
+    radio, me = _radio_on(), object()
     try:
         with _radio:
             if not asked and _busy():
@@ -210,6 +223,7 @@ class Link:
         self.path = self.notes = self.hurrying = self.faster = None
         self.address, self.fast, self.told = address, fast, False  # fast: it still waits for that
         self.connecting, self.sent, later = False, deque(maxlen=STREAM[0]), False
+        _radio_on()  # first, as BlueZ still knows what it heard before it was switched off
         try:  # BlueZ forgets what it has not heard lately
             seen(listen, lambda devices: any(d["address"] == address for d in devices), not notes, asked=False)
         except _Later:

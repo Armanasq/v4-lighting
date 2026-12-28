@@ -28,6 +28,7 @@ PACKAGE = Path(__file__).resolve().parents[1]
 ROOT_SCRIPT = PACKAGE / "system/setup-root.sh"
 RULES = Path("/etc/udev/rules.d/70-v4-lighting.rules")
 PACKAGED_RULES = Path("/usr/lib/udev/rules.d/70-v4-lighting.rules")  # of the Linux package, see packaging/linux. One in /etc takes its place
+BLUETOOTH_OFF = "Bluetooth is off on this computer"  # why a light can't be reached, for the driver to say and the window to help with
 PACKAGED = Path("/usr/libexec/v4-lighting")  # where the package has the two programs that root_script's jobs "mouse" and "link" build
 QMK_RULES = Path("/etc/udev/rules.d/70-v4-qmk.rules")
 # What root runs and reads. Kept from the start of the app, so that nobody can exchange it between the user's "yes" and the end of setup.

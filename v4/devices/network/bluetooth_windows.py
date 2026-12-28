@@ -33,7 +33,7 @@ class Runtime:
             raise TimeoutError("Bluetooth: timed out") from error
         except BleakError as error:
             if "powered off" in str(error).lower() or "disabled" in str(error).lower():
-                raise OSError("Bluetooth is off") from error
+                raise bluetooth.Off from error
             raise OSError("Bluetooth: Windows could not complete the request") from error
 
     async def devices(self, seconds):

@@ -504,7 +504,7 @@ def part_sp6xx():
           and bluez.calls.count("StartDiscovery") == 1, (found["problem"], bluez.calls.count("StartDiscovery")))
     check("search finds one strip here and the other family's one", sorted(item["family"] for item in found["found"]) == ["banlanx", "sp6xx"], found["found"])
     with_radio, bluetooth._call = bluetooth._call, lambda *what, **how: [{}]
-    check("a radio that is off is told once, not for each family", manage.search()["problem"] == "Bluetooth is off")
+    check("a radio that is off is told once, not for each family", manage.search()["problem"] == str(bluetooth.Off()))
     bluetooth._call = with_radio
     check("no address in what is found", not any(address in json.dumps(found) for address in addresses))
     number = next(item["address"] for item in found["found"] if item["family"] == "sp6xx")

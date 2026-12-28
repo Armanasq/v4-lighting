@@ -238,6 +238,12 @@ class Hub:
                 self.changed.notify_all()
             return bool(worker)
 
+    def again(self):
+        """Try each light that can't be reached at once, instead of when its pause ends."""
+        with self.changed:
+            for worker in self.workers.values():
+                getattr(worker.light, "hasten", lambda: None)()
+
     def lights(self):
         """How each light is doing, as plain data. "effect" is the name of its own effect that it shows instead of frames, or "".
         "clock": see Light. "steady": it gets one still picture, "because" of that, so nothing may blink there. "keeps", "effects": see Light.

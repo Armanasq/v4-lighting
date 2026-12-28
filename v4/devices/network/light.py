@@ -398,13 +398,17 @@ class NetworkLight(base.Light):
             self.began = time.monotonic()
         self.online, self.sent, self.own = False, None, None
         self.failed += 1
-        wait = PATIENCE[1] if isinstance(error, net.Refused) else min(PATIENCE[1], PATIENCE[0] * 2 ** min(self.failed - 1, 9))
+        wait = error.pause or PATIENCE[1] if isinstance(error, net.Refused) else min(PATIENCE[1], PATIENCE[0] * 2 ** min(self.failed - 1, 9))
         self.retry = time.monotonic() + wait
         state = str(error) if isinstance(error, net.Refused) else "Off or unreachable"
         if state != self.state:
             logging.info("%s light: %s (%s)", self.entry["family"], state, type(error).__name__)
         self.state = state
         self.shut()
+
+    def hasten(self):
+        """Its user is there and may just have switched it on: try now, and as often as at first."""
+        self.failed, self.retry = 0, 0.
 
     def release(self):
         before, known = self.recall(), self.known

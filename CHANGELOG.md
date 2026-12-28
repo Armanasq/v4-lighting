@@ -23,6 +23,10 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 ### Fixed
 
 - With the keyboard, closing a list of choices could send you back to a button that you had left.
+- A light that was off, or out of reach, when the app started is lit as soon as you open the window, search, or choose a profile. Before, it could take half a
+  minute, and nothing you did in the app made it faster.
+- When Bluetooth is off on the computer, the app says so and names the light that waits for it. Before, it only said "Off or unreachable". Once
+  Bluetooth is on, the light comes back within seconds.
 
 ## [0.1.0] - 2026-12-28
 

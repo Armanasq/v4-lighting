@@ -613,13 +613,13 @@ def in_quiet():
 
 
 def in_banlanx():
-    """Four parts at the same time, each with a strip and settings of its own: together they wait for a minute and a half and work for 3 s."""
+    """Five parts at the same time, each with a strip and settings of its own: together they wait for a minute and a half and work for 3 s."""
     def one(name):
         rooms = {"XDG_CONFIG_HOME": f"/tmp/config-{name}", "XDG_RUNTIME_DIR": f"/tmp/run-{name}"}
         return name, subprocess.run([sys.executable, __file__, "--inside", "banlanx_" + name], env={**os.environ, **rooms}, stdout=subprocess.PIPE,
                                     stderr=subprocess.STDOUT, text=True)
-    with ThreadPoolExecutor(4) as pool:
-        for name, done in pool.map(one, ("colors", "effects", "storage", "pieces")):
+    with ThreadPoolExecutor(5) as pool:
+        for name, done in pool.map(one, ("colors", "effects", "storage", "pieces", "late")):
             print(done.stdout, end="", flush=True)
             if done.returncode:
                 failed.append(name)
@@ -886,6 +886,43 @@ def in_banlanx_effects():
     lit.close()
     check("after a kill the next run gives back the effect", middle["color"] == (0, 0, 255) and device.now == before,
           f"blue: {middle['color']}, then {device.now}")
+    finish()
+
+
+def in_banlanx_late():
+    """What it takes to be lit was not there when the lights started: first Bluetooth is off on this computer, then the strip has no power."""
+    from v4.devices.network import bluetooth, manage
+    real, listen, radio = bluetooth.Link, bluetooth.seen, {"Powered": False}
+    _, log, device, begin, draw, finish = pretended_strip()
+    number, blue = bluetooth_number(), lambda t: (0, 0, 90)
+    manage.add("banlanx", number)
+    bluetooth._objects = lambda: {"/org/bluez/hci0": {bluetooth.ADAPTER: radio}}  # what BlueZ says of its radio
+    bluetooth.seen = listen
+    bluetooth.Link = lambda *arguments, **more: device(*arguments, **more) if radio["Powered"] else real(*arguments, **more)
+    lit = begin()
+
+    def state():
+        return lit.lights()[number]["state"]
+
+    def until_lit(most):
+        start = time.monotonic()
+        while state() != "Lit" and time.monotonic() < start + most:
+            draw(blue, .1)
+        return time.monotonic() - start
+    draw(blue, 7)
+    told, radio["Powered"] = state(), True
+    took = until_lit(10)
+    check("Bluetooth that is off is named", told.startswith("Bluetooth is off on this computer"), told)
+    check("the strip is lit within 3 s after Bluetooth is switched on", took <= 3, f"{took:.1f} s")
+    device.there = False
+    draw(blue, 18)  # it tries after 0, 2, 6, 14 and 30 s
+    told, device.there = state(), True
+    again = getattr(lit, "again", None)
+    if again:
+        again()
+    took = until_lit(10)
+    check("a strip that gets power later is lit within 1 s after its user does something", told == "Off or unreachable" and took <= 1, f"{told}, {took:.1f} s")
+    lit.close()
     finish()
 
 

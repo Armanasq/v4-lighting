@@ -619,6 +619,27 @@ def later():
 
 
 @part
+def hastened():
+    """A light that can't be reached is tried again at once when the window asks for it, and when a look is chosen, also the same one again. Not for
+    another change of the settings."""
+    pad, tries = Seen(scene.GOLIATHUS), []
+    pad.hasten = lambda: tries.append(1)
+    service, edit, run = serving(pad)
+
+    def other():
+        with loop.Store().edit("Speed") as saved:  # what a single device shows would count as a choice, see store._shows()
+            saved["change"]["speed"] = 700
+    told = [len(tries)]
+    for act in (lambda: ipc.send("again"), lambda: edit(lambda saved: looks.show(saved, "White")), lambda: edit(lambda saved: looks.show(saved, "White")),
+                other):
+        act()
+        run(.4)
+        told.append(len(tries))
+    service.release()
+    return [now - told[0] for now in told] == [0, 1, 2, 3, 3], f"tries {told}"
+
+
+@part
 def killed():
     """The service is killed while a light that Linux drives shows red, is started again, and lets it go: it shows
     what it had before the first start, and not the red. The same once more after a normal end, with another color set in between by
