@@ -547,6 +547,8 @@ class Bridge(QObject):
             return {setup.MOUSE_ID}
         if job in setup.OFFERS:  # all goes on as it is
             return set()
+        if job == "keys":  # only for lights that need the program for it, as the service said
+            return {key for key in self.entries if self.trying(key) and "permission" in self._told(key)}
         if number:  # it is for this one alone
             return {number, *(key for key in self.entries if adding.number_of(key) == number and self.trying(key))}
         ours = {scene.BLACKWIDOW_V4.id, scene.GOLIATHUS.id, *(id for id in SWITCHES if id != setup.MOUSE_ID and self._switched_on(id))}
@@ -587,7 +589,7 @@ class Bridge(QObject):
             return "The lights are starting."
         if self.off:
             return "The lights are released."
-        if id not in self._left() and self._fix().partition(":")[0] in ("access", "qmk-access", "mouse") and id in self._fixable():
+        if id not in self._left() and self._fix().partition(":")[0] in ("access", "qmk-access", "mouse", "keys") and id in self._fixable():
             return "Needs your permission once."
         if self._told(id):
             return self._told(id)

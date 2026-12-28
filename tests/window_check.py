@@ -908,6 +908,10 @@ def adding():
     asking = [d["name"] for d in w.bridge.devicesFound if d["fix"]], len([t for t in words() if t == w.bridge.status["action"]])
     w.shot("adding-one-job")
     check("one job", asking == (["Test board"], 2), f"{asking}")  # the second is the line at the top of the page
+    more.update(fix="keys", why={keyboard: "Test board: V4 Lighting needs permission to control the lights"})
+    w.spin(.6)
+    fixes = [(d["name"], d["fix"]) for d in w.bridge.devicesFound if d["fix"]]
+    check("beside the keys", fixes == [("Test board", "keys")] and w.bridge._why_not(keyboard) == "Needs your permission once.", f"{fixes}, {w.bridge._why_not(keyboard)}")
     more.clear()
     w.bridge.switchOn(keyboard, False)
     check("name", w.bridge.agreed[board] == board and not other and named == [f"{keyboard} Other board", name] and trying and options()["untried"]["on"] == named[:1], f"{named}, for another name {other}")
