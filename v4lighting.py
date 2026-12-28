@@ -26,6 +26,7 @@ def main():
     group.add_argument("--import-vendors", action="store_true", help="refresh lighting looks from available vendor profiles")
     group.add_argument("--import-chroma", type=Path, metavar="FILE", help="import a Razer Studio .ChromaEffects export")
     group.add_argument("--service", action="store_true", help="run the lights without a window")
+    group.add_argument("--sensors", action="store_true", help="print the temperatures and the speeds of fans and pumps, with their names as signals")
     group.add_argument("--selftest", action="store_true", help="check that this copy is complete, without touching a device")
     group.add_argument("--diagnose", action="store_true", help="print what a problem report needs, without serial numbers or addresses")
     group.add_argument("--helper", choices=["v4.devices.network"], help=argparse.SUPPRESS)  # see ipc.helper()
@@ -58,6 +59,20 @@ def main():
         except (OSError, ValueError):  # ValueError: no answer in JSON, so whatever is there is not ours
             sys.exit("V4 Lighting does not listen to programs: it is not running, or this is switched off in Settings, Apps.")
         sys.exit(None if said.get("ok") else said.get("why"))
+    if args.sensors:
+        from v4.system import sensors
+        if sensors.WINDOWS:
+            sys.exit("Temperatures and speeds of fans and pumps aren't available on Windows yet.")
+        rows = sensors.hardware()
+        device = None
+        for row in rows:
+            if row["device"] != device:
+                device = row["device"]
+                print(device)
+            print(f"  {row['label']:<28} {sensors.shown(row):>14}  {row['name']}")
+        if not rows:
+            print("This computer gives no temperatures or speeds of fans and pumps.")
+        return
     from v4.core.store import Store
     if args.import_vendors or args.import_chroma is not None:
         from v4.core import vendor_profiles

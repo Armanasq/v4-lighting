@@ -4,15 +4,21 @@ reads. What a system does not offer is absent: on Windows no temperature is, and
     sensors = Sensors()
     sensors.want({"cpu"})     from now on, on a thread of its own, twice a second; want(()) ends that
     sensors.values            {"cpu": 37.5}
+
+hardware() gives every temperature and every speed of a fan or a pump that Linux has in hwmon, each under a name that stays.
 """
 import ctypes
+import hashlib
 import logging
+import os
+import re
 import sys
 import threading
 import time
 from contextlib import suppress
 from pathlib import Path
 
+from ..core import signals
 from . import battery
 
 PROC, SYS = Path("/proc"), Path("/sys")
@@ -32,6 +38,42 @@ def _number(path):
         return float(_text(path))
     except ValueError:
         return None
+
+
+# Per file of hwmon (Documentation/hwmon/sysfs-interface): unit, what one of it is in the file, and between which a value can be true
+HWMON = {"temp": ("°C", 1000, -40, 150), "fan": ("rpm", 1, 0, 40000)}
+# What the kernel numbers as it finds it, so a restart may deal it anew: a part of a path below /sys/devices, and what stays of it
+COUNTED = [(re.compile(pattern), kept) for pattern, kept in (
+    (r"([0-9A-F]{4}:[0-9A-F]{4}:[0-9A-F]{4})\.[0-9A-F]{4}", r"\1"),  # a HID device: bus, maker, product
+    (r"(usb|i2c-|host|nvme)\d+", r"\1"),
+    (r"\d+-([0-9a-f]{4})", r"\1"),  # a chip on an I2C bus: its address stays
+    (r"\d+-(\d+(?:\.\d+)*(?::\d+\.\d+)?)", r"\1"),  # a USB port, without the number of its bus
+    (r"(target)?\d+((?::\d+){2,3})", r"\1\2"),  # SCSI, without the number of the host
+    (r"(.+)\.\d+\.auto", r"\1"),
+    (r"hwmon\d*", ""))]
+
+
+def _place(chip):
+    """Where a chip of hwmon sits, without what a restart may number anew."""
+    device = chip / "device"
+    parts = os.path.relpath((device if device.exists() else chip).resolve(), (SYS / "devices").resolve()).split(os.sep)
+    for i, one in enumerate(parts):
+        for pattern, kept in COUNTED:
+            if found := pattern.fullmatch(one):
+                parts[i] = found.expand(kept)
+                break
+    return "/".join(filter(None, parts))
+
+
+def _value(chip, kind, number, scale, low, high):
+    """None for no reading: the file is gone or holds no number, the driver says the sensor is at fault, or the number can't be true."""
+    if _text(chip / f"{kind}{number}_fault") == "1":
+        return None
+    try:
+        value = int(_text(chip / f"{kind}{number}_input")) / scale
+    except (ValueError, OverflowError):
+        return None
+    return value if low <= value <= high else None
 
 
 class Linux:
@@ -91,6 +133,48 @@ class Linux:
         return sum(grown[1:]) * 8 / 1e6 / grown[0] if grown and grown[0] else None
 
     battery = staticmethod(battery.level)
+
+    def hardware(self, wanted=None):
+        """[{"name", "device", "label", "unit", "value"}] of every temperature and every speed of a fan or pump. "name" is a signal, see
+        core/signals.py, and stays over restarts. "value": a number, or None for no reading. With `wanted`, a set of names, only those are read."""
+        chips = sorted((_place(chip), name, chip) for chip in (SYS / "class/hwmon").glob("hwmon*") if (name := _text(chip / "name")))
+        many, met, found = [name for _, name, _ in chips], {}, []
+        for place, name, chip in chips:
+            met[name, place] = met.get((name, place), 0) + 1  # two that can't be told apart by their place: by their order
+            met[name] = met.get(name, 0) + 1
+            device = f"{name} {met[name]}" if many.count(name) > 1 else name
+            where = hashlib.sha1(f"{place}#{met[name, place]}".encode()).hexdigest()[:8]
+            start = f"{signals.HARDWARE}{re.sub('[^a-z0-9_-]', '-', name.lower())[:16]}.{where}."
+            asleep = _text(chip / "device/power/runtime_status") == "suspended"  # not asked, as that could wake it
+            labels = []
+            for kind, (unit, scale, low, high) in HWMON.items():
+                numbers = [int(at[1]) for path in chip.glob(f"{kind}*_input") if (at := re.fullmatch(rf"{kind}(\d+)_input", path.name))]
+                for number in sorted(numbers):
+                    label = _text(chip / f"{kind}{number}_label") or f"{'temperature' if kind == 'temp' else 'fan'} {number}"
+                    # aquacomputer_d5next has flow and more among its fans, with the unit in the label: "Flow speed [dL/h]"
+                    other = kind == "fan" and re.fullmatch(r"(.+) \[(.{1,8})\]", label)
+                    if other:
+                        label = other[1]
+                    labels.append(label)
+                    if labels.count(label) > 1:
+                        label = f"{label} {labels.count(label)}"
+                    key = f"{start}{kind}{number}"
+                    if wanted is None or key in wanted:
+                        value = None if asleep else _value(chip, kind, number, scale, *((0, 10_000_000) if other else (low, high)))
+                        found.append({"name": key, "device": device, "label": label, "unit": other[2] if other else unit, "value": value})
+        return found
+
+
+def shown(row):
+    """The value of a row of hardware(), as text."""
+    if row["value"] is None:
+        return "no reading"
+    return f"{row['value']:.{1 if row['unit'] == '°C' else 0}f} {row['unit']}"
+
+
+def hardware():
+    """See Linux.hardware(). Windows has no documented way to ask, so there it gives nothing."""
+    return [] if WINDOWS else Linux().hardware()
 
 
 class Windows:
@@ -176,10 +260,17 @@ def reader():
 NAMES = "cpu", "memory", "cpu_temperature", "gpu", "gpu_temperature", "network", "battery"
 
 
-def read(source, names):
-    """{name: number} of those that the system says now."""
+def read(source, names, about=None):
+    """{name: number} of those that the system says now. `about` gets {name: (label, unit)} of those from hardware()."""
     found = {}
-    for name in names:
+    if wanted := {name for name in names if signals.hardware(name)}:
+        with suppress(OSError, ValueError, AttributeError):
+            for row in source.hardware(wanted):
+                if row["value"] is not None:
+                    if about is not None:
+                        about[row["name"]] = f"{row['device']}: {row['label']}", row["unit"]
+                    found[row["name"]] = row["value"]
+    for name in (name for name in names if name not in wanted):  # in their order: offered() makes the lists of the window from it
         with suppress(OSError, ValueError, AttributeError):  # AttributeError: this system has no way to say it
             value = getattr(source, name)()
             if value is not None:
@@ -198,6 +289,7 @@ def offered():
 class Sensors:
     def __init__(self):
         self.values, self.names, self.thread, self.wake = {}, frozenset(), None, threading.Event()
+        self.about = {}  # see read(). It only grows, so that who reads `values` finds them here
 
     def want(self, names):
         """Called by the thread that draws, with every picture."""
@@ -220,7 +312,7 @@ class Sensors:
                 self.wake.wait()
                 continue
             try:
-                self.values = read(source, names)
+                self.values = read(source, names, self.about)
             except Exception as error:  # a file that looks like none before must not end all others for good
                 self.values = {}
                 logging.warning("The computer could not be asked: %r", error)
