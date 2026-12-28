@@ -27,7 +27,7 @@ if it does something odd. If a device matters to you and nobody has reported it 
   published source that is named in the driver.
 - Never on a list: new firmware, new meanings for keys and buttons, and settings of a mouse's sensor.
 - Some keyboards and mice, up to now of Corsair, light up only while a program is in charge of them. The app then tells the device to go on doing
-  by itself what each key and button does, and never asks it what is pressed. A few special ones, such as brightness, profiles and pointer speed,
+  by itself what each key and button does. It never asks a keyboard to report what is typed. A few special ones, such as brightness, profiles and pointer speed,
   may do nothing in that time; the window names them before you switch the device on. None of this is stored: when the app gives the light back,
   or when you replug the device, all is as before.
 - A device that the app does not know gets nothing.
