@@ -1446,26 +1446,6 @@
    }
   },
   {
-   "id": "1043:0555",
-   "name": "ASUS AREZ STRIX Radeon RX Vega 56 Gaming OC",
-   "kind": "gpu",
-   "family": "asus-aura-gpu",
-   "proof": "written",
-   "when": {
-    "pci": "1002:687f"
-   }
-  },
-  {
-   "id": "1043:04c4",
-   "name": "ASUS ROG STRIX Radeon Vega 64",
-   "kind": "gpu",
-   "family": "asus-aura-gpu",
-   "proof": "written",
-   "when": {
-    "pci": "1002:687f"
-   }
-  },
-  {
    "id": "1043:04b0",
    "name": "ASUS ROG STRIX Radeon RX 470 Gaming OC",
    "kind": "gpu",
@@ -1563,56 +1543,6 @@
    "proof": "written",
    "when": {
     "pci": "1002:67df"
-   }
-  },
-  {
-   "id": "1043:04ec",
-   "name": "ASUS ROG STRIX Radeon RX 5600 XT Gaming OC",
-   "kind": "gpu",
-   "family": "asus-aura-gpu",
-   "proof": "written",
-   "when": {
-    "pci": "1002:731f"
-   }
-  },
-  {
-   "id": "1043:04e4",
-   "name": "ASUS ROG STRIX Radeon RX 5700 Gaming OC",
-   "kind": "gpu",
-   "family": "asus-aura-gpu",
-   "proof": "written",
-   "when": {
-    "pci": "1002:731f"
-   }
-  },
-  {
-   "id": "1043:04e2",
-   "name": "ASUS ROG STRIX Radeon RX 5700 XT Gaming OC",
-   "kind": "gpu",
-   "family": "asus-aura-gpu",
-   "proof": "written",
-   "when": {
-    "pci": "1002:731f"
-   }
-  },
-  {
-   "id": "1043:05c1",
-   "name": "ASUS ROG STRIX Radeon RX 5700 XT Gaming OC",
-   "kind": "gpu",
-   "family": "asus-aura-gpu",
-   "proof": "written",
-   "when": {
-    "pci": "1002:731f"
-   }
-  },
-  {
-   "id": "1043:05c3",
-   "name": "ASUS ROG STRIX Radeon RX 5700 XT Gaming OC",
-   "kind": "gpu",
-   "family": "asus-aura-gpu",
-   "proof": "written",
-   "when": {
-    "pci": "1002:731f"
    }
   }
  ]

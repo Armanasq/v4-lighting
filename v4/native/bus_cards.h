@@ -2,7 +2,8 @@
  * chip on its own bus, its family. The numbers are from OpenRGB a4d6ce2 (GPL-2.0-or-later), Controllers/AsusAuraGPUController/
  * AsusAuraGPUControllerDetect.cpp, GalaxGPUController/GalaxGPUControllerDetect.cpp (address 23) and PalitGPUController/PalitGPUControllerDetect.cpp
  * (address 08, only cards of Palit: the two of Gainward don't say "PALIT"). tests/bus_check.py compares them with that source and with
- * v4/devices/products/makers. */
+ * v4/devices/products/makers.
+ * Left out of that source on purpose: the 7 AMD cards of ASUS with Vega and Navi 10 (1002:687F and 1002:731F), see find_bus() in bus_light.c. */
 CARD(0x10de, 0x1c81, 0x1043, 0x85d8, 0x29, ASUS) /* ASUS ROG STRIX GeForce GTX 1050 Gaming OC */
 CARD(0x10de, 0x1c82, 0x1043, 0x8611, 0x29, ASUS) /* ASUS ROG STRIX GeForce GTX 1050 Ti Gaming */
 CARD(0x10de, 0x1c82, 0x1043, 0x85cd, 0x29, ASUS) /* ASUS ROG STRIX GeForce GTX 1050 Ti Gaming OC */
@@ -63,8 +64,6 @@ CARD(0x10de, 0x1e07, 0x1043, 0x866c, 0x2a, ASUS) /* ASUS ROG STRIX GeForce RTX 2
 CARD(0x10de, 0x1e07, 0x1043, 0x866b, 0x2a, ASUS) /* ASUS ROG STRIX GeForce RTX 2080 Ti A11G Gaming */
 CARD(0x10de, 0x1e07, 0x1043, 0x866a, 0x2a, ASUS) /* ASUS ROG STRIX GeForce RTX 2080 Ti Gaming OC */
 CARD(0x10de, 0x2489, 0x1043, 0x87c6, 0x2a, ASUS) /* ASUS TUF GeForce RTX 3060 Ti Gaming OC */
-CARD(0x1002, 0x687f, 0x1043, 0x0555, 0x29, ASUS) /* ASUS AREZ STRIX Radeon RX Vega 56 Gaming OC */
-CARD(0x1002, 0x687f, 0x1043, 0x04c4, 0x29, ASUS) /* ASUS ROG STRIX Radeon Vega 64 */
 CARD(0x1002, 0x67df, 0x1043, 0x04b0, 0x29, ASUS) /* ASUS ROG STRIX Radeon RX 470 Gaming OC */
 CARD(0x1002, 0x67df, 0x1043, 0x04fd, 0x29, ASUS) /* ASUS ROG STRIX Radeon RX 480 Gaming */
 CARD(0x1002, 0x67df, 0x1043, 0x04fb, 0x29, ASUS) /* ASUS ROG STRIX Radeon RX 480 Gaming OC */
@@ -75,11 +74,6 @@ CARD(0x1002, 0x67df, 0x1043, 0x0588, 0x29, ASUS) /* ASUS ROG STRIX Radeon RX 570
 CARD(0x1002, 0x67df, 0x1043, 0x0517, 0x29, ASUS) /* ASUS ROG STRIX Radeon RX 580 Gaming OC */
 CARD(0x1002, 0x67df, 0x1043, 0x0519, 0x29, ASUS) /* ASUS ROG STRIX Radeon RX 580 Gaming TOP */
 CARD(0x1002, 0x67df, 0x1043, 0x056a, 0x29, ASUS) /* ASUS ROG STRIX Radeon RX 590 Gaming */
-CARD(0x1002, 0x731f, 0x1043, 0x04ec, 0x2a, ASUS) /* ASUS ROG STRIX Radeon RX 5600 XT Gaming OC */
-CARD(0x1002, 0x731f, 0x1043, 0x04e4, 0x2a, ASUS) /* ASUS ROG STRIX Radeon RX 5700 Gaming OC */
-CARD(0x1002, 0x731f, 0x1043, 0x04e2, 0x2a, ASUS) /* ASUS ROG STRIX Radeon RX 5700 XT Gaming OC */
-CARD(0x1002, 0x731f, 0x1043, 0x05c1, 0x2a, ASUS) /* ASUS ROG STRIX Radeon RX 5700 XT Gaming OC */
-CARD(0x1002, 0x731f, 0x1043, 0x05c3, 0x2a, ASUS) /* ASUS ROG STRIX Radeon RX 5700 XT Gaming OC */
 CARD(0x10de, 0x1f02, 0x10de, 0x12fe, 0x23, GALAX) /* KFA2 GeForce RTX 2070 EX */
 CARD(0x10de, 0x1f07, 0x10de, 0x12ff, 0x23, GALAX) /* KFA2 GeForce RTX 2070 OC */
 CARD(0x10de, 0x1e84, 0x10de, 0x139f, 0x23, GALAX) /* GALAX GeForce RTX 2070 SUPER EX Gamer Black */

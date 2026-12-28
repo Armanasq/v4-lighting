@@ -18,5 +18,5 @@
  ],
  "license": "adapted from OpenRGB (Jan Rettig; GPL-2.0-or-later) and liquidctl (Marshall Asch, Jonas Malaco; GPL-3.0-or-later)",
  "note": "off until you switch it on; one still color or an effect of its own",
- "warn": "Nobody here has this card. If something goes wrong, its light can stay wrong or dark until the computer was without power. With an AMD card save your work first: on some newer ones the computer stopped when another program looked for lights on the same way."
+ "warn": "Nobody here has this card. If something goes wrong, its light can stay wrong or dark until the computer was without power. Save your work first: with some newer cards, which this app does not touch, the computer stopped when another program looked for lights."
 }

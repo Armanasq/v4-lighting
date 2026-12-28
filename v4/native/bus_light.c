@@ -326,8 +326,9 @@ static int number_of(const char *name)
 /* The one bus of this card that has its lights. */
 static int find_bus(const char *slot, uint16_t vendor)
 {
-    /* NVIDIA's own driver gives a card several, with their numbers in the name. AMD's gives this one since Linux 6.15 */
-    static const char *const NAMES[] = {"NVIDIA i2c adapter 1 at ", "AMDGPU DM i2c OEM bus", "AMDGPU i2c bit bus OEM 0x97"};
+    /* NVIDIA's own driver gives a card several, with their numbers in the name. AMD's gives cards with Polaris this one since Linux 6.15, which nothing
+     * else uses. Newer ones have "AMDGPU DM i2c OEM bus" instead, on which whole computers stopped (OpenRGB 4888, cause unknown): never that one */
+    static const char *const NAMES[] = {"NVIDIA i2c adapter 1 at ", "AMDGPU i2c bit bus OEM 0x97"};
     char path[300], inside[600], name[80];
     int found = 0, number = -ENXIO;
     snprintf(path, sizeof path, PCI "/%s", slot);
@@ -336,9 +337,9 @@ static int find_bus(const char *slot, uint16_t vendor)
         if (number_of(entry->d_name) < 0 || snprintf(inside, sizeof inside, "%s/%s", path, entry->d_name) >= (int)sizeof inside ||
             look(name, sizeof name, path, entry->d_name, "name") < 0)
             continue;
-        for (int i = vendor == 0x10DE ? 0 : 1; i < (vendor == 0x10DE ? 1 : 3); i++)
-            if (!strncmp(name, NAMES[i], strlen(NAMES[i])))
-                found++, number = number_of(entry->d_name);
+        const char *const wanted = NAMES[vendor == 0x10DE ? 0 : 1];
+        if (!strncmp(name, wanted, strlen(wanted)))
+            found++, number = number_of(entry->d_name);
     }
     if (folder)
         closedir(folder);

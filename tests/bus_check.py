@@ -4,8 +4,8 @@ computer in a temporary folder with a bus in memory (tests/native/bus_light_chec
 bus, card or module is read or set. What the root program itself refuses is checked by tests/native/bus_light_check.sh.
 
 Pass criteria, written before the first run:
- table     the 90 cards in native/bus_cards.h are the 90 in products/makers, by all four numbers and the family. With OPENRGB_SRC set, both are what
-           its detectors list, but for the two cards of Gainward, and with the same addresses
+ table     the 83 cards in native/bus_cards.h are the 83 in products/makers, by all four numbers and the family. With OPENRGB_SRC set, both are what
+           its detectors list, but for the two cards of Gainward and the 7 of ASUS with Vega and Navi 10, and with the same addresses
  off       a listed card that the user has not switched on, or a list with another one: the program is not started once
  access    switched on, but the program is not installed: the job "bus" is offered and nothing is started
  known     switched on: red through the hub is 07=01 04=ff 05=00 06=00 at address 29, which liquidctl 292dc561 sends. "keeps" is true, though
@@ -121,7 +121,7 @@ FAMILY = {"ASUS": "asus-aura-gpu", "GALAX": "galax-gpu", "PALIT": "palit-gpu"}
 rows = re.findall(r"^CARD\(0x(\w{4}), 0x(\w{4}), 0x(\w{4}), 0x(\w{4}), 0x(\w\w), (\w+)\)", (HERE.parent / "v4/native/bus_cards.h").read_text(), re.M)
 table = {(f"{c}:{d}", f"{a}:{b}", FAMILY[family]): int(at, 16) for a, b, c, d, at, family in rows}
 listed = [(id, one["when"].get("pci"), one["family"]) for id, found in products().items() for one in found if one["family"] in FAMILY.values()]
-check("table", len(rows) == len(table) == len(listed) == 90 and set(listed) == set(table), f"{len(rows)} cards, {len(listed)} products")
+check("table", len(rows) == len(table) == len(listed) == 83 and set(listed) == set(table), f"{len(rows)} cards, {len(listed)} products")
 source = os.environ.get("OPENRGB_SRC")
 if source:
     numbers = {name: int(value, 16) for name, value in re.findall(r"#define\s+(\w+)\s+(0x[0-9A-Fa-f]+)", Path(source, "pci_ids/pci_ids.h").read_text())}
@@ -132,11 +132,11 @@ if source:
             a, b, c, d, at = (numbers[word] if word in numbers else int(word, 16) for word in words)
             if at not in (0x29, 0x2A, 0x23, 0x08):  # the newer cards of Galax and Palit, which are another kind
                 continue
-            if name.startswith("Gainward"):
+            if name.startswith("Gainward") or (a, b) in ((0x1002, 0x687F), (0x1002, 0x731F)):
                 apart.append(name)
             else:
                 theirs[f"{c:04x}:{d:04x}", f"{a:04x}:{b:04x}", FAMILY[family]] = at
-    check("table", theirs == table and len(apart) == 2, f"{len(theirs)} in their detectors, left out: {', '.join(apart)}")
+    check("table", theirs == table and len(apart) == 9, f"{len(theirs)} in their detectors, left out: {', '.join(apart)}")
 else:
     print("SKIP  table    against the source: OPENRGB_SRC is not set")
 

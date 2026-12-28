@@ -9,7 +9,7 @@
  *  B1  the known answer. liquidctl 292dc561 was run on a bus that only wrote down (28 December 2026). Red: 07=01 04=ff 05=00 06=00, in this order;
  *      breathing 123456: 07=02 04=12 05=34 06=56; its rainbow: only 07=04; at 29 and at 2A. Corsair memory in slot 2, red, at 5A: a4=00 b0=ff b1=00
  *      b2=00 a7=01 a6=00. Before that only reads of 20 and 21 (they must be 15 89) or of a6 (ba), and of 04 to 07
- *  B2  each of the 90 cards of the list is found by its four numbers and gets a color at its address. With any one of the four numbers different:
+ *  B2  each of the 83 cards of the list is found by its four numbers and gets a color at its address. With any one of the four numbers different:
  *      exit code 4, no bus opened. Two listed cards: 1, no bus opened
  *  B3  no write at all, and exit code 1, if the chip at the address reads all 00, all FF, 15 and then an error, or the sign of another family; if the
  *      address is a driver's (EBUSY); if every address answers 0 and a settings chip sits at 50; if the computer has only other buses, two that fit,
@@ -292,7 +292,7 @@ static void with(const struct card *card) /* a computer with this card, and othe
         put_bus("0000:01:00.0", 17, "NVIDIA i2c adapter 10 at 1:00.0");
     } else {
         put_bus("0000:01:00.0", 6, "AMDGPU DM i2c hw bus 0");
-        put_bus("0000:01:00.0", 7, card->address == 0x29 ? "AMDGPU i2c bit bus OEM 0x97" : "AMDGPU DM i2c OEM bus 5");
+        put_bus("0000:01:00.0", 7, "AMDGPU i2c bit bus OEM 0x97");
     }
     chip_at(card->address, card->family);
 }
@@ -322,13 +322,18 @@ static void b1(void)
 static void b2(void)
 {
     part = "B2";
-    CHECK(CARD_COUNT == 90, "%d cards", CARD_COUNT);
+    CHECK(CARD_COUNT == 83, "%d cards", CARD_COUNT);
     for (int i = 0; i < CARD_COUNT; i++) {
         with(&CARDS[i]);
         CHECK(!go("set", "card", "steady", "0a0b0c") && bus.writes, "card %d", i);
         const uint8_t *r = bus.reg[CARDS[i].address] + (CARDS[i].family == GALAX ? 2 : CARDS[i].family == PALIT ? 3 : 4);
         CHECK(r[0] == 10 && r[1] == 11 && r[2] == 12, "card %d shows another color", i);
     }
+    for (int i = 0; i < CARD_COUNT; i++) /* the bus on which whole computers stopped is not opened, whatever card has it */
+        if (CARDS[i].numbers[0] == 0x1002) {
+            fresh(), put_card("0000:01:00.0", CARDS[i].numbers), put_bus("0000:01:00.0", 7, "AMDGPU DM i2c OEM bus 5"), chip_at(CARDS[i].address, CARDS[i].family);
+            CHECK(go("set", "card", "steady", "ff0000") == 1 && !bus.opened, "card %d is asked on the other bus", i);
+        }
     for (int i = 0; i < 4; i++) {
         struct card other = *asus_card(0x29);
         other.numbers[i] ^= 0x0100;

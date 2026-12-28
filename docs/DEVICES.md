@@ -6,7 +6,7 @@
 simulated devices only. If you have one, [telling us what it did](https://github.com/Armanasq/v4-lighting/issues/new/choose) is the most
 useful thing you can do.
 
-- 765 products of 47 makers have a driver: 674 on USB, and 91 graphics cards and memory modules. 4 of them were tried on a real one: MSI M99 Pro, MSI Titan GT77HX keyboard, Razer BlackWidow V4, Razer Goliathus Extended Chroma.
+- 758 products of 47 makers have a driver: 674 on USB, and 84 graphics cards and memory modules. 4 of them were tried on a real one: MSI M99 Pro, MSI Titan GT77HX keyboard, Razer BlackWidow V4, Razer Goliathus Extended Chroma.
 - Of the other kinds of lights, tried on a real one: BanlanX SP548E.
 
 ## How to read the tables
@@ -77,7 +77,6 @@ What the app sees on your computer: **Gear → Add lights**.
 
 | Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
-| ASUS AREZ STRIX Radeon RX Vega 56 Gaming OC | gpu | `1043:0555` | no | yes | - |
 | ASUS Aura addressable headers | motherboard | `0b05:1872` | no | yes | yes |
 | ASUS Aura addressable headers | motherboard | `0b05:18a3` | no | yes | yes |
 | ASUS Aura mainboard | motherboard | `0b05:18f3` | no | yes | yes |
@@ -194,17 +193,11 @@ What the app sees on your computer: **Gear → Add lights**.
 | ASUS ROG STRIX Radeon RX 480 Gaming OC | gpu | `1043:04fb` | no | yes | - |
 | ASUS ROG STRIX Radeon RX 560 Gaming | gpu | `1043:04bc` | no | yes | - |
 | ASUS ROG STRIX Radeon RX 560 Gaming | gpu | `1043:04be` | no | yes | - |
-| ASUS ROG STRIX Radeon RX 5600 XT Gaming OC | gpu | `1043:04ec` | no | yes | - |
 | ASUS ROG STRIX Radeon RX 570 Gaming OC | gpu | `1043:04c2` | no | yes | - |
 | ASUS ROG STRIX Radeon RX 570 Gaming OC | gpu | `1043:0588` | no | yes | - |
-| ASUS ROG STRIX Radeon RX 5700 Gaming OC | gpu | `1043:04e4` | no | yes | - |
-| ASUS ROG STRIX Radeon RX 5700 XT Gaming OC | gpu | `1043:04e2` | no | yes | - |
-| ASUS ROG STRIX Radeon RX 5700 XT Gaming OC | gpu | `1043:05c1` | no | yes | - |
-| ASUS ROG STRIX Radeon RX 5700 XT Gaming OC | gpu | `1043:05c3` | no | yes | - |
 | ASUS ROG STRIX Radeon RX 580 Gaming OC | gpu | `1043:0517` | no | yes | - |
 | ASUS ROG STRIX Radeon RX 580 Gaming TOP | gpu | `1043:0519` | no | yes | - |
 | ASUS ROG STRIX Radeon RX 590 Gaming | gpu | `1043:056a` | no | yes | - |
-| ASUS ROG STRIX Radeon Vega 64 | gpu | `1043:04c4` | no | yes | - |
 | ASUS ROG Strix Scope | keyboard | `0b05:18f8` | no | yes | yes |
 | ASUS ROG Strix Scope II | keyboard | `0b05:1ab3` | no | yes | yes |
 | ASUS ROG Strix Scope II 96 RX Wireless USB | keyboard | `0b05:1b78` | no | yes | yes |

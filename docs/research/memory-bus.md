@@ -112,7 +112,7 @@ Better ground: the card has a bus of its own, so no memory module can be hit, an
 
 | Family | Entries | Address | Recognized how, after the PCI numbers | Message | Stored? | Verdict |
 |---|---|---|---|---|---|---|
-| **ASUS Aura** (GTX 10 and 16, RTX 20, one RTX 3060 Ti, RX 400 to 5000, Vega) | 77 | 29, 2A | **C** without a write: 20 and 21 must read 15 89 [AsusAuraGPUControllerDetect.cpp:22-42]. liquidctl reads the same [23:385-422] | **C** 04, 05, 06 color, 07 mode (1 steady) [AsusAuraGPUController.h:21-28]; the same in liquidctl, which also tries address 60 [23:315-324, 512-523] | **G** no: "normally volatile", gone when the card loses power [23:482-484]. **C** 0E=01 stores, only on request [23:525-527] | **safe to build. The best first one** |
+| **ASUS Aura** (GTX 10 and 16, RTX 20, one RTX 3060 Ti, RX 400 to 5000, Vega) | 77, of which 70 are built | 29, 2A | **C** without a write: 20 and 21 must read 15 89 [AsusAuraGPUControllerDetect.cpp:22-42]. liquidctl reads the same [23:385-422] | **C** 04, 05, 06 color, 07 mode (1 steady) [AsusAuraGPUController.h:21-28]; the same in liquidctl, which also tries address 60 [23:315-324, 512-523] | **G** no: "normally volatile", gone when the card loses power [23:482-484]. **C** 0E=01 stores, only on request [23:525-527] | **safe to build. The best first one** |
 | Galax, v1 (GTX 10, 16, RTX 20, 30) | 11 with v2, 8 of them v1 | 23 (all 8 entries; no entry has 32) | **C** without a write, but weak: at 23 only one byte, 00 reads 27 or 30 [GalaxGPUControllerDetect.cpp:25-54] | **C** 02, 03, 04 color, 05, 06 mode | **?** no save message in v1 | **safe to build**, after wear is asked |
 | Galax, v2 (RTX 40) | with v1 | 51, 50 | **C** without a write [56-77]; 50 is also where screens' data sit | **C** as v1, 30 mode | **C** 40=5A stores | 51 safe to build, 50 not |
 | EVGA Pascal | 5 | 49 | **C** PCI numbers only, no look at the chip [EVGAPascalGPUController] | **C** 09, 0A, 0B color, 0C mode; liquidctl agrees [23:164-293] | **C** 23=E5 stores | **only with the owner's agreement**; the first message is a guess that the list is right |
@@ -162,13 +162,12 @@ How it should be built:
 
 ## What was built
 
-`v4/native/bus_light.c`, a program that runs as root, installed only when the owner switches such a light on and agrees. 77 ASUS, 8 Galax and KFA2 v1, 5 Palit with "PALIT", and Corsair's CMR modules. All points above hold, with these differences, each with its reason:
+`v4/native/bus_light.c`, a program that runs as root, installed only when the owner switches such a light on and agrees. 70 ASUS, 8 Galax and KFA2 v1, 5 Palit with "PALIT", and Corsair's CMR modules. All points above hold, with these differences, each with its reason:
 
 - **Effects of the ASUS cards** (07=02 breathing, 07=04 the card's own colors): both sources have them, and they are one write, not a stream. 07=03 flashes, and nobody knows how fast: it isn't offered.
 - **Limits**: 6 in a minute, 50 in a day, 1000 in a year in the root program, and 40 a day in the app before that. A color goes out only after it has stood still.
-- **The bus**: on NVIDIA the one named "NVIDIA i2c adapter 1 at …" (only their own driver has it). On AMD "AMDGPU DM i2c OEM bus" or "AMDGPU i2c bit bus OEM 0x97", which Linux has since 6.15 [25]. None or two: nothing is sent. **T** for one Palit card: the owner of a GTX 1070 (10DE:1B81, maker of the card 10DE:1B81) sets its color on Linux through just this bus of NVIDIA's, and on none of the other six [G5870].
+- **The bus**: on NVIDIA the one named "NVIDIA i2c adapter 1 at …" (only their own driver has it). On AMD "AMDGPU i2c bit bus OEM 0x97", which cards with Polaris have since Linux 6.15 and nothing else uses [25]. "AMDGPU DM i2c OEM bus" of the newer cards is not in the program, see below. None or two: nothing is sent. **T** for one Palit card: the owner of a GTX 1070 (10DE:1B81, maker of the card 10DE:1B81) sets its color on Linux through just this bus of NVIDIA's, and on none of the other six [G5870].
 - **A computer that stops** (4888 below): the program notes on disk that it begins and that it is done. If it finds a beginning without an end, it never asks that light again, until an administrator deletes the note.
-- On Vega and Navi cards nobody can say from the sources whether 0E=01 is the only thing that stores. So all of it counts as "maybe stored".
 
 ## Second look
 
@@ -189,7 +188,7 @@ Read again on 28 December 2026: the groups that were "only with the owner's agre
 
 What this changes: 6 groups that waited for "an agreement" have a way that reads before it writes. What they need first is a longer list of allowed transfers (words and blocks) with its own check.
 
-The cards built now on the bus of 4888: 7 of the 17 AMD cards of ASUS (Vega, Navi 10). 4888 is about newer cards (Navi 48), and no report names these. They stay in, with a warning before the switch and the note on disk, which keeps a computer that stopped from stopping at every start.
+**Left out: 7 AMD cards of ASUS (Vega, Navi 10).** They hang on the kind of bus of 4888. That report is about newer cards (Navi 48), and none names these, but its cause is unknown, and the note on disk only keeps a computer from stopping a second time. So the owner decided on 28 December 2026 that neither the cards nor that bus are in the program. Again when 4888's cause is known.
 
 ## How to test it without a device
 
