@@ -51,7 +51,7 @@ GROUPS = {
     "Scenes": ("car", "city", "street", "jungle"),
     "Games that play themselves": ("blocks", "football", "hungry_snake", "wall", "rally"),
     "Pictures of music": ("flames", "fountain", "land", "face", "drums", "dancers", "boombox", "jaws", "grains", "roll")}
-APART = {*GROUPS["Games that play themselves"], *GROUPS["Pictures of music"]} - {"jaws"}  # figures: over the whole desk they would fall between the devices
+APART = {*GROUPS["Games that play themselves"], *GROUPS["Pictures of music"], "cursor", "embers", "paint"} - {"jaws"}  # figures: over the whole desk they would fall between the devices
 SHELVES = {"sound": "From sound", "pointer": "From the mouse", "keys": "Your keys start them"}
 PALETTES = "Rainbow", "Neon", "Sunset", "Lagoon", "Ice", "Fire", "Synth City", "Lavender Field", "Warm White"
 # Why a device that is found can't be lit, where docs/HARDWARE.md knows more than "no driver".

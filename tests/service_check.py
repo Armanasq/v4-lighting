@@ -246,7 +246,7 @@ def twins():
     number = next(id for id, found in products.products().items() if len(found) == 1 and "release" not in str(found[0].get("match", ""))
                   and products.families()[found[0]["family"]]["driver"] == "backends.hid" and found[0].get("release") is None)
     product = products.products()[number][0]
-    setup.interfaces = lambda: [(number, product["interface"], "", node) for node in map(ports.get, sorted(ports))]
+    setup.interfaces = lambda keys=False: [] if keys else [(number, product["interface"], "", node) for node in map(ports.get, sorted(ports))]
     setup.declared = lambda **_: []
     setup.lamp_arrays = lambda: [("1234:5678", "Twin", node) for node in map(ports.get, sorted(ports, reverse=True))]
     hid.untried.refusal = lambda *_: None
@@ -323,7 +323,7 @@ def one_fails():
     nodes = [(id, product["interface"], "", TMP / str(i)) for i, (id, product) in enumerate((first, second))]
     for *_, node in nodes:
         node.touch()
-    setup.interfaces, setup.declared, hid.untried.refusal = lambda: nodes, lambda **_: [], lambda *_: None
+    setup.interfaces, setup.declared, hid.untried.refusal = lambda keys=False: [] if keys else nodes, lambda **_: [], lambda *_: None
 
     def opening(id, product, node, *_):
         if product["id"] == second[0]:

@@ -125,7 +125,7 @@ class Stub(Light):
 def together():
     untried_one = "046d:c33e"
     interface, everyone = products()[untried_one][0]["interface"], {*PRODUCTS, untried_one}
-    hid.setup.interfaces, hid.setup.declared, hid.HidLight = lambda: [(untried_one, interface, "", str(node))], lambda **_: [], Stub
+    hid.setup.interfaces, hid.setup.declared, hid.HidLight = lambda keys=False: [] if keys else [(untried_one, interface, "", str(node))], lambda **_: [], Stub
     fresh("editor")
     hub = Hub({"untried": {"on": [untried_one]}},
               {"tried": lambda known, options: [Stub(id, products()[id][0]) for id in PRODUCTS if id not in known], "hid": hid.find})

@@ -337,6 +337,8 @@ network_sizes
 tester_sizes
   fits      as in "sizes", the key test with the longest texts that it can show, stopped, paused, with a color, and with lights that can't be tested,
             and every text ends inside its panel, 30 pixels or more above the lower edge of the window
+pad_sizes
+  fits      as in "sizes", the page of the mousepad
 sizes
   fits      at 1100x700, 1440x900 and 1920x1080 and with every page and tab: no text is cut off that is not a user's
             own, no control lies outside the window or over another one in the bar at the top, and everything that can
@@ -351,7 +353,7 @@ from pathlib import Path
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "apart", "keys", "inside", "unlit", "desk", "regions", "layers", "mesh", "resolution", "resolution_room", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_again", "room_regions", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "surprises", "following", "timing", "timing_events", "itself", "settings", "adding", "network", "ports", "supply", "adding_sizes", "network_sizes", "program", "sizes", "desk_sizes", "room_sizes", "scene_sizes", "calibration_sizes", "profile_sizes", "following_sizes", "tester_sizes", "timing_sizes")
+SECTIONS = ("looks", "apart", "keys", "inside", "unlit", "desk", "regions", "layers", "mesh", "resolution", "resolution_room", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_again", "room_regions", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "surprises", "following", "timing", "timing_events", "itself", "settings", "adding", "network", "ports", "supply", "adding_sizes", "network_sizes", "program", "sizes", "desk_sizes", "room_sizes", "scene_sizes", "calibration_sizes", "profile_sizes", "following_sizes", "tester_sizes", "pad_sizes", "timing_sizes")
 WIDE = (1100, 700), (1440, 900), (1920, 1080)
 MOST = 240 if smoke.FEW else 80  # seconds for one section
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
@@ -4021,6 +4023,10 @@ def tester_sizes():
     sizes("tester")
 
 
+def pad_sizes():
+    sizes("pad")
+
+
 def profiles():
     """The Profiles page. Known answers: Ice Blue has the hue 220.2 of "looks" in small too; a ready-made profile is taken once and not twice;
     what was saved to a file, deleted and loaded has the same effects as before; saving over it with no room left (100 bytes) says so and
@@ -4995,6 +5001,18 @@ def sizes(page=""):
                 w.key("Escape")
         fits("3 sizes, 3 states")
         return
+    def tabs(name, size):
+        w.click("Open " + name, seconds=.4)
+        look(f"{name.split()[0]} {size}")
+        for tab in ("When you type", "When idle", "Base", "From sound", "From the mouse"):
+            w.click(tab)
+            look(f"{name.split()[0]} {tab} {size}")
+    if page == "pad":
+        for size in WIDE:
+            w.view.resize(*size)
+            tabs("Goliathus Extended Chroma", size[0])
+            w.click("All gear")
+        return fits("3 sizes, 5 tabs")
     w.click("Open Goliathus Extended Chroma")
     half = 0
     for role in ("type", "idle", "base") * 8:  # what a screen reader meets right after a click
@@ -5021,17 +5039,11 @@ def sizes(page=""):
     for size in WIDE:
         w.view.resize(*size)
         look(f"gear {size[0]}")
-        for name in ("BlackWidow V4", "Goliathus Extended Chroma"):
-            w.click("Open " + name, seconds=.4)
-            look(f"{name.split()[0]} {size[0]}")
-            for tab in ("When you type", "When idle", "Base", "From sound", "From the mouse"):
-                w.click(tab)
-                look(f"{name.split()[0]} {tab} {size[0]}")
-            if name == "BlackWidow V4":
-                w.click("Cursor")  # its settings and what it says about the place of the pointer
-                look(f"cursor {size[0]}")
-            w.click("All gear")
-    fits("3 sizes, 3 pages, 5 tabs")
+        tabs("BlackWidow V4", size[0])
+        w.click("Cursor")  # its settings and what it says about the place of the pointer
+        look(f"cursor {size[0]}")
+        w.click("All gear")
+    fits("3 sizes, 2 pages, 5 tabs")
 
 
 def main(names):

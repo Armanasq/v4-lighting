@@ -173,12 +173,12 @@ Item {
             Txt { anchors.right: parent.right; anchors.rightMargin: 14; y: 84; height: 28; text: (root.page.brightness || 0) + " %"; strong: true }
             Choice { visible: root.page.mode === "own"; x: 10; y: 126; width: 240; say: "Profile of " + root.page.name; value: root.page.look || ""; options: D.profiles.map(p => p.name); onPicked: n => D.setProfileOf(root.page.id, n) }
         }
+        Btn { visible: root.page.testable === true; width: 260; sign: "keyboard"; text: "Test the keys"; hint: "Which keys arrive, and whether every light works"; onClicked: E.open(root.page.id) }
         Item {   // last, as it has nothing to do with light
             visible: I.now.has !== undefined; width: 260; height: visible ? kept.height : 0
             Panel { anchors.fill: parent }
             Kept { id: kept; x: 14; width: 232; device: root.page }
         }
-        Btn { visible: root.page.testable === true; width: 260; sign: "keyboard"; text: "Test the keys"; hint: "Which keys arrive, and whether every light works"; onClicked: E.open(root.page.id) }
       }
     }
     Panel { id: shelf; x: root.before; y: root.height - root.below - 12; width: root.room; height: root.below - 34 }
