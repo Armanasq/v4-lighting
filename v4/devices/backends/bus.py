@@ -32,9 +32,10 @@ FULL, GONE = 3, 4  # exit codes of the program
 EFFECTS = {"asus-aura-gpu": ("breathing", "cycle"), "galax-gpu": ("breathing", "cycle", "breathing-cycle")}
 COLORLESS = "cycle", "breathing-cycle"
 MEMORY = "029e:0058"  # not a USB number: Corsair's number at JEDEC, and where the lights of its first module are on the bus
+NOT_UNIQUE = 76  # Linux's ENOTUNIQ. Windows has no such name, and this module is read there too
 TROUBLE = {errno.EBUSY: "Linux itself uses the address of the light", errno.ENOENT: "Linux has not opened the way to it yet. Restart the computer",
            errno.ENXIO: "The graphics driver does not show the way to the light. For NVIDIA that takes its own driver, for AMD Linux 6.15 or newer",
-           errno.ENOTUNIQ: "There are two such cards, or two ways to its light", errno.ENODEV: "What answers there is not the light that belongs to this model",
+           NOT_UNIQUE: "There are two such cards, or two ways to its light", errno.ENODEV: "What answers there is not the light that belongs to this model",
            errno.EBADMSG: "It did not take the color",
            errno.EOWNERDEAD: "The computer stopped or was switched off while the app talked to it"}
 _alone = threading.Lock()  # one change at a time, so that giving back comes after the last color
