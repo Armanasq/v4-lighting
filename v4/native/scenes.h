@@ -57,6 +57,13 @@ struct town {                              /* a city from above: one-way streets
     struct { int kind; double x, v, way, age; } rare;
 };
 
+struct skyline {                           /* the city from the side, as from a ferry that drifts past */
+    double way;
+    struct passer { double x, v, next; int cars; struct rgb paint; } train, plane, boat;
+    double wonder;
+    struct { int kind; double x, age; } rare;
+};
+
 struct scene {
     int world, began, view, shapes, field;        /* field: this many screens. The first one is the largest */
     uint64_t seed, dice, stamp;
@@ -72,7 +79,7 @@ struct scene {
     struct shape shape[SHAPES];
     struct { double x, power; struct rgb c; } lamp[24];
     int lamps;
-    union { struct drive drive; struct yard yard; struct town town; };
+    union { struct drive drive; struct yard yard; struct town town; struct skyline skyline; };
 };
 
 /* ---- the painter ---- */
@@ -1288,6 +1295,183 @@ static struct rgb cast_town(const struct scene *s, double x, double v, int flat)
     return c;
 }
 
+/* ---- a city, seen from the side ---- */
+
+enum { BURSTS = 1, BLACKOUT, AIRSHIP };
+static const struct { double wide, low, high, drift, haze; } ROWS[] = {{3.1, 2.2, 4.3, .3, .45}, {4.6, 1.7, 5.5, 1, 0}};  /* of houses, the far one first */
+
+static void begin_skyline(struct scene *s)
+{
+    struct skyline *k = &s->skyline;
+    *k = (struct skyline){0};
+    k->way = 500 * toss(s);
+    k->train.next = 2 + 5 * toss(s);
+    k->plane.next = 4 + 25 * toss(s);
+    k->boat.next = 10 + 25 * toss(s);
+    k->wonder = 40 + 50 * toss(s);
+}
+static int passes(struct scene *s, struct passer *p, double dt, double half)  /* 1 once it is time for the next one, from beyond the edge */
+{
+    p->x += p->v * dt;
+    if (p->v && p->x > s->left - half - 1 && p->x < s->right + half + 1)
+        return 0;
+    p->v = 0;
+    p->next -= dt;
+    return p->next < 0;
+}
+static void skyline_tick(struct scene *s, double dt)
+{
+    struct skyline *k = &s->skyline;
+    k->way += .3 * dt;
+    if (passes(s, &k->train, dt, 12)) {
+        const int cars = 3 + (int)(5 * toss(s)), way = toss(s) < .5 ? -1 : 1;
+        k->train = (struct passer){way > 0 ? s->left - 12 : s->right + 12, way * (5 + 4 * toss(s)), 6 + 24 * toss(s), cars, any_paint(s)};
+    }
+    if (passes(s, &k->plane, dt, 1)) {
+        const int way = toss(s) < .5 ? -1 : 1;
+        k->plane = (struct passer){way > 0 ? s->left - 1 : s->right + 1, way * (1.4 + .8 * toss(s)), 15 + 50 * toss(s), 0, {1, 1, 1}};
+    }
+    if (passes(s, &k->boat, dt, 3)) {
+        const int way = toss(s) < .5 ? -1 : 1;
+        k->boat = (struct passer){way > 0 ? s->left - 3 : s->right + 3, way * (.8 + .9 * toss(s)), 20 + 40 * toss(s), 0, any_paint(s)};
+    }
+    k->rare.age += dt;
+    k->wonder -= dt;
+    if (k->wonder < 0) {
+        k->wonder = 60 + 80 * toss(s);
+        k->rare.kind = s->night < .5 ? AIRSHIP : toss(s) < .6 ? BURSTS : BLACKOUT;
+        k->rare.age = 0;
+        k->rare.x = -6 + 10 * toss(s);
+    }
+}
+
+/* The house of a row that stands at x: its number, and where it begins, ends and how high it is. */
+static uint64_t house_at(const struct scene *s, int row, double x, double *x0, double *x1, double *high)
+{
+    const double way = ROWS[row].drift * s->skyline.way, n = floor((x + way) / ROWS[row].wide), a = n * ROWS[row].wide - way;
+    const uint64_t id = hash(s->seed + (uint64_t)row, whole(n), 240);
+    *x0 = a + .15 * ROWS[row].wide * chance(id, 1, 0);
+    *x1 = a + ROWS[row].wide * (.8 + .17 * chance(id, 2, 0));
+    *high = ROWS[row].low + (ROWS[row].high - ROWS[row].low) * pow(chance(id, 3, 0), 1.3);
+    return id;
+}
+static double lit_at(const struct scene *s, uint64_t house)  /* the share of windows with light: up in the evening, down after midnight */
+{
+    const double h = s->hour, share = h < 5.5 ? .16 : h < 8 ? .4 * bump(h - 6.6, .7) : h < 16.5 ? 0 : h < 20.5 ? .8 * (h - 16.5) / 4 : .8 - .07 * (h - 20.5), gone = s->skyline.rare.age;
+    if (s->skyline.rare.kind == BLACKOUT && gone > .6 * chance(house, 4, 0) && gone < 6 + 5 * chance(house, 5, 0))
+        return 0;  /* the power is gone, and comes back house by house */
+    return share * (.5 + chance(house, 6, 0)) + .3 * most(0, s->rain - s->night) * share;
+}
+static int window_at(const struct scene *s, uint64_t house, double x, double v, struct rgb *c)  /* every window has its own evening */
+{
+    static const uint32_t light[] = {0xFFB042, 0xFFCE78, 0xFF9628, 0xFFB042, 0xFFCE78, 0x78B0FF};
+    const uint64_t cell = hash(house, whole(floor(x / 1.02)), whole(floor(v + .5)));
+    *c = hex(light[(int)(6 * chance(cell, 1, 0))]);
+    return chance(cell, whole(s->time / 45 + chance(cell, 2, 0)), 241) < lit_at(s, house);
+}
+static void paint_row(const struct scene *s, const struct shape *p, double x, double v, struct rgb *c)
+{
+    static const uint32_t wall[] = {0xB44B23, 0xC89650, 0x9682A0, 0xD2C8B4, 0x78463C};
+    const int row = (int)p->w;
+    double x0, x1, high;
+    struct rgb light;
+    const uint64_t id = house_at(s, row, x, &x0, &x1, &high);
+    const double on = part(x, x0, x1, s->grain) * part(v, -9, high, s->grain);
+    if (on <= 0)
+        return;
+    const struct rgb face = fade(day(s, wall[(int)(5 * chance(id, 7, 0))], .85), hex(0x10143A), .85 * s->night);
+    *c = fade(*c, fade(face, s->low, ROWS[row].haze * (1 - .3 * s->night)), on);
+    if (x > x0 + .1 && x < x1 - .1 && v < high - .3 && window_at(s, id, x - x0, v, &light))
+        *c = fade(*c, light, on * (row ? .9 : .5));
+    if (row && chance(id, 8, 0) < .35 && high > 3.4) {  /* a lift of glass, and a red light on the roof */
+        const double t = s->time * .11 + chance(id, 9, 0), up = 1.4 + (high - 1.9) * smooth(4 * fabs(wrap(t) - .5) - .5);
+        *c = fade(*c, hex(0xDCF0FF), .9 * part(x, x1 - 1.1, x1 - .1, s->grain) * part(v, up - .5, up + .5, s->grain));
+        *c = plus(*c, hex(0xFF0000), s->night * (.5 + .5 * sin(2 * s->time + 6 * chance(id, 10, 0))) * part(x, (x0 + x1) / 2 - .5, (x0 + x1) / 2 + .5, s->grain) * part(v, high - .2, high + .5, s->grain));
+    }
+}
+static void paint_river(const struct scene *s, const struct shape *p, double x, double v, struct rgb *c)
+{
+    const double on = part(v, -9, .7, s->grain), wave = .5 * sin(1.7 * x + 1.3 * s->time) + .5 * sin(.9 * x - .8 * s->time), sway = x + .5 * sin(1.1 * s->time + v);
+    struct rgb sum = fade(day(s, 0x146EB4, .8), hex(0x060A24), s->night), light;
+    double x0, x1, high;
+    (void)p;
+    if (on <= 0)
+        return;
+    const uint64_t id = house_at(s, 1, sway, &x0, &x1, &high);  /* what is lit above shivers in it */
+    for (int up = 2; up < 5; up++)
+        if (sway > x0 && sway < x1 && up < high - .3 && window_at(s, id, sway - x0, up, &light))
+            sum = plus(sum, light, .3 * (1 + .6 * wave));
+    sum = plus(sum, fade(hex(0x46646E), hex(0x141432), s->night), clamp(wave, 0, 1));
+    *c = fade(*c, sum, on);
+}
+static void draw_skyline(struct scene *s, double ahead)
+{
+    struct skyline *k = &s->skyline;
+    const struct skyline kept = *k;
+    const double dark = most(s->night, .6 * s->dusk);
+    k->way += .3 * ahead;
+    s->grain = s->screen[0].grain;
+    draw_sky(s, .1 * k->way);
+    if (k->plane.v) {
+        const double x = k->plane.x + k->plane.v * ahead, way = k->plane.v > 0 ? 1 : -1;
+        line(s, x - .9 * way, 4.8, x + .5 * way, 4.9, .5, day(s, 0xF0F0F5, 1), .9 * (1 - s->night));
+        disc(s, x, 4.9, .45, fade(hex(0xFFFFFF), hex(0xFF3228), .5 + .5 * sin(2 * PI * s->time)), .4 + .6 * dark, 1);
+    }
+    if (k->rare.kind == AIRSHIP && k->rare.age < 60) {
+        const double x = s->left - 3 + (s->right - s->left + 6) * k->rare.age / 60;
+        disc(s, x, 4.5, 2, day(s, 0xF0F0F0, 1), 1, .42);
+        box(s, x - 1.6, 4.3, x + 1.6, 4.7, day(s, 0xE61E1E, 1), .9);
+    }
+    if (k->rare.kind == BURSTS && k->rare.age < 20)
+        for (uint64_t i = 0; i < 9; i++) {  /* a rocket climbs, opens, and its sparks sink */
+            const uint64_t id = hash(s->seed, whole(k->rare.x * 1e6), 250 + i);
+            const double t = k->rare.age - 1.9 * (double)i - chance(id, 0, 0), x = k->rare.x + 14 * (chance(id, 1, 0) - .5), v = 3.6 + 1.2 * chance(id, 2, 0), open = (t - .8) / 1.9;
+            const struct rgb c = hex((uint32_t[]){0xFF5A14, 0x28C8FF, 0xFFD23C, 0xF03CFF, 0x50FF64}[(int)(5 * chance(id, 3, 0))]);
+            if (t > 0 && t < .8)
+                line(s, x, v * t / .8 - .8, x, v * t / .8, .5, hex(0xFFDCA0), .9);
+            for (int j = 0; open > 0 && open < 1 && j < 11; j++)
+                disc(s, x + 3 * pow(open, .4) * cos(j * PI / 5.5), v + 1.7 * pow(open, .4) * sin(j * PI / 5.5) - 1.2 * open * open, .45, c, 1 - open, 1);
+        }
+    for (int row = 0; row < 2; row++)
+        put(s, (struct shape){FILL, ALL, ALL, .fill = paint_row, .w = row, .a = 1});
+    every(s, paint_river, ALL, ALL, 1);
+    box(s, -1e9, .8, 1e9, 1.3, fade(day(s, 0x5A5450, 1), hex(0x1C1828), s->night), 1);  /* the bridge, on piers */
+    for (double n = floor((k->way + s->left) / 6); n * 6 - k->way < s->right + 1; n++)
+        box(s, n * 6 - k->way - .3, -9, n * 6 - k->way + .3, 1, fade(day(s, 0x46423E, 1), hex(0x120F1C), s->night), .9);
+    if (k->train.v) {
+        const double way = k->train.v > 0 ? 1 : -1, head = k->train.x + k->train.v * ahead + way * 1.65 * k->train.cars;
+        for (int i = 0; i < k->train.cars; i++) {
+            const double x = head - way * (3.3 * i + 1.6);
+            box(s, x - 1.5, 1.3, x + 1.5, 2.5, dim(k->train.paint, .75 - .4 * s->night), 1);
+            box(s, x - 1.2, 1.65, x + 1.2, 2.35, fade(day(s, 0x3C4860, 1), hex(0xFFE296), dark), .95);
+        }
+        disc(s, head, 1.6, .5, hex(0xFFF5DC), 1, 1);
+        gleam(s, head + 1.2 * way, 1.6, 1.8, .7, hex(0xFFF0C8), .7 * dark);
+        disc(s, head - way * 3.3 * k->train.cars, 1.6, .45, hex(0xFF0A00), 1, 1);
+    }
+    if (k->boat.v) {
+        const double x = k->boat.x + k->boat.v * ahead, way = k->boat.v > 0 ? 1 : -1, rock = .08 * sin(1.7 * s->time);
+        box(s, x - 2, -.5, x + 2, .3 + rock, dim(k->boat.paint, .8 - .5 * s->night), 1);
+        box(s, x - 1.2, .2, x + .8, .9 + rock, fade(day(s, 0xF0F0F0, 1), hex(0xFFDC8C), dark), .95);
+        disc(s, x + 2.1 * way, .3, .4, hex(k->boat.v > 0 ? 0x00FF50 : 0xFF1E00), dark, 1);
+    }
+    if (s->rain > .02)
+        every(s, paint_rain, ALL, ALL, s->rain);
+    s->mood = fade(fade(s->low, s->top, .5), hex(0x1C1430), .7 * s->night);
+    *k = kept;
+}
+static struct rgb cast_skyline(const struct scene *s, double x, double v, int flat)
+{
+    const struct skyline *k = &s->skyline;
+    struct rgb c = dim(s->mood, .8);
+    (void)v, (void)flat;
+    if (k->train.v)  /* the light of the train's windows runs along with it */
+        c = plus(c, fade(dim(k->train.paint, .6), hex(0xFFD78C), s->night), .75 * smooth(1.5 + 1.65 * k->train.cars - fabs(x - k->train.x)));
+    if (k->rare.kind == BURSTS && k->rare.age < 20)
+        c = plus(c, hex(0xFF9650), .25 * bump(x - k->rare.x, 8) * (.5 + .5 * sin(2 * PI * k->rare.age / 1.9)));
+    return c;
+}
+
 /* ---- where the lights are in the picture ---- */
 
 /* A field is a device with at least 16 lights of which some are inside and not only around its edge. */
@@ -1338,7 +1522,7 @@ static const struct view {
     struct rgb (*cast)(const struct scene *s, double x, double v, int flat);
 } VIEWS[WORLDS][3] = {
     [CAR] = {{begin_drive, drive_tick, draw_side, cast_side}, {begin_yard, yard_tick, draw_yard, cast_yard}, {begin_drive, drive_tick, draw_behind, cast_side}},
-    [CITY] = {{begin_town, town_tick, draw_town, cast_town}, {begin_town, town_tick, draw_town, cast_town}},
+    [CITY] = {{begin_skyline, skyline_tick, draw_skyline, cast_skyline}, {begin_town, town_tick, draw_town, cast_town}},
 };
 
 static void begin_scene(struct v4e *e, int world, int view)

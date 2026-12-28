@@ -26,6 +26,9 @@ Known answers, by hand from the rules of the scene:
     town      from above a city has a plan of its own at every start: over 8 seeds at least 6 different sets of columns are street. Its lights go by the rule, once
               round in 11.5 to 14.5 s: on a road without cars the keys that are ever red or green say so in turn, and go through it 4.1 to 5.3 times a minute. The traffic never locks up:
               over 30 minutes at the highest density no minute passes in which fewer than a third of the street keys change
+    skyline   from the side the windows light up by night: in the third and fourth row at least 8 keys on average show the color of one at night and less than 1 by day,
+              and they change one by one: of those lit half are still lit 10 s later, 3 units further left, as the near houses pass by 0.3 units a second. A train's light runs along a strip at 5 to 9 units a second,
+              at least 8 times in ten minutes, in both directions
 Damaged copies of scenes.h must fail: the world stands still, the scene goes on by frames and not by time, a red light is ignored, the course comes back after 100 s, cars that wait for each other wait for ever.
 """
 import dataclasses
@@ -48,7 +51,7 @@ if "V4_SCENES" in os.environ:  # a damaged copy, see broken()
     native.SOURCES = [Path(os.environ["V4_SCENES"]) / p.name for p in native.SOURCES]
 KEYS, DESK, AT = scene.BLACKWIDOW_V4, (-600, -300, 600, 300), {scene.BLACKWIDOW_V4.id: Place(-148, 95), scene.TITAN_KEYBOARD.id: Place(290, -120)}
 VIEWS = {"car": ("side", "above", "behind"), "city": ("side", "above")}
-EVERY = [(name, n) for name, views in VIEWS.items() for n in range(len(views)) if (name, n) != ("city", 0)]
+EVERY = [(name, n) for name, views in VIEWS.items() for n in range(len(views))]
 LISTED = [led.row * KEYS.columns + led.column for led in KEYS.leds if led.row < 6]
 PLACE = {led.row * KEYS.columns + led.column: led.points[0] for led in KEYS.leds}
 STILL = {"hour": 2, "weather": 1}
@@ -250,6 +253,43 @@ def town():
         check("town", min(moved) > 1 / 3, f"variation {seed}: in every minute of 30 at least {min(moved):.0%} of the keys on a street change")
 
 
+def skyline():
+    look = {"pattern": "city", "view": 0, "weather": 1}
+    rows = sorted({round(PLACE[c][1], 1) for c in LISTED})
+    middle = [i for i, c in enumerate(LISTED) if round(PLACE[c][1], 1) in rows[2:4]]
+
+    def windows(hour):
+        shown = film({**look, "hour": hour}, 300, 10, every=20)[:, middle]
+        return (shown[..., 0] > 195) & (shown[..., 0] > 1.25 * shown[..., 2]) & (shown[..., 1] > .45 * shown[..., 0])
+    night, noon = windows(4), windows(2)
+    x, y = (np.array([PLACE[LISTED[i]][n] for i in middle]) for n in (0, 1))
+    unit = 5.25 / 5 * scene.KEY
+    beside = (np.abs(x[:, None] - 3 * unit - x) < .75 * unit) & (np.abs(y[:, None] - y) < 1)  # from which key to which
+    seen = night[:-5] & beside.any(axis=1)
+    stay = float((seen & (night[5:] @ beside.T)).sum() / seen.sum())
+    check("skyline", night.sum(axis=1).mean() >= 8 and noon.sum(axis=1).mean() < 1 and stay > .5,
+          f"{night.sum(axis=1).mean():.1f} windows on two rows at night, {noon.sum(axis=1).mean():.1f} at noon, {stay:.0%} of them still lit 10 s later")
+    n = 60
+    strip = Device("strip", "Strip", "strip", 1200, 10, 1, n, tuple(Led(0, i, (((i + .5) * 1200 / n, 5.),)) for i in range(n)))
+    devices, places = [KEYS, strip], {**AT, "strip": Place(0, 205)}
+    engine = native.Engine(devices, places, DESK)
+    lit = np.array([np.frombuffer(engine.render({**look, "hour": 4}, 100 + i / 20)["strip"], np.uint8).reshape(-1, 3)[:, 0] for i in range(12000)], float)
+    lit -= np.median(lit, axis=0)
+    there, speeds, begin = lit.max(axis=1) > 60, [], None
+    for i, on in enumerate([*there, False]):
+        if on and begin is None:
+            begin = i
+        if not on and begin is not None:
+            part = lit[begin:i].clip(0)
+            whole = (part[:, 0] < 20) & (part[:, -1] < 20)  # all of the train is above the strip
+            if whole.sum() > 10:
+                middle_of = part[whole] @ np.arange(n) / part[whole].sum(axis=1)
+                speeds.append(float(np.polyfit(np.flatnonzero(whole) / 20, middle_of, 1)[0]) * 1200 / n / unit)
+            begin = None
+    check("skyline", len(speeds) >= 8 and all(4.9 <= abs(v) <= 9.1 for v in speeds) and min(speeds) < 0 < max(speeds),
+          f"{len(speeds)} trains, units a second along the strip: " + ", ".join(f"{v:.1f}" for v in speeds))
+
+
 BROKEN = (("the world stands still", "side", "d->s += d->v * dt;", ""),
           ("the scene goes on by frames", "rate", "s->time += least(SKIP, passed * e->look.value[V4E_PACE]);", "s->time += (passed > 0) / 60.;"),
           ("a red light is ignored", "side", "if (d->red && far > -1.5) {", "if (0) {"),
@@ -272,7 +312,7 @@ def broken():
         check("broken", run.returncode == 1 and bool(lines), f"{name}: {part} says {(lines or [run.stderr[-200:]])[0][:120]!r}")
 
 
-PARTS = {f.__name__: f for f in (again, rate, gap, loop, flash, cost, fits, side, behind, above, town, broken)}
+PARTS = {f.__name__: f for f in (again, rate, gap, loop, flash, cost, fits, side, behind, above, town, skyline, broken)}
 if __name__ == "__main__":
     for part in sys.argv[1:] or PARTS:
         PARTS[part]()

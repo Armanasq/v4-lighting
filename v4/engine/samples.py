@@ -205,4 +205,9 @@ SAMPLES += [{"name": name, "category": "Scenes", "about": about, "look": {"patte
     ("Country Road", "Seen from behind your car by day: curves, hills and trees, a village now and then.", "car", {"view": 2, "hour": 2, "car_color": 0xFFB400}),
     ("Headlights", "Seen from above at night: a car drives across the lights where it likes, turns, brakes for others and leaves its tracks.", "car",
      {"view": 1, "hour": 4, "pace": .8}),
+    ("Rush Hour", "Seen from above by day: a small city with streets, parks and roofs. Cars and buses queue at the lights, turn off, and make way for an ambulance.", "city",
+     {"view": 1, "hour": 2, "density": .6}),
+    ("City of Lamps", "Seen from above at night: streets in lamplight, white and red car lights, a few windows, now and then a helicopter or fireworks.", "city",
+     {"view": 1, "hour": 4}),
+    ("River Skyline", "Seen from a ferry: houses against the sky, a train on its bridge, planes and boats. In the evening the windows light up one by one.", "city", {"view": 0}),
 )]
