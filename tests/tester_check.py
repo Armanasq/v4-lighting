@@ -24,6 +24,7 @@ ways
   out       Esc held for 1.5 s goes on. Held for 2 s, and for .7 s more, in which it repeats: the test has stopped, the page is still there, and keys
             are not counted. Then Tab and Space reach "Green" and light it, "Go on" counts again, and after another long Esc a short one leads back
             to the page of the keyboard, where Tab moves again and Ctrl+Down takes the brightness from 100 to 90 %
+again
   closed    opening the page 80 times leaves no connection behind (this X server allows 64), and a key still arrives
 privacy
   other     keys typed while another window has the focus are not counted, and the page says it is paused; after that it goes on
@@ -60,7 +61,8 @@ import smoke_test as smoke
 import window_check as wc
 from smoke_test import check, wait
 
-SECTIONS = ("keys", "faults", "ways", "privacy", "boards", "lights", "presses")
+MOST = 55  # seconds for one section
+SECTIONS = ("keys", "faults", "ways", "again", "privacy", "boards", "lights", "presses")
 KEYBOARD, ESC = "1532:0287", 9
 RED, HALF = (255, 0, 0), wc.HALF
 
@@ -292,6 +294,12 @@ def ways():
     check("out", short == "listening" and stopped == ("stopped", True, KEYBOARD) and ignored and reached and green and again and back and moved and dimmer,
           f"after 1.5 s {short}, after 2.7 s {stopped}, ignored {ignored}, Green by keyboard {reached and green}, goes on {again}, back {back}, focus moved {moved}, Ctrl+Down {dimmer}")
 
+    w.quiet()
+
+
+def again():
+    lights, w, hands = begin(True, "-maxclients", 64)
+    E = w.E
     for _ in range(80):
         E.open(KEYBOARD), w.bridge.tick()
         E.close(), w.bridge.tick()
@@ -573,7 +581,12 @@ def main(names):
     start, failed = time.monotonic(), []
     with smoke.sections(__file__, names or SECTIONS, 2) as running:
         for name, process in running:
-            print(f"{name}\n{process.communicate()[0]}", flush=True)
+            try:
+                said = process.communicate(timeout=MOST + 20)[0]
+            except subprocess.TimeoutExpired:  # what it started is still there and holds the line
+                os.killpg(process.pid, signal.SIGKILL)
+                said = process.communicate()[0]
+            print(f"{name}\n{said}", flush=True)
             if process.returncode:
                 failed.append(name)
     print(f"Tester check, {time.monotonic() - start:.0f} s:", "FAIL in " + ", ".join(failed) if failed else "PASS")
@@ -585,8 +598,8 @@ if __name__ == "__main__":
         smoke.APP = Path(os.environ["V4_APP"])
         child(*sys.argv[2:])
     elif os.environ.get("V4_PRIVATE_BUS"):
-        signal.signal(signal.SIGALRM, lambda *_: sys.exit("FAIL  no result within 55 s"))  # and clean up
-        signal.alarm(55)
+        signal.signal(signal.SIGALRM, lambda *_: sys.exit(f"FAIL  no result within {MOST} s"))  # and clean up
+        signal.alarm(MOST)
         setattr(smoke, sys.argv[1], globals()[sys.argv[1]])
         try:
             smoke.section(sys.argv[1])
