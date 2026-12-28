@@ -10,7 +10,13 @@ Item {
     readonly property bool more: wraps && one.advanceWidth > width - 24
     implicitHeight: more ? shownName.implicitHeight : size + 9
     TextMetrics { id: one; text: shownName.text; font.family: family; font.weight: Font.DemiBold; font.pixelSize: 14 }
-    function end(keep) { if (!editing) return; editing = false; if (keep) D.rename(device.id, box.text) }
+    function end(keep) {
+        if (!editing) return
+        const here = box.activeFocus || back.activeFocus   // ended from here: else the hidden field keeps the keyboard, and Ctrl+Z with it
+        editing = false
+        if (here) shown.forceActiveFocus(Qt.TabFocusReason)
+        if (keep) D.rename(device.id, box.text)
+    }
     C.AbstractButton {
         id: shown
         visible: !root.editing; height: parent.height; width: Math.min(parent.width, shownName.implicitWidth + 24)
@@ -37,6 +43,6 @@ Item {
         Keys.onShortcutOverride: e => e.accepted = e.key === Qt.Key_Escape
         Keys.onEscapePressed: root.end(false)
         Btn { id: back; visible: root.device.name !== root.device.reported; anchors.right: parent.right; anchors.rightMargin: 3; anchors.verticalCenter: parent.verticalCenter; width: 28; height: 24; flat: true; iconSize: 15; sign: "rotate-ccw"
-            hint: "Back to " + root.device.reported; onClicked: { root.editing = false; D.rename(root.device.id, "") } }
+            hint: "Back to " + root.device.reported; onClicked: { root.end(false); D.rename(root.device.id, "") } }
     }
 }

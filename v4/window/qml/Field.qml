@@ -9,7 +9,10 @@ Item {
     property string say: label
     property real labelWidth: 96
     property bool typed: false   // no steps by the arrows, for what must not be sent at each step
+    property bool shuts: false   // Enter and Escape are done with it, for a field that is only there for one value
     signal entered(string text)
+    signal shut()
+    function take() { box.forceActiveFocus() }
     height: 34
     Txt { width: root.labelWidth; height: parent.height; text: root.label; size: 14; color: T.muted }
     C.TextField {
@@ -22,10 +25,12 @@ Item {
         function done() { if (text !== root.value) root.entered(text); text = Qt.binding(() => root.value) }
         function step(by) { const n = parseFloat(text.replace(",", ".")); if (!isNaN(n)) { root.entered("" + Math.round((n + by) * 100) / 100); text = Qt.binding(() => root.value) } }
         onActiveFocusChanged: if (activeFocus) selectAll(); else done()
-        onAccepted: { done(); selectAll() }
-        Keys.onShortcutOverride: e => e.accepted = e.key === Qt.Key_Escape && text !== root.value   // else the page takes it
+        onAccepted: { done(); selectAll(); if (root.shuts) root.shut() }
+        Keys.onShortcutOverride: e => e.accepted = e.key === Qt.Key_Escape && (root.shuts || text !== root.value)   // else the page takes it
         Keys.onPressed: e => {
-            if (e.key === Qt.Key_Escape && text !== root.value) { text = Qt.binding(() => root.value); e.accepted = true }
+            const undo = e.matches(StandardKey.Undo), redo = e.matches(StandardKey.Redo)
+            if (e.key === Qt.Key_Escape && (root.shuts || text !== root.value)) { text = Qt.binding(() => root.value); e.accepted = true; if (root.shuts) root.shut() }
+            else if ((undo || redo) && text === root.value) { if (undo) D.undo(); else D.redo(); e.accepted = true }   // else the field brings an older value back
             else if (!root.typed && (e.key === Qt.Key_Up || e.key === Qt.Key_Down)) { step((e.key === Qt.Key_Up ? 1 : -1) * (e.modifiers & Qt.ShiftModifier ? 10 : 1)); e.accepted = true }
         }
         Txt { id: tail; anchors.right: parent.right; anchors.rightMargin: 10; height: parent.height; text: root.unit; size: 13; color: T.muted }

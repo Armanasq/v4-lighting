@@ -161,10 +161,6 @@ SAMPLES = [
               "Press a key and it strikes there."},
     {**_sample("Nature", "Behind the Clouds", "storm", kind=5, every=5, colors=[0x1E1464, 0x8C78FF, 0xFFF0E6], decay=1),
      "about": "Lightning that stays inside the clouds and lights them up from within. The clouds are drawn, not computed; the strokes come as far apart as measured in real storms."},
-    _layered("Music", "Drums and Notes",
-             {"pattern": "rings", "colors": [0x1400A0, 0xB400FF, 0xFF3C96], "background": 0x04000C},
-             {"pattern": "notes", "colors": [0x000000, 0x00C8FF, 0xFFFFFF], "blend": "add", "opacity": 0.7,
-              "lights": [{"group": "function"}, {"group": "numpad"}]}),
     # Pictures of music, see native/music.h
     _sample("Music", "Flame Tube", "flames", spread=1, about="Each note makes its own row of humps in the flames, and the louder the song, the higher they burn. "
             "In silence they shrink to small blue ones."),

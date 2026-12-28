@@ -93,10 +93,11 @@ Item {
             visible: !root.some; width: area.width - 8; spacing: 9
             Txt { text: "Arrangement"; size: 19; strong: true; height: 26 }
             Choice { visible: !renaming.visible; width: parent.width; say: "Arrangement"; value: K.arrangement; options: K.arrangements; onPicked: n => K.choose(n) }
-            Field { id: renaming; visible: false; width: parent.width; say: "Name of the arrangement"; value: K.arrangement; onEntered: t => K.rename(t) }
+            Field { id: renaming; visible: false; width: parent.width; say: "Name of the arrangement"; value: K.arrangement; onEntered: t => K.rename(t)
+                shuts: true; onShut: { visible = false; rename.forceActiveFocus(Qt.TabFocusReason) } }
             Row { spacing: 8
                 Btn { height: 32; size: 14; sign: "copy"; iconSize: 16; text: "Copy"; hint: "A new arrangement like this one"; onClicked: K.copyArrangement() }
-                Btn { height: 32; size: 14; sign: renaming.visible ? "check" : "pencil"; iconSize: 16; text: renaming.visible ? "Done" : "Rename"; onClicked: renaming.visible = !renaming.visible }
+                Btn { id: rename; height: 32; size: 14; sign: renaming.visible ? "check" : "pencil"; iconSize: 16; text: renaming.visible ? "Done" : "Rename"; onClicked: { renaming.visible = !renaming.visible; if (renaming.visible) renaming.take() } }
                 Btn { height: 32; width: 32; sign: "trash-2"; iconSize: 16; hint: "Delete this arrangement"; enabled: K.arrangements.length > 1; onClicked: K.deleteArrangement() }
             }
             Head { text: "Desk" }

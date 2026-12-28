@@ -27,7 +27,7 @@ looks
             lights without a driver say why they are not lit, and none gives the names of those that are as its reason; a light the system does not list never says USB
   off       the power button gives both devices back (spectrum effect), and a second click lights them again
   name      a click on a name and "Side pad" typed: it is called that everywhere, also on its button, and in looks.json;
-            the button in the field brings back the name that the device reports, and Escape leaves everything as it is
+            Ctrl+Z right after Enter takes the name back and Ctrl+Y gives it again; the button in the field brings back the name that the device reports, and Escape leaves everything as it is
   kept      looks.json holds what was clicked; closing the window leaves the lights on
 keys
   effect    "Movement" keys and the effect One color with FF0000: exactly the four lights above are red in the bytes
@@ -102,6 +102,12 @@ layers    (the effect layers under the desk, with the region and the 31 keys of 
   switch    its switch off: all Ice Blue; on again: the keys white
   order     dragged below the other one: all Ice Blue; Shift and Up brings it back
   gone      with the region deleted the row says so and the keys are Ice Blue. As many Undos as steps bring back the file as it was
+  history   200 typed as the width of the desk and entered, Ctrl+Z gives 160 in the field and 1600 mm in the file, and leaving the field keeps that.
+            Ctrl+Y, as the user guide names it, does it again, and Ctrl+Z takes it back
+  limits    -50 as the width is 30, the smallest desk, and the page says from where to where it goes
+  arrangement  "Rename" takes the keyboard: "Study" and Enter name it so, close the field and leave the keyboard on the button, where Ctrl+Z works.
+            Escape closes it with nothing changed, and the page stays
+  short     0f0 typed as the color of the mousepad is green, as 00FF00 would be
 mesh      (a desk of 1600 x 800 mm; the keyboard as above, and the mousepad of 920 x 294 around (0, 230))
   nodes     at 50 mm 33 x 17 = 561; the page counts as many with a light as there are places nearest to a light, worked out here. 10 cm
             typed: 17 x 9 = 153. 99999 ends at 500 mm: 4 x 3 = 12. One Undo each
@@ -629,13 +635,18 @@ def looks():
     w.key("Return")
     w.spin(.2)
     named = called(), w.rect("Open Side pad").width() > 0, w.rect("Brightness of Side pad").width() > 0
+    undone = []
+    for key in (w.core.Qt.Key_Z, w.core.Qt.Key_Y):
+        w.test.keyClick(w.view, key, w.core.Qt.ControlModifier)
+        w.spin(.3)
+        undone.append(called())
     w.click("Rename Side pad", .2)
     w.click("Back to " + own)
     back = called(), w.rect("Open " + own).width() > 0
     w.click("Rename " + own, .2)
     w.test.keyClick(w.view, "X")
     w.key("Escape")
-    check("name", named == ("Side pad", True, True) and back == (None, True) and called() is None and w.rect("Open " + own) and not w.bridge.page, f"{named}, then {back}")
+    check("name", named == ("Side pad", True, True) and undone == [None, "Side pad"] and back == (None, True) and called() is None and w.rect("Open " + own) and not w.bridge.page, f"{named}, Ctrl+Z and Ctrl+Y {undone}, then {back}")
     from v4.core import scene
     known, left = w.bridge.live_devices, []
     for where in ("Gear", "Desk", "its page"):  # a mouse is unplugged while it is in view
@@ -2060,6 +2071,57 @@ def layers():
     w.spin(.3)
     same = all(w.bridge.store.data[key] == began[key] for key in ("looks", "regions"))
     check("gone", gone and names[0].startswith("One color 2, Left keys (deleted)") and same and shows(set()), f"{names}, all undone {same}")
+
+    w.click("Layout")
+    field = "Width of the desk in cm"
+
+    def wide():
+        return json.loads(file.read_text())["desk"]["arrangements"]["My desk"]["width"]
+
+    def typed():
+        return next(face.text(w.gui.QAccessible.Value) for text, _, _, face in w.controls() if text == field)
+
+    def ctrl(key):
+        w.test.keyClick(w.view, getattr(w.core.Qt, "Key_" + key), w.core.Qt.ControlModifier)
+        w.spin(.2)
+    w.write(field, "200")
+    ctrl("Z")
+    undone = typed(), wide()
+    w.view.rootObject().forceActiveFocus()  # leaving the field
+    w.spin(.2)
+    left = wide()
+    ctrl("Y")
+    again = wide()
+    ctrl("Z")
+    check("history", undone == ("160", 1600) and left == 1600 and again == 2000 and wide() == 1600, f"field and file after Ctrl+Z {undone}, left {left}, Ctrl+Y {again}, then {wide()}")
+    w.write(field, "-50")
+    low = wide(), w.bridge.message
+    w.click(f"Undo: {w.bridge.undoText}")
+    check("limits", low == (300, "The desk can be 30 to 500 cm wide.") and wide() == 1600, f"{low}, then {wide()}")
+
+    def named():
+        current = w.bridge.store.data["desk"]["current"]
+        return current, any(text == "Name of the arrangement" for text, *_ in w.controls()), [text for text, _, _, face in w.controls() if face.state().focused]
+    w.click("Rename")
+    for letter in "Study":
+        w.test.keyClick(w.view, letter)
+    w.key("Return")
+    w.spin(.2)
+    kept = named()
+    ctrl("Z")
+    w.click("Rename")
+    w.test.keyClick(w.view, "X")
+    w.key("Escape")
+    w.spin(.2)
+    dropped, place = named(), w.view.rootObject().property("place")
+    check("arrangement", kept == ("Study", False, ["Rename"]) and dropped == ("My desk", False, ["Rename"]) and place == "desk", f"Enter {kept}, undone and Escape {dropped}, page {place}")
+
+    w.click("In the list: Goliathus Extended Chroma")
+    w.click("One color for the choice")
+    w.click("Color as a number")
+    for key in ("End", *["Backspace"] * 7, *"0F0", "Return", "Escape"):
+        w.key(key)
+    check("short", w.spin(3, lambda: lights.all("pad", (0, 255, 0))), f"pad {lights.frame('pad')}")
     w.quiet()
 
 
@@ -4190,7 +4252,7 @@ def studio():
     """The Studio. Known answers are the bytes that the simulated devices get: with Ice Blue alone 006CB3, with one white color over it
     another color on each device that it is on, and 006CB3 wherever that layer is not on, is hidden, is below or only shows when idle.
     Its layers in looks.json are in the order in which the page lists them, from below, and as many Undos as steps bring back
-    the file as it was."""
+    the file as it was. A message stands in the panel at the right, beside what it is about."""
     lights = Bytes()
     display()
     subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
@@ -4268,6 +4330,11 @@ def studio():
     do("Wave")
     now = layers()[1]
     check("change", three == 3 and len(layers()) == 2 and now["pattern"] == "wave" and now["id"] == was["id"] and w.bridge.chosen["pattern"] == "wave", f"{three} with a copy; {was} became {now}")
+    w.bridge.say("A look has at most 16 layers.")
+    w.spin(.3)
+    line = next(item for item in texts(w.view.contentItem()) if item.property("text") == "A look has at most 16 layers.")
+    said = line.mapRectToScene(line.boundingRect())
+    check("says", said.x() > w.view.width() - 300 and said.bottom() < w.view.height() - 20, f"the message is at {said.x():.0f}, {said.y():.0f}, {said.width():.0f}x{said.height():.0f}")
     do(*[t for t, *_ in w.controls() if t.startswith("Remove ")])
     w.shot("studio-none")
     dark = w.spin(4, lambda: lights.all("keyboard", (0, 0, 0)))
@@ -4661,7 +4728,7 @@ def sizes(page=""):
             if item.property("truncated"):
                 wrong.append(f"{where}: {item.property('text')!r} is cut off")
         all_ = w.controls()
-        panel = min((rect.x() for name, _, rect, _ in all_ if name in ("Name of the region", "Spacing of the mesh in " + w.bridge.store.data["desk"]["unit"])), default=width)
+        panel = min((rect.x() for name, _, rect, _ in all_ if name in ("Name of the region", "Spacing of the mesh in " + w.bridge.store.data["desk"]["unit"]) or name.startswith("Arrangement: ")), default=width)
         for name, role, rect, face in all_:
             if rect.right() > panel and name.startswith(("Draw a", "Choose nodes", "Distance between nodes", "This is only an example", "Too many nodes")):
                 wrong.append(f"{where}: {name!r} lies below the panel at the right")
@@ -4837,6 +4904,8 @@ def sizes(page=""):
             w.click("In the list: BlackWidow V4")
             look(f"desk one {size[0]}")
             w.key("Escape")
+            w.click("Regions", seconds=.4)
+            look(f"desk regions {size[0]}")  # with none chosen, the desk's numbers stand at the right
             w.click("Add a region", seconds=.4)
             look(f"desk region {size[0]}")
             w.click("Simulate", seconds=.6)
@@ -4860,7 +4929,7 @@ def sizes(page=""):
             w.click("Preview")
             look(f"desk preview {size[0]}")
             w.click("Layout")
-        fits("3 sizes, 10 states")
+        fits("3 sizes, 11 states")
         return
     if page == "room":
         w.click("Room", seconds=1)

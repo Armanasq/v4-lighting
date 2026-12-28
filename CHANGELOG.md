@@ -85,6 +85,12 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 ### Fixed
 
 - With the keyboard, closing a list of choices could send you back to a button that you had left.
+- With the keyboard, you come back to where you were after a device page, after deleting an effect and after the last *Undo*.
+- Ctrl+Z in a number field undoes what Enter changed, and works right after a device was renamed. Ctrl+Y does again, as the user guide says.
+- *Rename* of a desk arrangement takes your typing at once; Enter saves and Escape cancels.
+- A size of the desk, a device, a strip or a wall that is out of range now says what is possible. Colors may be typed with three digits.
+- A copy of a copy is numbered 2, 3 and so on, not "2 2 2".
+- All drawing tools of the Desk page can be reached in a window of 1100 x 700, and messages in the Studio stand beside the settings.
 - A light that was off, or out of reach, when the app started is lit as soon as you open the window, search, or choose a profile. Before, it could take half a
   minute, and nothing you did in the app made it faster.
 - When Bluetooth is off on the computer, the app says so and names the light that waits for it. Before, it only said "Off or unreachable". Once

@@ -322,6 +322,9 @@ def edit():
         assert looks.duplicate(data, "A") == "A 2"
     first, second = store.data["looks"][:2]
     assert second["name"] == "A 2" and second["layers"] == first["layers"]
+    # a copy of a copy counts on; a number that counts no copies stays
+    assert looks.free_name(["Fire", "Fire 2"], "Fire 2") == "Fire 3" and looks.free_name(["Fire", "fire 3"], "FIRE 3") == "FIRE 2"
+    assert looks.free_name(["Zone 51"], "Zone 51") == "Zone 51 2" and looks.free_name(["Zone 51", "Zone 51 2"], "Zone 51 2") == "Zone 51 3"
     with store.edit("Color") as data:
         looks.find(data, "A 2")["layers"][0]["colors"] = [1]
     assert store.data["looks"][0]["layers"][0]["colors"] == [0xABCDEF]
