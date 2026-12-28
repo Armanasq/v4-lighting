@@ -41,11 +41,12 @@ ORIGINALS = {
         c.InitializeModes(modes);
         c.SetMode(modes[0]);
         c.SetLeds(leds, colors);""", lambda f: sum(f.KEYS, []), lambda f, reports: [one for one in reports if one[1][1] != 2]),
-    # it asks for the version first. Byte 9 of 56 81 and the tenth report for the SK620: see the top of that file
+    # it asks for the version first. Byte 9 of 56 81, the tenth report and what else is left out: see the top of that file
     "coolermaster-mk": Original([CM + "CMKeyboardV2Controller.cpp", *CM_KEYS], """
         CMKeyboardV2Controller c(dev, &info, "x");
         c.SetLeds(leds, colors);""", lambda f: sum(f.KEYS, []), lambda f, reports: [
-        (way, r[:9] + bytes([10]) + r[10:] if f.DIRECT and r[1:3] == b"\x56\x81" else r) for way, r in reports[2:] if r[1:3] != b"\x56\x83" or r[3] < f.COUNT]),
+        (way, r[:9] + bytes([10]) + r[10:] if f.DIRECT and r[1:3] == b"\x56\x81" else r) for way, r in reports[2:]
+        if r[1] not in (0x12, 0x42, 0x43) and r[1:3] != b"\x51\0" and (r[1:3] != b"\x56\x83" or r[3] < f.COUNT)]),
     "coolermaster-monitor": Original(["Controllers/CoolerMasterController/CMMonitorController/CMMonitorController.cpp"], 'CMMonitorController(dev, info, "x").SendDirect(colors);'),
     # it asks for the mode, sets it again, asks for its color, and leaves and enters the direct mode by what it hears; here it hears that it is static
     "coolermaster-mm712": Original(["Controllers/CoolerMasterController/CMMM712Controller/CMMM712Controller.cpp"], 'CMMM712Controller(dev, (char *)"x").SetLedsDirect(colors[0]);',

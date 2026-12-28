@@ -476,7 +476,17 @@ LIGHTS='
 22d4 1503 01 glorious-1503    Glorious Model I
 2ea8 2125 01 zet-2125         ZET Blade Optical
 1044 7a30 00 gigabyte-7a30    Gigabyte AORUS C300 GLASS
-2516 004f 01 coolermaster-004fCooler Master RGB controller
+2516 004f 01 cm-004f          Cooler Master RGB controller
+2516 0089 01 cm-keys-0089     Cooler Master SK630
+2516 008d 01 cm-keys-008d     Cooler Master SK650
+2516 008f 01 cm-keys-008f     Cooler Master MK730
+2516 009f 01 cm-keys-009f     Cooler Master CK530
+2516 0145 01 cm-keys-0145     Cooler Master CK550 V2
+2516 0147 01 cm-keys-0147     Cooler Master CK530 V2
+2516 0149 01 cm-keys-0149     Cooler Master SK622 Black
+2516 014b 01 cm-keys-014b     Cooler Master SK622 White
+2516 015d 01 cm-keys-015d     Cooler Master SK652
+2516 01ab 01 cm-keys-01ab     Cooler Master SK653
 '
 # Razer devices that nobody here has tried, read the same way. The rule opens one of these interfaces only if it reports no
 # keys. A mouse has its lights on the interface that reports how it moves.
