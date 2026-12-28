@@ -104,8 +104,10 @@ layers    (the effect layers under the desk, with the region and the 31 keys of 
   gone      with the region deleted the row says so and the keys are Ice Blue. As many Undos as steps bring back the file as it was
   history   200 typed as the width of the desk and entered, Ctrl+Z gives 160 in the field and 1600 mm in the file, and leaving the field keeps that.
             Ctrl+Y, as the user guide names it, does it again, and Ctrl+Z takes it back
+  limits    -50 as the width is 30, the smallest desk, and the page says from where to where it goes
   arrangement  "Rename" takes the keyboard: "Study" and Enter name it so, close the field and leave the keyboard on the button, where Ctrl+Z works.
             Escape closes it with nothing changed, and the page stays
+  short     0f0 typed as the color of the mousepad is green, as 00FF00 would be
 mesh      (a desk of 1600 x 800 mm; the keyboard as above, and the mousepad of 920 x 294 around (0, 230))
   nodes     at 50 mm 33 x 17 = 561; the page counts as many with a light as there are places nearest to a light, worked out here. 10 cm
             typed: 17 x 9 = 153. 99999 ends at 500 mm: 4 x 3 = 12. One Undo each
@@ -2092,6 +2094,11 @@ def layers():
     again = wide()
     ctrl("Z")
     check("history", undone == ("160", 1600) and left == 1600 and again == 2000 and wide() == 1600, f"field and file after Ctrl+Z {undone}, left {left}, Ctrl+Y {again}, then {wide()}")
+    w.write(field, "-50")
+    low = wide(), w.bridge.message
+    w.click(f"Undo: {w.bridge.undoText}")
+    check("limits", low == (300, "The desk can be 30 to 500 cm wide.") and wide() == 1600, f"{low}, then {wide()}")
+
     def named():
         current = w.bridge.store.data["desk"]["current"]
         return current, any(text == "Name of the arrangement" for text, *_ in w.controls()), [text for text, _, _, face in w.controls() if face.state().focused]
@@ -2108,6 +2115,13 @@ def layers():
     w.spin(.2)
     dropped, place = named(), w.view.rootObject().property("place")
     check("arrangement", kept == ("Study", False, ["Rename"]) and dropped == ("My desk", False, ["Rename"]) and place == "desk", f"Enter {kept}, undone and Escape {dropped}, page {place}")
+
+    w.click("In the list: Goliathus Extended Chroma")
+    w.click("One color for the choice")
+    w.click("Color as a number")
+    for key in ("End", *["Backspace"] * 7, *"0F0", "Return", "Escape"):
+        w.key(key)
+    check("short", w.spin(3, lambda: lights.all("pad", (0, 255, 0))), f"pad {lights.frame('pad')}")
     w.quiet()
 
 

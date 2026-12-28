@@ -63,11 +63,11 @@ C.AbstractButton {
                     id: hex
                     width: 212; height: 34; text: ("" + root.color).toUpperCase(); font.family: family; font.pixelSize: 15; font.weight: Font.Medium; color: T.text; selectByMouse: true
                     Accessible.name: "Color as a number"
-                    validator: RegularExpressionValidator { regularExpression: /#?[0-9A-Fa-f]{6}/ }
+                    validator: RegularExpressionValidator { regularExpression: /#?([0-9A-Fa-f]{3}){1,2}/ }
                     background: Rectangle { radius: 8; color: T.well; border.width: hex.activeFocus ? 2 : 1; border.color: hex.activeFocus ? T.lamp : T.line }
                     function back() { text = Qt.binding(() => ("" + root.color).toUpperCase()) }
                     function done() {
-                        const said = "#" + text.replace("#", "").toUpperCase(), fresh = acceptableInput && said !== ("" + root.color).toUpperCase()
+                        const said = "#" + text.replace("#", "").toUpperCase().replace(/^(.)(.)(.)$/, "$1$1$2$2$3$3"), fresh = acceptableInput && said !== ("" + root.color).toUpperCase()
                         back()
                         if (fresh) { root.picked(said, ""); root.settled(said); picker.start(Qt.color(said)) }
                     }

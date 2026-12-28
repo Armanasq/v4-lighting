@@ -18,6 +18,9 @@ CORNERS = {corner: corner.capitalize() for corner in desk.CORNERS}  # as the pag
 SIDES = "the back", "the right side", "the front", "the left side"  # clockwise from the first corner
 NAMES = {"x": "Position", "y": "Position", "angle": "Angle", "length": "Length", "width": "Width of the desk", "depth": "Depth of the desk",
          **dict.fromkeys(WALLS, "Size of the room")}
+# What a typed size can be, and how to say so
+LIMITS = {"width": ("The desk", desk.WIDTHS, "wide"), "depth": ("The desk", desk.DEPTHS, "deep"), "wide": ("A device", desk.SIZES, "wide"),
+          "deep": ("A device", desk.SIZES, "deep"), "tall": ("A device", desk.UPRIGHT["tall"], "high"), "length": ("A strip", desk.LENGTHS, "long")}
 
 
 def plain(value, digits):
@@ -436,6 +439,12 @@ class Desk(QObject):
             self.changed.emit()  # so that the field shows the old one again
         return value
 
+    def _outside(self, value, what, limits, how):
+        """Says so if a typed size will be another one than what was typed."""
+        if measure(value, self.unit) != measure(desk.bounded(value, limits), self.unit) and not self.bridge.message:  # else why nothing changed
+            low, high = (measure(end, self.unit) for end in limits)
+            self.bridge.say(f"{what} can be {low} to {high} {'inch' if self.unit == 'in' else self.unit} {how}.")
+
     @Slot(str, str)
     def setNumber(self, key, text):
         value = self._read(text, "" if key in ("angle", "density") else self.unit)
@@ -466,12 +475,16 @@ class Desk(QObject):
         elif self._from():
             self.bridge.say("The walls are those of the room. Change them on the page Room.")
         else:
+            limits = 0, desk.FAR - self.now["width" if key in ("left", "right") else "depth"] / 2
             def change(now, _):
                 at, half = WALLS.index(key), now["width" if key in ("left", "right") else "depth"] / 2
                 walls = list(desk.walls_of(now))
                 walls[at] = round(min(half + max(value, 0), desk.FAR), 2) * (-1 if at < 2 else 1)
                 now["room"] = walls
             self._change(NAMES[key], change)
+            self._outside(value, "That wall", limits, "from the desk")
+        if key in LIMITS:  # after the change, which takes any message away
+            self._outside(value, *LIMITS[key])
 
     @Slot()
     def standardSize(self):
