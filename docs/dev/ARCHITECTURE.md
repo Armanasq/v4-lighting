@@ -7,7 +7,7 @@ newest frame in memory, and small request files. How the window is meant to work
 ```
 v4lighting.py        launcher and command line
 v4/
-  core/              settings, colors, key and desk geometry, messages between processes. signals.py: numbers that effects follow. timelines.py: effects that change by themselves or when something happens
+  core/              settings, colors, key and desk geometry, messages between processes. signals.py: numbers that effects follow. timelines.py: effects that change by themselves or when something happens. switching.py: profiles that come by themselves
   engine/            settings + time + keys + sound -> colors for every light
   devices/           base.py: the interface of every light. detect.py: finds hardware, sends nothing
                      products/: the list of lights and their drivers. catalog.py: names whatever is plugged in with it
@@ -108,6 +108,10 @@ sees the finished picture, so it holds for these too. A look without a timeline 
 never more layers than the engine has: the oldest copies go first. Lights that respond late are drawn ahead by the engine only for its patterns, not for what a timeline changes.
 
 `lasting()` leaves out every layer with a timeline as long as there is another one, and then takes only what the settings say, so events and conditions never reach a light that wears out.
+
+`core/switching.py` says which profile comes by itself, for a condition or for keys, again without a clock and without reading anything. The service gives its name as `by` to
+`looks.shown()`, where it stands in for the look that the user chose, after the rule for an app. For keys the service leaves that rule out. `lasting()` never gets `by`, so a light that
+wears out keeps what the user chose. The keys that are down are read only while a profile has some, and not while another user is at the computer.
 
 ## How sure a light is
 

@@ -68,6 +68,8 @@ On Windows the app needs no administrator rights, and it refuses to run as admin
 - Searching for network lights stays on your own network. Razer Chroma and SteelSeries GG are talked to on your own computer. A Home
   Assistant is reached at the address you give.
 - Music effects follow what the computer plays. They never open a microphone.
+- The app reads which keys are pressed only for effects that react to typing or to a key, for keys that bring a profile, and on the pages that test keys and measure a
+  device. It never writes them to a file or a log and never sends them anywhere.
 - Serial numbers and network keys are never logged or exported.
 - Other programs can set lights and signals only while you allow it in **Settings → Apps**. It is off at first, open to your own user only, and never
   reachable from the network.

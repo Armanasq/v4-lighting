@@ -149,6 +149,22 @@ For each you can change its effects in the Studio, mark it as a favorite, reorde
 it, and save it to a `.json` file. **Load from a file** reads such a file, or a Razer `.ChromaEffects` export. **New, with one color** starts
 from scratch.
 
+### Profiles that come by themselves
+
+At the end of the panel beside the profiles you say when the one that shows now comes by itself. Then choose the profile for all other times.
+
+- **Comes by itself while** a signal is above or below a value, for example while the processor is hotter than 85 °C. It counts once that has been so
+  for a second, and ends when it has not been so for a second.
+- **By the keys** such as Ctrl+Alt+P, two to four of them, or one like F9 that types nothing. **On and off**: one press brings the profile and the next one takes it away.
+  **While held**: it is there as long as you hold them. The keys still reach the program in front, so take some that it does not use.
+- For an app: **Settings → Apps**.
+
+Keys come first, then the app in front, then a signal. If you choose a profile yourself, that ends what keys brought, and a signal brings its profile
+again only after its condition was over. Lights that you switched off stay off, unless you press the keys. A device that wears out with changes stays
+with the profile that you chose. A copy of a profile, and one from a file, never comes by itself until you say so.
+
+On Linux the keys need an X11 session. On Wayland give a shortcut of your desktop the command `v4-lighting --select "Name"` instead.
+
 ### Profiles of other programs
 
 **Refresh vendor profiles** brings in the lighting profiles that other programs keep on this computer, and keeps the layers you have edited.
@@ -184,6 +200,8 @@ At the end of an effect's settings, **Follows** ties it to a number that changes
 - **Strength** makes it stronger as the number grows.
 - **Color** gives it one color between the first of its colors and the last, for example from green to red.
 
+- **A value** ties one number or color of the effect to it, such as its speed or its first color, with what it is at the first number and at the second.
+
 The two fields below say at which number it is empty and at which it is full. **Shows only while** hides an effect until a signal is above or below a
 value: a red layer over everything while the processor is hotter than 90 °C, for example.
 
@@ -194,13 +212,30 @@ value: a red layer over everything while the processor is hotter than 90 °C, fo
 | Graphics load | cards with the `amdgpu` driver | yes |
 | Graphics temperature | cards whose driver tells Linux, such as `amdgpu`; not NVIDIA's own driver | no |
 
-The list holds only what your computer tells. Nothing is read unless an effect that shows needs it. The numbers are read twice a second, and each change
+The list holds only what your computer tells. Nothing is read unless an effect that shows, or a profile that comes by itself, needs it. The numbers are read twice a second, and each change
 fades in over 0.4 seconds. During such a fade other effects come a little late too. So while you type, signals change only every 2 seconds. A
 device that wears out with changes shows one steady color and follows nothing.
 
 The Windows part was written from Microsoft's documentation and has not been tried on a real computer yet.
 
 Your own programs can send signals too, see [Command line](COMMAND_LINE.md#signals-and-colors-from-your-own-programs).
+
+### Effects that change by themselves
+
+**Changes by itself**, at the very end of an effect's settings, says when:
+
+| | |
+|---|---|
+| **Over and over** | As long as it shows. With **Shows only while** above it runs while that holds, and you choose whether it then finishes its round or ends at once |
+| **Once** | When it begins to show |
+| **When a key is pressed** | One key, or any. The next press can start it over, play one more on top (4 at most), change nothing, or switch it off |
+| **When a program says so** | A program on this computer sends the name, see [Command line](COMMAND_LINE.md#signals-and-colors-from-your-own-programs) |
+
+It has a **Beginning**, a part that **repeats** and an **End**, each as long as you say, also 0. Under **What changes** choose the strength, a color or another value
+of the effect. The buttons with seconds are its moments: at each one the value is what you give it, and between two it goes from one to the other, in
+a straight line, softly, or at once. The plus adds one in the longest gap.
+
+The small pictures in the window show such an effect standing still. The protection against flashing holds here too.
 
 ## Calibration
 
