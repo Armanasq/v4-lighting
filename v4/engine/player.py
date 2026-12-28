@@ -90,6 +90,7 @@ class Player:
         self.drawn, self.meant = {}, {}
         self.followed = signals.used([layer for look in self.looks.values() for layer in look["layers"]])
         self.plain = {key: [(1., {})] * len(look["layers"]) for key, look in self.looks.items() if not any(map(signals.follows, look["layers"]))}
+        self.heard = None  # the readings for which self.level, {key: what levels() says}, was worked out
         on = [(look, layer) for look in self.looks.values() for layer in look["layers"] if layer.get("on", True) and layer["pattern"] in self.patterns]
         self.timed = {(look["name"], layer["id"]): (look, layer) for look, layer in on if "timeline" in layer}
         self.runs = {key: self.runs.get(key) or timelines.Run() for key in self.timed}
@@ -267,6 +268,8 @@ class Player:
         if self.timed:
             self.play(max(now - self.last, 0.), idle, readings)
         self.happened, self.last = [], now
+        if readings != self.heard:
+            self.heard, self.level = readings, {key: self.plain.get(key) or self.levels(look, readings) for key, look in self.looks.items()}
         for key, engine in self.engines.items():
             for x, y, *z in self.waiting:
                 engine.touch(x, y, now, 1., *z)
@@ -274,7 +277,7 @@ class Player:
                 engine.bands([float(v) for v in sound.bands])
             passed = sum(idle >= after for after in looks.wakes(self.looks[key]))
             before, _, since = self.drawn.get(key, ((None,), None, 0.))
-            said = passed, self.plain.get(key) or self.levels(self.looks[key], readings), painted
+            said = passed, self.level[key], painted
             if before != said and (before[0] != passed or not 0 <= now - since < pause):
                 look, alone = self.shape(key, idle, said[1])
                 if painted:  # a look with as many layers as there can be does without its top one meanwhile
