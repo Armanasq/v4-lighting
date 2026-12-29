@@ -251,7 +251,8 @@ enum { SHARES = 4 };
 static long tried, passed;
 static void judge(const struct known *k, const struct model *m, const uint8_t *r, const char *what)
 {
-    const int ours = allowed(m, r), right = legal(k, r);
+    const int ours = allowed(m, r, 0), right = legal(k, r);
+    CHECK(!allowed(m, r, 1), "%s for %04x: the driver would store it", what, k->product); /* these models store no light */
     CHECK(ours == right, "%s for %04x: the driver %s size %02x class %02x command %02x arguments %02x %02x %02x %02x %02x", what, k->product, ours ? "passes" : "refuses",
           r[5], r[6], r[7], r[8], r[9], r[10], r[11], r[12]);
     tried++, passed += ours;
@@ -288,7 +289,7 @@ static void gate(int share, int of)
         CHECK(m->rows == k->rows && m->columns == k->columns && m->interface == k->interface && m->pause_us == k->pause && !m->effects, "%04x has other values in the driver", k->product);
         for (int j = 0; j < all_of(k); j++) {
             const uint8_t *theirs = report_of(k, j);
-            CHECK(allowed(m, theirs), "G1 report %d of %04x is refused: class %02x command %02x", j, k->product, theirs[6], theirs[7]);
+            CHECK(allowed(m, theirs, 0), "G1 report %d of %04x is refused: class %02x command %02x", j, k->product, theirs[6], theirs[7]);
             for (int other = 0; other < models; other++) {
                 judge(&known[other], model_of(&known[other]), theirs, "G1");
                 if (!known[other].rows) { /* its transactions for light are 0 in the driver: only the driver's own refusal keeps light from it */

@@ -25,7 +25,7 @@ if "$cc" -std=gnu11 -O2 -Wall -Wextra -Werror -D_FORTIFY_SOURCE=2 -fstack-protec
     -shared -fPIC -o "$work/driver.so" "$driver"; then
     names=$(nm -D --defined-only "$work/driver.so" | awk '{print $3}' | sort | tr '\n' ' ')
     wanted="v4_abilities v4_brightness v4_close v4_effect v4_frame v4_game_mode v4_gear v4_has_gear v4_held v4_layout v4_macro_blink v4_macro_light v4_open \
-v4_polling_rate v4_release v4_serial v4_set_brightness v4_set_game_mode v4_set_gear v4_set_macro_blink v4_set_macro_light v4_set_polling_rate v4_status v4_version "
+v4_polling_rate v4_release v4_rest v4_serial v4_set_brightness v4_set_game_mode v4_set_gear v4_set_macro_blink v4_set_macro_light v4_set_polling_rate v4_status v4_store_effect v4_version "
     [ "$names" = "$wanted" ] && echo "PASS  build, exports $names" || fail "exports $names"
 else
     fail "build"
@@ -124,12 +124,19 @@ broken() {
         echo "PASS  caught '$1': $(grep -m1 "$2" "$work/$1.log" | cut -c1-150)" > "$work/$1.result"
     fi
 }
-SKIP_GATE=1 broken flash-frame    'STORAGE BYTE'  's/ || report\[ARGUMENTS\] != STORE_NONE//; s/COLUMNS \* 3\] = {STORE_NONE}/COLUMNS * 3] = {1}/' &
-SKIP_GATE=1 broken flash-effect   'STORAGE BYTE'  's/ || report\[ARGUMENTS\] != STORE_NONE//; s/a\[0\] = STORE_NONE, a/a[0] = 1, a/' &
-SKIP_GATE=1 broken flash-setting  'STORAGE BYTE'  's/ || report\[ARGUMENTS\] != STORE_NONE//; s/{STORE_NONE, s->light, 0}/{1, s->light, 0}/' &
-broken gate-storage     'STORAGE BYTE'            's/ || report\[ARGUMENTS\] != STORE_NONE//' &
+SKIP_GATE=1 broken flash-frame    'STORAGE BYTE'  's/ || report\[ARGUMENTS\] != (storing ? STORE_KEEP : STORE_NONE)//; s/COLUMNS \* 3\] = {STORE_NONE}/COLUMNS * 3] = {1}/' &
+SKIP_GATE=1 broken flash-effect   'STORAGE BYTE'  's/ || report\[ARGUMENTS\] != (storing ? STORE_KEEP : STORE_NONE)//; s/a\[0\] = STORE_NONE, a/a[0] = 1, a/' &
+SKIP_GATE=1 broken flash-setting  'STORAGE BYTE'  's/ || report\[ARGUMENTS\] != (storing ? STORE_KEEP : STORE_NONE)//; s/{STORE_NONE, s->light, 0}/{1, s->light, 0}/' &
+broken gate-storage     'STORAGE BYTE'            's/ || report\[ARGUMENTS\] != (storing ? STORE_KEEP : STORE_NONE)//' &
 broken gate-gone        'P14 \|P1 illegal'        's/if (used < 0 || .*/if (!d_unused(model, used)) return 1; if (used < 0)/; s/^static int allowed/static int d_unused(const struct model *m, int n) { return !m \&\& n; }\n&/' &
 broken gate-padding     'P14 '                    's/^        if (report\[i\])/        if (report[i] \&\& !model)/' &
+broken gate-any-stored  'P14 '                    's/ || report\[ARGUMENTS + 2\] == EFFECT_FRAME))/))/' &
+SKIP_GATE=1 broken store-always 'STORAGE BYTE'    's/^    d->storing = store;/    d->storing = 1, arguments[0] = 1;/' &
+SKIP_GATE=1 broken store-forever 'P7 \|STORAGE BYTE\|P11 \|P1 ' 's/^    d->storing = 0;//' &
+SKIP_GATE=1 broken store-too-soon 'P16 '           's/too_soon(d, SETTINGS_COUNT + 1, POLLING_GAP_NS) :/too_soon(d, SETTINGS_COUNT + 1, CHANGE_GAP_NS) :/' &
+SKIP_GATE=1 broken store-twice  'P16 '            's/^    d->storing = 0;/    if (store) query(d, d->model->transaction, CLASS_LIGHT, SET_EFFECT, (uint8_t)(EFFECT_SIZE + 3 * e->colors), arguments, count, in);\n&/' &
+SKIP_GATE=1 broken rest-forgotten 'P7 \|P15 '      's/return error || !store ? error : rest(.*/return error;/' &
+wait
 broken gate-size        'P14 '                    's/return size == FRAME_SIZE \&\& /return /' &
 broken gate-value       'P14 '                    's/ \&\& valid(s->name, a\[s->value\]))/)/' &
 broken gate-light       'P14 '                    's/ || (s->value == 2 \&\& a\[1\] != s->light))/)/' &
@@ -149,7 +156,7 @@ broken serial-bytes     'S1 '                     "s/c\[n\] <= 'Z'/c[n] <= 255/"
 broken layout-of-pad    'P14 .*on the other device'                     's/^    if (d->model->product != KEYBOARD)/    if (0)/; s/return model->product == KEYBOARD \&\& size/return size/' &
 broken short-reply      'P8 '                     's/if ((size_t)result != size)/if ((size_t)result > size)/' &
 broken short-write      'P7 \|P11 '               's/(size_t)result == size ? 0 : -EIO/0/' &
-broken endless-busy     'P5 more than'            's/attempt < ATTEMPTS \&\& attempt \* gap_ns < ANSWER_NS/attempt >= 0/' &
+broken endless-busy     'P5 more than'            's/waited < ANSWER_NS/waited >= 0/' &
 wait
 broken no-pause         'P4 '                     's/^    pause_ns(gap_ns);//' &
 broken no-frame-gap     'P4 '                     's/if (early > 0/if (d->drawn \&\& early > 0/' &
@@ -159,7 +166,8 @@ broken use-after-close  'AddressSanitizer'        's/^        d->fd = -1;/      
 broken no-lock          'P10 \|P5 \|P7 \|P1 '     's/pthread_mutex_\(un\)*lock(&[^;]*);//' &
 broken not-restored     'P12 '                    's/for (int row = 0;/for (int row = 1;/' &
 wait
-broken restored-anyway  'P12 '                    's/if (!error \&\& (keep || /if (!error \&\& (/' &
+broken restored-anyway  'P12 '                    's/if (keep ? error != UNSUPPORTED .* : !error/if (!error/' &
+broken refused-is-kept 'P12 '                   's/if (keep ? error != UNSUPPORTED .* : !error/if (keep || !error/' &
 broken not-read-back    'P11 '                    's/after == value ? 0 : NO_EFFECT/0/' &
 broken unknown-before   'P12 \|P11 '              's/^    if (now < 0)/    if (now < -9999)/' &
 broken no-slider-pause  'P13 '                    's/if (since(&d->changed\[what\]) < gap)/if (since(\&d->changed[what]) < 0)/' &

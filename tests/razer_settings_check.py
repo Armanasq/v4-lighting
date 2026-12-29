@@ -30,6 +30,14 @@ Pass criteria, written before the first run:
            bytes, what OpenRazer's driver sends for the bytes that its service makes of the values (the service's two functions, run as they are), and
            what the window is told is what the service makes of the mouse's answer: 1650 dpi become 1641. Letting it go sends nothing, and unplugged
            it is gone from the hub. Over every resolution from 100 to 6750 and every byte, v4hid.c converts as the service does.
+ light     the BlackWidow V4 and the Goliathus Extended, which were tried: each effect of the driver with each direction or speed, stored: 23 and 10 (6 without, wave and wheel 2, press 4, three of stars 3; the pad has no wave, wheel and stars). It is one report, in all
+           90 bytes what OpenRazer sends for that effect with its VARSTORE as it is, and the same one with another storage byte is not. Storing the same again
+           sends and counts nothing. Tried and not stored, the same report has storage 0, and is not counted. Nothing is stored before the user agreed.
+           After a frame, a stored effect is seen for 4 s, then frames go on, in full. The end of the app sends the stored effect with storage 0, also
+           after it was started anew, and a file with nonsense in it leads to the spectrum. After 40 in a day or 1000 in a year nothing is stored. In the whole part no other report has
+           a storage byte of 1. The driver alone stores no frame, no effect that the pad does not have, and none twice within a second.
+ late      the BlackWidow V4 is busy for 30 ms with each change, and then for 400 ms, longer than the driver waits. A new polling rate is written once, counted once
+           and called done, as reading it back shows, and nothing puts the old one back at the end. An effect that is stored with 30 ms is remembered.
  blackwidow the BlackWidow V4, which was tried: its polling rate goes the same way and stays after the hand-back, all else is as before.
 """
 import ctypes
@@ -97,7 +105,7 @@ def until(seconds, condition):
 def plug(product, has):
     """A simulated device with these settings, {class and command of the write: its arguments}. Returns its folder."""
     shutil.rmtree(ROOT / f"hidraw{product}", ignore_errors=True)
-    interface = 3 if product == 0x0287 else MODELS[product]["protocol"]["interface"]
+    interface = {0x0287: 3, 0x0C02: 0}[product] if product in (0x0287, 0x0C02) else MODELS[product]["protocol"]["interface"]
     folder, place = ROOT / f"hidraw{product}", f"usb-0000:00:14.0-{product}/input{interface}"
     (folder / "device").mkdir(parents=True)
     (folder / "device/uevent").write_text(f"HID_ID=0003:00001532:0000{product:04X}\nHID_PHYS={place}\n")
@@ -548,7 +556,142 @@ def blackwidow():
     check("blackwidow", answered and list(can) == ["polling_rate"] and facts["settings"] == {**before, "polling_rate": 500} and writes == right == after, f"{before} -> {facts['settings']}, {len(after)} write")
 
 
-PARTS = {"smoke": smoke, "unlit": unlit, "lists": lists, "every": every, "noticed": noticed, "refused": refused, "told": told, "agreed": agreed, "wear": wears, "battery": battery, "blackwidow": blackwidow}
+def effects(product):
+    """[(a message as the window leaves it, OpenRazer's file, what a program writes to it)] of every effect that the driver has."""
+    red, blue, found = [255, 0, 16], [1, 2, 254], []
+    for name, about in controls.abilities(razer.load(), product)["effects"].items():
+        for option in range(1, about["options"] + 1) or [0]:
+            colors = [red, blue][:about["colors"]]
+            kind, data = name.partition("_")[0], b"".join(map(bytes, colors))
+            file = {"breathing": "breath"}.get(kind, kind)
+            found.append(({"effect": name, "option": option, "colors": colors}, "matrix_effect_" + file,
+                          bytes([option]) + data if kind in ("reactive", "starlight") else str(option).encode() if kind in ("wave", "wheel") else data or b"1"))
+    return found
+
+
+def light():
+    wrong, many = [], 0
+
+    def reports(folder, start=0):
+        data = (folder / "sent").read_bytes()
+        return [data[i:i + 90] for i in range(0, len(data), 90)][start:]
+
+    def ran(folder, start=0):
+        """Its effects, without the order to show a frame."""
+        return [r for r in reports(folder, start) if r[6:8] == b"\x0f\2" and r[10] != 8]
+    for product, count in ((0x0287, 23), (0x0C02, 10)):
+        shutil.rmtree(secrets.folder(), ignore_errors=True)
+        id, file, year = f"1532:{product:04x}", f"settings-1532-{product:04x}.json", f"settings-year-1532-{product:04x}.json"
+        every, folder, usual, razer.SEEN = effects(product), plug(product, {}), razer.SEEN, .1
+        wrong += [f"{id}: {len(every)} effects to compare, not {count}"] * (len(every) != count)
+        desk = Desk(id, agreed=False)
+        try:
+            def leave(desk=None, seconds=8, desk_=desk, **message):
+                desk = desk or desk_
+                before = desk.facts(id)["told"]
+                ipc.leave("adjust", json.dumps({"device": id, **message}))
+                Service.adjust(SimpleNamespace(hub=desk.hub, data=desk.data))
+                until(seconds, lambda: desk.draw(int(time.monotonic() * 30)) or desk.facts(id)["told"] != before)
+                return desk.facts(id)["told"]
+            wave = {"effect": "spectrum", "option": 0, "colors": []}
+            leave(seconds=1.5, **wave, store=True)
+            leave(seconds=1.5, **wave, store=1)
+            wrong += [f"{id}: something was sent before the user agreed: {[r[6:14].hex() for r in ran(folder) if r[8]]}"] * any(r[8] for r in ran(folder))
+            start = len(reports(folder))
+            said = leave(**wave)
+            tried = ran(folder, start)
+            wrong += [f"{id}: tried: {said}, {len(tried)} effects, {len(wear.changes(file))} counted"] * (said["error"] is not None or len(tried) != 1 or tried[0][8] != 0 or bool(wear.changes(file)))
+            desk.data["lights"]["stores"]["on"] = [id]
+            for message, name, data in every:
+                right, = ask(product, name, "write", data)[0]
+                start, counted = len(reports(folder)), len(wear.changes(file))
+                said, ours = leave(**message, store=True), ran(folder, start)
+                many += 1
+                bare = right[:8] + b"\0" + right[9:88] + bytes([right[88] ^ 1]) + right[89:]
+                if said["error"] or ours != [right] or right[8] != 1 or bare in ours or len(wear.changes(file)) != counted + 1:
+                    wrong.append(f"{id} {message}: {said}, sent {[r[:20].hex(' ') for r in ours]}, not {right[:20].hex(' ')}, {len(wear.changes(file)) - counted} counted")
+                if len(wear.changes(file)) >= wear.MOST - 5:
+                    wear._lock.acquire(), secrets.write(file, {}), wear._lock.release()
+            start, counted = len(reports(folder)), len(wear.changes(file))
+            leave(**every[-1][0], store=True)
+            wrong += [f"{id}: the same was stored or counted again"] * (bool(ran(folder, start)) or len(wear.changes(file)) != counted)
+            razer.SEEN = 1.
+            start, begin = len(reports(folder)), time.monotonic()
+            leave(**every[1][0], store=True)
+            rows = lambda: [r for r in reports(folder, start) if r[6:8] == b"\x0f\3"]  # noqa: E731
+            index = lambda: next(i for i, r in enumerate(reports(folder, start)) if r[6:8] == b"\x0f\2" and r[8])  # noqa: E731
+            after = lambda: [r for r in reports(folder, start)[index():] if r[6:8] == b"\x0f\3"]  # noqa: E731
+            until(.6, lambda: desk.draw(int(time.monotonic() * 30)))
+            seen = len(after())
+            until(5, lambda: desk.draw(int(time.monotonic() * 30)) or len(after()) >= (8 if product == 0x0287 else 1))
+            wrong += [f"{id}: {seen} rows while it should be seen, then {len(after())} of {len(rows())} after {time.monotonic() - begin:.1f} s"] * (bool(seen) or {r[10] for r in after()} != set(range(8 if product == 0x0287 else 1)))
+            right, = ask(product, *(lambda one: (one[1], "write", one[2]))(every[1]))[0]
+            bare = right[:8] + b"\0" + right[9:88] + bytes([right[88] ^ 1]) + right[89:]
+            for again in range(2):
+                start = len(reports(folder))
+                desk.hub.close()
+                wrong += [f"{id}: at the end {[r[6:20].hex(' ') for r in ran(folder, start)]}, start {again}"] * (ran(folder, start) != [bare])
+                desk = Desk(id)
+                wrong += [f"{id}: forgotten: {desk.facts(id)['light']}"] * ({key: (desk.facts(id)["light"] or {}).get(key) for key in every[1][0]} != every[1][0])
+            desk.hub.close()
+            for nonsense in ({"effect": "wave"}, {"effect": "nothing", "option": 0, "colors": []}, {"effect": "static", "option": 0, "colors": [[1, 2, 900]]}, {"effect": ["static"]}, {"at": 5}):
+                secrets.write(f"light-1532-{product:04x}.json", nonsense)
+                start, desk = len(reports(folder)), Desk(id)
+                told_ = desk.facts(id)["light"]
+                desk.hub.close()
+                end = ran(folder, start)
+                wrong += [f"{id}: {nonsense} -> {told_}, {[r[6:14].hex() for r in end]}"] * (told_ is not None or [r[8:11] for r in end] != [bytes((0, 5 if product == 0x0287 else 0, 3))])
+            for name, counts in ((file, wear.MOST), (year, 1000)):
+                shutil.rmtree(secrets.folder(), ignore_errors=True)
+                wear.changes(name, counts, period=wear.DAY * (365 if name == year else 1))
+                start, desk = len(reports(folder)), Desk(id)
+                said = leave(desk, **every[0][0], store=True)
+                wrong += [f"{id}: after {counts}: {said}"] * (said["error"] != "used up" or any(r[8] for r in ran(folder, start)))
+                desk.hub.close()
+            stored = [r for r in reports(folder) if r[6] in (3, 0x0F) and r[7] < 0x80 and r[8] == 1 and r[6:8] != b"\x0f\2"]
+            wrong += [f"{id}: another report that stores: {[r[:12].hex() for r in stored[:1]]}"] * bool(stored)
+        finally:
+            desk.hub.close()
+            razer.SEEN = usual
+        driver, error = razer.load(), ctypes.c_int()
+        handle, start = driver.v4_open(str(folder / "node").encode(), ctypes.byref(error)), len(reports(folder))
+        device = controls.Controls(driver, handle, product)
+        codes = [driver.v4_store_effect(handle, *one) for one in ((-1, 0, 0, 0), (12, 0, 0, 0), (1, 1, 0, 0), (1, 0, 1 << 24, 0), (8, 5, 0, 0), *([(6, 1, 0, 0)] if product == 0x0C02 else ()))]
+        first, second = driver.v4_store_effect(handle, 1, 0, 0xFF, 0), driver.v4_store_effect(handle, 1, 0, 0xFFFF, 0)
+        begin = len(reports(folder))
+        driver.v4_frame(handle, bytes(3 * device.abilities["effects"]["static"]["colors"] * (184 if product == 0x0287 else 1)), 552 if product == 0x0287 else 3)
+        wrong += [f"{id}: the driver alone: {codes}, {first}, {second}, {begin - start} reports, a stored frame {any(r[8] for r in reports(folder, begin))}"] * (
+            max(codes) >= 0 or first != 0 or second >= 0 or begin - start != 1 or any(r[8] for r in reports(folder, begin)) or len(reports(folder, begin)) < 2)
+        driver.v4_release(handle), driver.v4_close(handle)
+        shutil.rmtree(folder)
+    check("light", not wrong, f"{many} effects stored, each as OpenRazer does; wrong: {wrong}")
+
+
+def late():
+    id, wrong = "1532:0287", []
+    for ms, rate in ((30, 500), (400, 250)):
+        shutil.rmtree(secrets.folder(), ignore_errors=True)
+        folder = plug(0x0287, {})
+        desk = Desk(id)
+        try:
+            (folder / "slow").write_text(str(ms))
+            start = len(sent(folder))
+            desk.ask(id, set="polling_rate", value=rate)
+            told_, now, counted = desk.facts(id)["told"], desk.facts(id)["settings"]["polling_rate"], len(wear.changes("settings-1532-0287.json"))
+            if ms == 30:
+                time.sleep(1.2)
+                ipc.leave("adjust", json.dumps({"device": id, "effect": "spectrum", "option": 0, "colors": [], "store": True}))
+                Service.adjust(SimpleNamespace(hub=desk.hub, data=desk.data))
+                wrong += [f"stored in {ms} ms and not remembered"] * (not until(5, lambda: desk.draw(int(time.monotonic() * 30)) or desk.facts(id)["light"]))
+        finally:
+            desk.hub.close()
+        writes = [report[8:10].hex() for report in sent(folder, start) if report[6:8] == b"\0\x40"]
+        wrong += [f"{ms} ms: {told_}, says {now}, {len(writes)} writes {writes}, {counted} counted"] * (bool(told_["error"]) or now != rate or len(writes) != 1 or counted != 1)
+        shutil.rmtree(folder)
+    check("late", not wrong, f"wrong: {wrong}")
+
+
+PARTS = {"smoke": smoke, "light": light, "late": late, "unlit": unlit, "lists": lists, "every": every, "noticed": noticed, "refused": refused, "told": told, "agreed": agreed, "wear": wears, "battery": battery, "blackwidow": blackwidow}
 if __name__ == "__main__":
     if not SOURCE:
         sys.exit("Set OPENRAZER_SRC to a source checkout")

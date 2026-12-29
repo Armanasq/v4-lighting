@@ -76,6 +76,10 @@ Click a card.
   Switched off or on, the lights change none of it. The battery is on the card of the device too, read every five minutes.
   Some Razer mice have settings and no lights that the app can set. Such a mouse says **Settings only**: switch it on under **Add lights**,
   then **Open** its card. It gets no colors and no place on the desk. Some older ones hold the resolution in coarse steps and show the nearest one.
+- **Its light without this app** (on Linux; up to now the Razer BlackWidow V4 and Goliathus Extended Chroma): what the device shows by itself when the app
+  is closed or the computer is still starting. The app suggests what comes nearest to your profile. Choose an effect and its colors, press **Try it** to see it
+  for a few seconds, which stores nothing, and then **Keep in the device**. That needs **Allow changes** too, and counts to the same 40 changes a day.
+  The device holds one such light, and not your whole profile. It can't tell what it holds, so the app shows what it stored last.
 - **Effects**, in groups such as *Movement*, *Nature*, *Scenes*, *From sound*, *From the mouse* and *Your keys start them*. Each has its colors and settings, a
   strength, and a way to blend with what is under it.
 

@@ -7,6 +7,8 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 
 ### Added
 
+- Linux: "Its light without this app", on the page of the Razer BlackWidow V4 and Goliathus Extended Chroma. The device keeps an effect with its colors in its own memory and shows it when
+  the app is closed or the computer starts. Try it first, which stores nothing. It is stored only when you press the button. Checked against simulated devices, not yet on a real one.
 - Pictures on the lights: choose a PNG, JPEG, SVG or animated GIF, lay it on the desk, and each light shows the part that lies under it. It can be moved, sized
   and turned, and can sway, zoom or scroll. The profile keeps a small copy, also when it is exported.
 - Any effect can take its colors from a picture, and the color picker can take a color from anywhere in the window.
@@ -57,6 +59,7 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 
 ### Changed
 
+- The lighting service needs less of the processor: with a moving wave about 14 instead of 20 percent of one core, measured with made-up devices. The pictures are the same.
 - Effects are sorted into groups wherever one is picked, and the arrow keys go through them; so do the ready-made profiles, with the most lively first. The search for
   profiles also reads what they are about.
 - All 34 palettes can be picked, not only nine.
@@ -88,6 +91,12 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 
 ### Fixed
 
+- Linux: a Razer device that is slow to answer gets more time, with longer pauses between the questions. A changed polling rate or other setting could be reported as failed
+  and then written back when the app was closed, although the device had taken it.
+- Linux: the app notices when a Razer device stops answering while its picture stands still.
+- The SP548E strip stores its last picture each time its connection breaks. With a poor connection this could be hundreds of times a day. Now each one counts, and once the
+  day's 40 are used up the app connects again only every 10 minutes.
+- The app stops asking the MSI M99 Pro mouse for the same light after three failed tries, until you choose another one.
 - **Reset to default** works for every profile that came with the app, also for one that was changed with an early version. It was greyed out, or gave
   back a later state.
 - The keyboard stays on a device's card on the Gear page when the lights hang for a moment.

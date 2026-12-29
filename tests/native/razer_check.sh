@@ -33,7 +33,7 @@ wait
 broken any-light        'G[123] ' 's/memchr(model->lights, a\[1\], model->lights_count)/a[1] < 32/' &
 broken padding          'G[23] '  's/for (int i = used; i < CHECKSUM - ARGUMENTS; i++)/for (int i = used; i < 40; i++)/' &
 broken length-byte      'G[123] ' 's/size == (model->frames == EXTENDED ? 0x47 : 5 + bytes)/size/' &
-broken no-gate          'G[123] ' 's/^        return only_colors(model, report) || .*/        return 1;/' &
+broken no-gate          'G[123] ' 's/^        return !storing \&\& (only_colors(model, report) || .*/        return 1;/' &
 wait
 SKIP_GATE=1 broken short-pause   'D1 .* after'  's/{0x0085, 0, EXTENDED\(.*\) 600,/{0x0085, 0, EXTENDED\1 500,/; s/d->model->pause_us \* 1000L, allowed/600000L, allowed/' &
 SKIP_GATE=1 broken wrong-place   'open gave 0\|D1 ' 's/ \&\& interface == MODELS\[i\].interface//' &

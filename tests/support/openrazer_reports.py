@@ -9,7 +9,7 @@ everything, and VARSTORE, which is 0 here because V4 Lighting never stores a col
     settings(source, folder)(product, file, "write", what a program writes to it) -> ([90 bytes, ...], None)
     settings(source, folder)(product, file, "read", the arguments that the device answers with) -> ([90 bytes, ...], what a program reads)
 
-One use of a file of OpenRazer's, such as "dpi", with VARSTORE as it is. None if its driver has nothing for this model.
+One use of a file of OpenRazer's, such as "dpi" or "matrix_effect_wave", with VARSTORE as it is. None if its driver has nothing for this model.
 """
 import re
 import subprocess
@@ -28,6 +28,7 @@ struct device { void *data; struct device *parent; }; struct device_attribute; s
 struct hid_device { struct device dev; };
 static struct usb_device usb;
 #define __must_check
+#define fallthrough ((void)0)
 #define __packed __attribute__((packed))
 #define KERN_ALERT
 #define KERN_WARNING
@@ -91,6 +92,7 @@ int main(int argc, char **argv)
     }
 }
 """
+LIGHTS = tuple("matrix_effect_" + name for name in ("none", "static", "spectrum", "breath", "wave", "wheel", "reactive", "starlight"))
 FILES = ("dpi", "dpi_stages", "poll_rate", "device_idle_time", "charge_low_threshold", "charge_level", "charge_status", "scroll_mode", "scroll_acceleration", "scroll_smart_reel", "firmware_version")
 MAIN_SETTINGS = r"""
 void print_erroneous_report(struct hid_device *hdev, struct razer_report *report, const char *message) { die(message); }
@@ -98,6 +100,7 @@ int main(int argc, char **argv)
 {
     static struct DEVICE device; static struct device interface; static struct hid_device hid; static unsigned char buffer[4096]; static char text[256];
     hid.dev.data = &device, hid.dev.parent = &interface, device.hdev = &hid;
+    ACCESSORY
     device.usb_pid = usb.descriptor.idProduct = (u16)strtol(argv[1], NULL, 16);
     size_t size = 0;
     for (char *c = argv[3]; *c; c += 2) { unsigned byte; sscanf(c, "%2x", &byte); buffer[size++] = (unsigned char)byte; }
@@ -171,13 +174,13 @@ def reports(source, folder, wanted):
 def settings(source, folder):
     """A function that says what OpenRazer sends for one use of a file, see above."""
     programs = {}
-    for name, device in (("razerkbd", "razer_kbd_device"), ("razermouse", "razer_mouse_device")):
+    for name, device in (("razerkbd", "razer_kbd_device"), ("razermouse", "razer_mouse_device"), ("razeraccessory", "razer_accessory_device")):
         read = {file: (source / "driver" / file).read_text() for file in ("razercommon.c", "razercommon.h", "razerchromacommon.c", "razerchromacommon.h", f"{name}_driver.c", f"{name}_driver.h")}
         text = read[f"{name}_driver.c"]
-        functions = {way + file: function for file in FILES for way in ("read ", "write ") if (function := _function(text, f"razer_attr_{way.strip()}_{file}"))}
+        functions = {way + file: function for file in (*FILES, *(LIGHTS if name != "razermouse" else ())) for way in ("read ", "write ") if (function := _function(text, f"razer_attr_{way.strip()}_{file}"))}
         calls = "\n".join(f'    if (!strcmp(argv[2], "{way}")) got = razer_attr_{way.replace(" ", "_")}(&hid.dev, NULL, {"text" if way[0] == "r" else "(char *)buffer, size"});' for way in functions)
         code = [STUBS, _bare(read["razercommon.h"]), *(_function(read["razercommon.c"], function) for function in COMMON), _bare(read["razerchromacommon.h"]), _bare(read["razerchromacommon.c"]),
-                _bare(read[f"{name}_driver.h"]), PARSERS, *(_function(text, function) for function in SEND), *functions.values(), MAIN_SETTINGS.replace("CALLS", calls).replace("DEVICE", device)]
+                _bare(read[f"{name}_driver.h"]), PARSERS, "static int razer_set_device_mode() { die(\"a change of the device mode\"); }\nstatic int razer_get_active_varstore(void *device) { return VARSTORE; }", *(_function(text, function) for function in SEND), *functions.values(), MAIN_SETTINGS.replace("CALLS", calls).replace("DEVICE", device).replace("ACCESSORY", "device.usb_dev = &usb;" * (name == "razeraccessory"))]
         (folder / f"{name}-settings.c").write_text("\n".join(code))
         subprocess.run(["cc", "-std=gnu11", "-w", "-o", folder / f"{name}-settings", folder / f"{name}-settings.c"], check=True)
         listed = text.split("_devices[] = {")[1]

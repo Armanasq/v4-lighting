@@ -15,6 +15,9 @@
  *  4. Every report about light that has a storage byte has 0 (STORE_NONE) in it, so the device's flash
  *     memory is not written and unplugging brings back its own settings. It is the first argument, but the
  *     second of the older command that shows a frame. An effect without that byte is not stored.
+ *     The one exception is v4_store_effect, for what the user keeps in the device on purpose: one report,
+ *     never a frame, never repeated. OpenRazer stores every effect of these models, on each change.
+ *     v4/devices/controls.py asks the user first and counts them.
  *     Polling rate is the one command where nobody has documented what that argument means.
  *  5. Reports are spaced out, and rows that did not change are not sent again.
  *  6. A setting is read before it is changed; one that can't be read is left alone. v4_release
@@ -55,8 +58,8 @@
 
 /* ---- What any light on USB HID needs ---- */
 
-enum { ATTEMPTS = 20 };          /* to get an answer from a device that says it is busy */
-#define ANSWER_NS 250000000L     /* and no more than this, for those with long pauses */
+#define ANSWER_NS 250000000L     /* how long a device may say that it is busy */
+#define LOOK_NS 10000000L         /* the longest pause between two looks for its answer, unless the device needs more */
 
 static void pause_ns(long ns)
 {
@@ -106,10 +109,10 @@ static int hid_send(int fd, uint8_t *out, size_t size, long gap_ns, int allowed)
     return error;
 }
 
-/* Read a report into in[size], again for as long as in[at] says `busy`, but not forever. */
+/* Read a report into in[size], again for as long as in[at] says `busy`, but not forever, and after longer and longer pauses. */
 static int hid_read(int fd, uint8_t *in, size_t size, long gap_ns, size_t at, uint8_t busy)
 {
-    for (int attempt = 0; attempt < ATTEMPTS && attempt * gap_ns < ANSWER_NS; attempt++) {
+    for (long waited = 0, wait = gap_ns; waited < ANSWER_NS; waited += wait, wait = wait * 2 < LOOK_NS ? wait * 2 : gap_ns > LOOK_NS ? gap_ns : LOOK_NS) {
         memset(in, 0, size);
         int result = ioctl(fd, HIDIOCGFEATURE(size), in);
         if (result < 0)
@@ -118,7 +121,7 @@ static int hid_read(int fd, uint8_t *in, size_t size, long gap_ns, size_t at, ui
             return -EPROTO;
         if (in[at] != busy)
             return 0;
-        pause_ns(gap_ns);
+        pause_ns(wait);
     }
     return -ETIMEDOUT;
 }
@@ -129,7 +132,7 @@ enum { REPORT = 90, ARGUMENTS = 8, CHECKSUM = 88, MAX_ROWS = 9, MAX_COLUMNS = 25
 enum { CLASS_INFO = 0x00, GET_VERSION = 0x81, GET_SERIAL = 0x82, GET_LAYOUT = 0x86, CLASS_LIGHT = 0x0F, SET_EFFECT = 0x02, SET_FRAME = 0x03 };
 enum { CLASS_OLD_LIGHT = 0x03, OLD_EFFECT = 0x0A, OLD_FRAME = 0x0B, OLD_ONE_ROW = 0x0C, OLD_MOUSE_EFFECT = 0x0D };
 enum { OLD_EFFECT_SPECTRUM = 0x04, OLD_EFFECT_FRAME = 0x05 };
-enum { STORE_NONE = 0x00, EFFECT_SPECTRUM = 0x03, EFFECT_FRAME = 0x08 };
+enum { STORE_NONE = 0x00, STORE_KEEP = 0x01, EFFECT_SPECTRUM = 0x03, EFFECT_FRAME = 0x08 };
 enum { SERIAL_TRANSACTION = 0xFF, SERIAL_SIZE = 0x16 }; /* 22 characters, for both devices */
 enum { LAYOUT_TRANSACTION = 0xFF, LAYOUT_SIZE = 0x02, KEYBOARD = 0x0287 }; /* OpenRazer asks only keyboards */
 enum { VERSION_SIZE = 0x02, FRAME_SIZE = 0x47, SHOW_FRAME_SIZE = 0x0C, EFFECT_SIZE = 0x06 };
@@ -455,7 +458,7 @@ enum { SETTINGS_ROWS = sizeof SETTINGS / sizeof *SETTINGS };
 /* DPI_BYTE and DPI_KEPT are DPI in other messages: one byte for each direction, and read from what is stored and not from what is in use. */
 enum gear_name { DPI, STAGES, RATE, SLEEP, LOW_BATTERY, WHEEL_FREE, WHEEL_FASTER, WHEEL_SMART, BATTERY, CHARGING, GEAR_COUNT, RATE_NEW = GEAR_COUNT,
                  DPI_BYTE, DPI_KEPT };
-enum { DPI_LEAST = 100, STAGES_MOST = 5, SLEEP_LEAST = 60, SLEEP_MOST = 900, LOW_LEAST = 0x0C, LOW_MOST = 0x3F, STORE_KEEP = 0x01, GEAR_VALUES = 1 + 2 * STAGES_MOST };
+enum { DPI_LEAST = 100, STAGES_MOST = 5, SLEEP_LEAST = 60, SLEEP_MOST = 900, LOW_LEAST = 0x0C, LOW_MOST = 0x3F, GEAR_VALUES = 1 + 2 * STAGES_MOST };
 enum { BYTE_LEAST = 4 }; /* 3 would be 79 DPI */
 /* The messages. `store` and `asked` are the first argument of the write and of the read, as OpenRazer sends them: STORE_KEEP is its
  * VARSTORE. It has no other form of the writes with one, so nobody knows whether a device takes 0 there. RATE, SLEEP and
@@ -1082,9 +1085,10 @@ struct v4_device {
     const struct model *model;
     struct timespec last_frame, last_refresh;
     uint8_t shown[MAX_ROWS][MAX_COLUMNS * 3];
-    int keep_effect;
+    int keep_effect, storing;                                   /* storing: only while v4_store_effect sends its one report */
+    struct { uint8_t name, option; uint32_t colors[2]; } rest;  /* the effect that it gets back on release */
     struct { uint8_t saved, before; } settings[SETTINGS_COUNT]; /* to put back on release */
-    struct timespec changed[SETTINGS_COUNT + 2];                /* the last two are for effects and for gear */
+    struct timespec changed[SETTINGS_COUNT + 2];                /* the last two are for effects and for what it stores */
     uint8_t brightness;                                         /* the last one set, for the mousepad */
     struct v4_device *next;
     pthread_mutex_t lock; /* the last member: v4_open fills in all before it */
@@ -1275,13 +1279,15 @@ static int only_gear(const struct model *model, const uint8_t *report)
     return 1;
 }
 
-/* Every byte is checked, apart from the colors and the checksum. */
-static int allowed(const struct model *model, const uint8_t *report)
+/* Every byte is checked, apart from the colors and the checksum. `storing`: nothing but one of the device's own effects, to be stored. */
+static int allowed(const struct model *model, const uint8_t *report, int storing)
 {
     if (!model->effects)
-        return only_colors(model, report) || only_gear(model, report);
+        return !storing && (only_colors(model, report) || only_gear(model, report));
     const int used = listed(model, report);
-    if (used < 0 || report[ARGUMENTS] != STORE_NONE)
+    if (used < 0 || report[ARGUMENTS] != (storing ? STORE_KEEP : STORE_NONE))
+        return 0;
+    if (storing && (report[6] != CLASS_LIGHT || report[7] != SET_EFFECT || report[ARGUMENTS + 2] == EFFECT_FRAME))
         return 0;
     if (report[0] || report[2] || report[3] || report[4] || report[CHECKSUM + 1])
         return 0;
@@ -1307,7 +1313,7 @@ static int send_report(struct v4_device *d, uint8_t transaction, uint8_t command
     if (!d->model->no_checksum || command_class != CLASS_LIGHT || (command != SET_FRAME && size != SHOW_FRAME_SIZE))
         for (int i = 2; i < CHECKSUM; i++)
             report[CHECKSUM] ^= report[i];
-    return hid_send(d->fd, out, sizeof out, d->model->pause_us * 1000L, allowed(d->model, report));
+    return hid_send(d->fd, out, sizeof out, d->model->pause_us * 1000L, allowed(d->model, report, d->storing));
 }
 
 /* Read the reply to the last report. Returns its status byte, or a negative error. */
@@ -1438,6 +1444,7 @@ struct v4_device *v4_open(const char *path, int *error)
         *error = -ENOMEM;
         goto fail;
     }
+    found.rest.name = SPECTRUM;
     found.brightness = 255; /* OpenRazer: a mousepad always starts at full brightness */
     pthread_mutex_lock(&d->lock);
     memcpy(d, &found, offsetof(struct v4_device, lock));
@@ -1526,28 +1533,62 @@ static int too_soon(struct v4_device *d, int what, int64_t gap)
     return 0;
 }
 
-static int run_effect(struct v4_device *d, int name, int option, uint32_t color1, uint32_t color2, int keep)
+/* Whether the model has this effect and it can be so. Returns 0 or an error. */
+static int wrong_effect(const struct model *m, int name, int option, uint32_t color1, uint32_t color2)
 {
-    uint8_t arguments[12], in[REPORT + 1];
-    if (name < 0 || name >= EFFECTS_COUNT || !(d->model->effects >> name & 1))
+    if (name < 0 || name >= EFFECTS_COUNT || !(m->effects >> name & 1))
         return UNSUPPORTED;
     const struct effect *e = &EFFECTS[name];
-    if ((e->option ? option < 1 || option > e->options : option != 0) || color1 > 0xFFFFFF || color2 > 0xFFFFFF)
-        return -EINVAL;
-    if (too_soon(d, SETTINGS_COUNT, CHANGE_GAP_NS))
+    return (e->option ? option < 1 || option > e->options : option != 0) || color1 > 0xFFFFFF || color2 > 0xFFFFFF ? -EINVAL : 0;
+}
+
+/* What the device goes back to on release, in place of its spectrum effect: the one that it stores. Sends nothing. */
+static int rest(struct v4_device *d, int name, int option, uint32_t color1, uint32_t color2)
+{
+    const int error = wrong_effect(d->model, name, option, color1, color2);
+    if (!error)
+        d->rest.name = (uint8_t)name, d->rest.option = (uint8_t)option, d->rest.colors[0] = color1, d->rest.colors[1] = color2;
+    return error;
+}
+
+static int run_effect(struct v4_device *d, int name, int option, uint32_t color1, uint32_t color2, int keep, int store)
+{
+    uint8_t arguments[12], in[REPORT + 1];
+    int error = wrong_effect(d->model, name, option, color1, color2);
+    if (error)
+        return error;
+    const struct effect *e = &EFFECTS[name];
+    if (store ? too_soon(d, SETTINGS_COUNT + 1, POLLING_GAP_NS) : too_soon(d, SETTINGS_COUNT, CHANGE_GAP_NS))
         return TOO_SOON;
     size_t count = describe(d->model, e, (uint8_t)option, color1, color2, arguments);
+    if (store)
+        arguments[0] = STORE_KEEP;
     d->drawn = 0; /* so the next frame is sent in full */
-    int error = query(d, d->model->transaction, CLASS_LIGHT, SET_EFFECT, (uint8_t)(EFFECT_SIZE + 3 * e->colors), arguments, count, in);
+    d->storing = store;
+    error = query(d, d->model->transaction, CLASS_LIGHT, SET_EFFECT, (uint8_t)(EFFECT_SIZE + 3 * e->colors), arguments, count, in);
+    d->storing = 0;
     d->keep_effect = keep && !error;
-    return error;
+    return error || !store ? error : rest(d, name, option, color1, color2);
 }
 
 /* Run one of the device's own effects: a number from effect_name, its option (direction or speed,
  * from 1; 0 if it has none) and colors as 0xRRGGBB. With keep, v4_release leaves it running. */
 int v4_effect(struct v4_device *d, int name, int option, uint32_t color1, uint32_t color2, int keep)
 {
-    RETURN_LOCKED(d, run_effect(d, name, option, color1, color2, keep));
+    RETURN_LOCKED(d, run_effect(d, name, option, color1, color2, keep, 0));
+}
+
+/* The same, but the device stores it: it shows it from then on whenever no program lights it, also on another computer.
+ * This wears its memory, so it is only for what the user did on purpose. One report, sent once, whatever the answer. */
+int v4_store_effect(struct v4_device *d, int name, int option, uint32_t color1, uint32_t color2)
+{
+    RETURN_LOCKED(d, run_effect(d, name, option, color1, color2, 0, 1));
+}
+
+/* What an earlier v4_store_effect stored, so that v4_release gives the device that light back and not the spectrum. Sends nothing. */
+int v4_rest(struct v4_device *d, int name, int option, uint32_t color1, uint32_t color2)
+{
+    RETURN_LOCKED(d, rest(d, name, option, color1, color2));
 }
 
 static const struct setting *find(const struct v4_device *d, int name)
@@ -1580,7 +1621,7 @@ static int write_setting(struct v4_device *d, const struct setting *s, uint8_t v
     uint8_t arguments[3] = {STORE_NONE, s->light, 0}, in[REPORT + 1];
     arguments[s->value] = value;
     int error = query(d, s->write_transaction, s->class, s->write, s->size, arguments, s->value + 1u, in);
-    if (error)
+    if (error && (error != NO_ANSWER || !s->read)) /* one that is slow to answer may have done it */
         return error;
     if (s->read) {
         const int after = read_setting(d, s);
@@ -1616,8 +1657,12 @@ static int set(struct v4_device *d, int name, int value, int keep)
         if (first && (error == UNSUPPORTED || error == REFUSED) && read_setting(d, s) == now)
             d->settings[name].saved = 0; /* so there is nothing to put back */
     }
-    if (!error && (keep || value == d->settings[name].before))
+    /* What the user wants to stay is not put back if the device may have taken it. If it clearly did not, an older change still is. */
+    if (keep ? error != UNSUPPORTED && error != REFUSED && error != NO_EFFECT : !error && value == d->settings[name].before) {
         d->settings[name].saved = 0;
+        if (!s->read)
+            d->brightness = (uint8_t)value;
+    }
     return error;
 }
 
@@ -1893,13 +1938,14 @@ static int release(struct v4_device *d)
     d->drawn = 0;
     if (d->keep_effect)
         return error;
-    size_t count = describe(d->model, &EFFECTS[SPECTRUM], 0, 0, 0, arguments);
-    int failed = send_report(d, d->model->transaction, CLASS_LIGHT, SET_EFFECT, EFFECT_SIZE, arguments, count);
+    const struct effect *e = &EFFECTS[d->rest.name];
+    size_t count = describe(d->model, e, d->rest.option, d->rest.colors[0], d->rest.colors[1], arguments);
+    int failed = send_report(d, d->model->transaction, CLASS_LIGHT, SET_EFFECT, (uint8_t)(EFFECT_SIZE + 3 * e->colors), arguments, count);
     return error ? error : failed;
 }
 
 /* Put back the settings that were changed, then hand the lights back to the device's own spectrum
- * effect, without storing it. Returns 0 or the first error; it always tries everything. */
+ * effect, or to the one that the user stored, see v4_rest, without storing it. Returns 0 or the first error; it always tries everything. */
 int v4_release(struct v4_device *d)
 {
     RETURN_LOCKED(d, d->model->effects ? release(d) : hand_back(d));

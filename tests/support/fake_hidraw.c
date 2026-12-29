@@ -14,10 +14,12 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 #include <sys/ioctl.h>
 #include <unistd.h>
 
 static unsigned char last[1024][90];
+static struct timespec when[sizeof last / sizeof *last]; /* its last report came */
 /* The settings of the keyboard: brightness, Game Mode, macro light, macro blink, polling rate (1000 Hz). */
 static unsigned char settings[5] = {200, 0, 0, 0, 8};
 
@@ -95,6 +97,7 @@ int ioctl(int fd, unsigned long request, ...)
         snprintf(path, sizeof path, "%s/sent", folder);
         f = fopen(path, "ab");
         fwrite(last[fd], 1, 90, f);
+        clock_gettime(CLOCK_MONOTONIC, &when[fd]);
         long got = ftell(f) / 90, most;
         fclose(f);
         snprintf(path, sizeof path, "%s/ends", folder);
@@ -114,6 +117,15 @@ int ioctl(int fd, unsigned long request, ...)
         snprintf(path, sizeof path, "%s/busy", folder);
         if (!access(path, F_OK))
             ((unsigned char *)data)[1] = 1;
+        snprintf(path, sizeof path, "%s/slow", folder); /* holds the milliseconds for which it is busy with a change */
+        if (last[fd][7] < 0x80 && (f = fopen(path, "r"))) {
+            long ms = 0;
+            struct timespec now;
+            clock_gettime(CLOCK_MONOTONIC, &now);
+            if (fscanf(f, "%ld", &ms) == 1 && (now.tv_sec - when[fd].tv_sec) * 1000 + (now.tv_nsec - when[fd].tv_nsec) / 1000000 < ms)
+                ((unsigned char *)data)[1] = 1;
+            fclose(f);
+        }
         snprintf(path, sizeof path, "%s/asleep", folder);
         if (!access(path, F_OK))
             ((unsigned char *)data)[1] = 4;

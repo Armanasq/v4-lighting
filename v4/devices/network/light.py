@@ -466,7 +466,7 @@ class NetworkLight(base.Light):
             secrets.write(name, {"before": before})
             (secrets.folder() / self._file("sent")).unlink(missing_ok=True)
             self._touch()
-        self.kept = True
+        self.kept = str(secrets.folder() / self._file("sent"))  # where note() writes
 
     def _ours(self, state):
         """Whether the light still shows what an earlier run sent last."""
@@ -487,11 +487,15 @@ class NetworkLight(base.Light):
         this may be 40 times a second. ponytail: after a power cut the last half minute of a moving picture can be missing."""
         if self.kept:
             self.count = 0 if own else self.count + 1
-            with suppress(OSError), open(os.open(secrets.folder() / self._file("sent"), os.O_WRONLY | os.O_CREAT | getattr(os, "O_BINARY", 0), 0o600), "wb") as file:
-                if self.count < 2:
-                    file.truncate(0)
-                file.seek(max(0, self.count - 1) % FRAMES * len(sent))
-                file.write(sent)
+            with suppress(OSError):
+                file = os.open(self.kept, os.O_WRONLY | os.O_CREAT | getattr(os, "O_BINARY", 0), 0o600)
+                try:  # without Path and open(), which take three times as long as this
+                    if self.count < 2:
+                        os.ftruncate(file, 0)
+                    os.lseek(file, max(0, self.count - 1) % FRAMES * len(sent), os.SEEK_SET)
+                    os.write(file, sent)
+                finally:
+                    os.close(file)
 
     def recall(self):
         return secrets.read(self._file("before")).get("before")

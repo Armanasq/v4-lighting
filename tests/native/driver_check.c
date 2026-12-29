@@ -29,7 +29,10 @@
  *  Of the gate allowed() alone, without chance:
  *   P14 for every legal report, and that report with any one byte changed to any value, it
  *       passes exactly what legal() passes; one device's reports are judged as the other's too;
- *       and with any class, any command and any storage byte other than 0 nothing passes at all
+ *       and with any class, any command and any storage byte other than 0 nothing passes at all.
+ *       While an effect is stored, the same holds with storage byte 1, and nothing but an effect passes
+ *   P16 v4_store_effect sends one report or none, never a second one by itself, and none within a second of the last one; the
+ *       storage byte is 1 in no other call. After it v4_release sends that effect with storage byte 0
  *  Against OpenRazer's own C code (driver_check.sh, OPENRAZER_SRC):
  *   P15 every effect with every option, every setting with every value and every read is
  *       byte for byte OpenRazer's report, except that OpenRazer's storage byte is 1 where ours
@@ -100,7 +103,9 @@ struct file {
     uint8_t last[90], previous[90], sent[8][69], shown[8][69];
     uint8_t value[KINDS];       /* the settings in the device */
     int before[KINDS], kept;    /* what a release must put back, or -1; an effect to leave running */
-    int64_t changed[KINDS + 1];
+    int64_t changed[KINDS + 2]; /* the last two: an effect, and one to store */
+    int assumed;                /* the brightness and 1 that a device which can't be read was to keep, after an unclear answer */
+    int rest;                   /* the effect that a release brings and 1, once one was stored */
     int lied[KINDS];            /* told a wrong but possible value: no driver can notice that */
     int deaf;                   /* accepts settings and ignores them */
 };
@@ -108,7 +113,7 @@ static struct file files[FILES];
 static const struct identity *next_identity;
 static int64_t now_ns = 100000000000;
 static int fault_percent, only_fault;       /* only_fault: force one kind, 0 = any */
-static long call_ioctls, call_reports, call_faults;
+static long call_ioctls, call_sets, call_reports, call_faults;
 static int frame_begins;                    /* the next report is the first of a frame */
 static int reply_complete, reply_good, reply_status, reply_version, serial_good, layout_good;
 static char reply_serial[23];
@@ -139,13 +144,15 @@ static int setting_of(uint16_t product, const uint8_t *r, int *write)
 }
 
 /* P1, from OpenRazer's source. Returns NULL if the report is legal, or what is wrong with it. */
-static const char *legal(uint16_t product, const uint8_t *r)
+static int storing; /* 1 while v4_store_effect runs: then nothing but an effect of the device itself, with storage byte 1, may go out */
+static const char *legal_when(uint16_t product, const uint8_t *r, int store)
 {
     const int keyboard = product == 0x0287;
     int end, sum = 0, write;
     if (r[0] != 0) return "status byte";
     if (r[2] || r[3] || r[4] || r[89]) return "header or reserved byte";
-    if (r[8] != 0) return "STORAGE BYTE: this would write to flash"; /* whatever the command */
+    if (r[8] != store) return "STORAGE BYTE: this would write to flash"; /* whatever the command */
+    if (store && (r[6] != 0x0F || r[7] != 0x02 || r[10] == 0x08)) return "STORAGE BYTE: only an effect is stored";
     if (r[6] == 0x00 && r[7] == 0x81) {
         if (r[1] != (keyboard ? 0xFF : 0x3F) || r[5] != 2) return "version query header";
         end = 8;
@@ -202,12 +209,14 @@ static const char *legal(uint16_t product, const uint8_t *r)
     return sum == r[88] ? NULL : "checksum";
 }
 
+static const char *legal(uint16_t product, const uint8_t *r) { return legal_when(product, r, 0); }
+
 static int device_set(struct file *f, size_t size, const uint8_t *data)
 {
     CHECK(size == 91 && data[0] == 0, "report of %zu bytes, number %d", size, data[0]);
     const uint8_t *r = data + 1;
     CHECK(f->is->good, "P2 wrote to %04x:%04x %s", f->is->vendor, f->is->product, f->is->place);
-    const char *wrong = legal(f->is->product, r);
+    const char *wrong = legal_when(f->is->product, r, storing);
     CHECK(!wrong, "P1 illegal report, %s: size %02x class %02x command %02x arguments %02x %02x %02x %02x %02x",
           wrong, r[5], r[6], r[7], r[8], r[9], r[10], r[11], r[12]);
     CHECK(f->trusted || (r[6] == 0 && r[7] == 0x81), "P3 wrote before a version answer");
@@ -334,7 +343,7 @@ static int fake_ioctl(int fd, unsigned long request, void *data)
             memcpy(data, f->is->place, length), result = (int)length;
         break;
     }
-    case 0x06: result = device_set(f, size, data); break;
+    case 0x06: call_sets++, result = device_set(f, size, data); break;
     case 0x07: result = device_get(f, size, data); break;
     default: FAIL("unknown ioctl %lx", request);
     }
@@ -407,7 +416,7 @@ static int fake_nanosleep(const struct timespec *wanted, struct timespec *left)
 enum { HANDLES = 6, OLD = 8 };
 static struct v4_device *devices[HANDLES], *old[OLD];
 
-static void begin(void) { calls++, call_ioctls = call_reports = call_faults = 0, frame_begins = 0; }
+static void begin(void) { calls++, call_ioctls = call_sets = call_reports = call_faults = 0, frame_begins = 0; }
 static void end(void)
 {
     int open_files = 0, open_devices = 0;
@@ -519,7 +528,7 @@ static int do_release(struct v4_device *d)
     end();
     CHECK(result == 0 || (result < 0 && (call_faults || (f->deaf && result == -EBADMSG))), "P7 release gave %d without a fault", result);
     if (result == 0) {
-        CHECK(f->effect == (f->kept ? was : 3), "P7 release gave 0, effect %d", f->effect);
+        CHECK(f->effect == (f->kept ? was : f->rest ? f->rest - 1 : 3), "P7 release gave 0, effect %d", f->effect);
         for (int kind = 0; kind < KINDS; kind++) {
             CHECK(f->before[kind] < 0 || f->lied[kind] || f->value[kind] == f->before[kind], "P12 setting %d is %d after a release, it was %d",
                   kind, f->value[kind], f->before[kind]);
@@ -562,7 +571,7 @@ static int value_ok(int kind, int value)
 static int do_put(struct v4_device *d, int kind, int value, int keep)
 {
     struct file *f = file_of(d);
-    const int keyboard = f->is->product == 0x0287, was = f->value[kind];
+    const int keyboard = f->is->product == 0x0287, was = !keyboard && f->assumed ? f->assumed - 1 : f->value[kind];
     const int64_t start = now_ns, gap = kind == POLL ? 1000000000 : 50000000;
     begin();
     int result = put(d, kind, value, keep);
@@ -577,6 +586,7 @@ static int do_put(struct v4_device *d, int kind, int value, int keep)
         CHECK(start - f->changed[kind] >= gap, "P13 setting %d changed again after %lld ns", kind, (long long)(start - f->changed[kind]));
         f->changed[kind] = start;
         const int raw = kind == POLL ? 8000 / value : value;
+        f->assumed = 0;
         if (result == 0) {
             CHECK(f->value[kind] == raw || f->lied[kind], "P11 setting %d reported as %d, but it is %d", kind, raw, f->value[kind]);
             if (keep)
@@ -585,7 +595,10 @@ static int do_put(struct v4_device *d, int kind, int value, int keep)
                 f->before[kind] = was;
         } else {
             CHECK(result < 0 && (call_faults || (f->deaf && result == -EBADMSG)), "P11 setting %d to %d failed (%d) without a fault", kind, value, result);
-            if (f->before[kind] < 0 && f->value[kind] != was)
+            /* sent, but nobody knows whether it is there: what the user wants to stay is not put back */
+            if (keep && call_sets > keyboard && result != -EOPNOTSUPP && result != -EREMOTEIO && result != -EBADMSG)
+                f->before[kind] = -1, f->lied[kind] = 0, f->assumed = raw + 1;
+            else if (f->before[kind] < 0 && f->value[kind] != was)
                 f->before[kind] = was;
         }
     }
@@ -637,6 +650,35 @@ static int do_effect(struct v4_device *d, int name, int option, uint32_t color1,
     return result;
 }
 
+/* P16 */
+static int do_store(struct v4_device *d, int name, int option, uint32_t color1, uint32_t color2)
+{
+    static const uint8_t IDS[12] = {0, 1, 3, 2, 2, 2, 4, 10, 5, 7, 7, 7};
+    struct file *f = file_of(d);
+    const int64_t start = now_ns;
+    begin();
+    storing = 1;
+    int result = v4_store_effect(d, name, option, color1, color2);
+    storing = 0;
+    end();
+    if (name < 0 || name >= 12 || (f->is->product != 0x0287 && !EFFECT_FACTS[name][2]))
+        CHECK(result == -EOPNOTSUPP && !call_reports, "P11 storing effect %d gave %d", name, result);
+    else if ((EFFECT_FACTS[name][0] ? option < 1 || option > EFFECT_FACTS[name][0] : option != 0) || color1 >> 24 || color2 >> 24)
+        CHECK(result == -EINVAL && !call_reports, "P9 storing effect %d option %d gave %d", name, option, result);
+    else if (result == -EAGAIN)
+        CHECK(!call_reports && start - f->changed[KINDS + 1] < 1000000000, "P16 too soon after %lld ns", (long long)(start - f->changed[KINDS + 1]));
+    else {
+        CHECK(call_reports == 1, "P16 %ld reports to store one effect", call_reports);
+        CHECK(start - f->changed[KINDS + 1] >= 1000000000, "P16 stored again after %lld ns", (long long)(start - f->changed[KINDS + 1]));
+        f->changed[KINDS + 1] = start;
+        CHECK(result == 0 ? f->effect == IDS[name] : call_faults > 0, "P11 storing effect %d gave %d, the device runs %d", name, result, f->effect);
+        f->kept = 0;
+        if (result == 0)
+            f->rest = IDS[name] + 1;
+    }
+    return result;
+}
+
 static void do_close(int slot)
 {
     struct v4_device *d = devices[slot];
@@ -661,6 +703,7 @@ static void do_closed(struct v4_device *d)
     CHECK(v4_serial(d, text) == -EBADF, "P9 serial on a closed device");
     CHECK(v4_release(d) == -EBADF && v4_version(d) == -EBADF && v4_status(d) == -EBADF, "P9 call on a closed device");
     CHECK(v4_effect(d, 0, 0, 0, 0, 0) == -EBADF, "P9 effect on a closed device");
+    CHECK(v4_store_effect(d, 0, 0, 0, 0) == -EBADF && v4_rest(d, 0, 0, 0, 0) == -EBADF, "P9 storing on a closed device");
     for (int kind = 0; kind < KINDS; kind++)
         CHECK(put(d, kind, kind == POLL ? 1000 : 1, 1) == -EBADF && look(d, kind) == -EBADF, "P9 setting on a closed device");
     v4_close(d);
@@ -734,41 +777,45 @@ static void seal(uint8_t *r)
 static void gate(void)
 {
     part = "gate";
-    long tried = 0, passed = 0, examples = 0;
+    long tried = 0, passed = 0, examples = 0, kept = 0;
     for (int m = 0; m < 2; m++) {
         const struct model *model = &MODELS[m];
         uint8_t base[90], r[90];
         for (int number = 0; example(model->product == 0x0287, number, base); number++, examples++) {
             seal(base);
             const char *wrong = legal(model->product, base);
-            CHECK(!wrong && allowed(model, base), "P14 example %d of %04x: %s", number, model->product, wrong ? wrong : "refused by the driver");
+            CHECK(!wrong && allowed(model, base, 0), "P14 example %d of %04x: %s", number, model->product, wrong ? wrong : "refused by the driver");
             for (int other = 0; other < 2; other++)
-                CHECK(allowed(&MODELS[other], base) == !legal(MODELS[other].product, base), "P14 example %d of %04x on the other device", number, model->product);
+                CHECK(allowed(&MODELS[other], base, 0) == !legal(MODELS[other].product, base), "P14 example %d of %04x on the other device", number, model->product);
+            for (int store = 0; store < 2; store++)
             for (int byte = 0; byte < 90; byte++)
                 for (int value = 0; value < 256; value++) {
                     if (byte == 88)
                         continue; /* computed by the driver after everything else */
                     memcpy(r, base, 90);
+                    r[8] = (uint8_t)store;
                     r[byte] = (uint8_t)value;
                     seal(r);
-                    const int ours = allowed(model, r), right = !legal(model->product, r);
-                    CHECK(ours == right, "P14 example %d of %04x with byte %d = %02x: the driver %s it%s", number, model->product, byte, value,
-                          ours ? "passes" : "refuses", ours && r[8] ? ", STORAGE BYTE" : "");
-                    tried++, passed += ours;
+                    const int ours = allowed(model, r, store), right = !legal_when(model->product, r, store);
+                    CHECK(ours == right, "P14 example %d of %04x with byte %d = %02x, to store %d: the driver %s it%s", number, model->product, byte, value, store,
+                          ours ? "passes" : "refuses", ours && (r[8] || store) ? ", STORAGE BYTE" : "");
+                    tried++, passed += ours, kept += ours && store;
                 }
             for (int command = 0; command < 65536; command++) { /* any class and command, stored */
                 memcpy(r, base, 90);
                 r[6] = (uint8_t)(command >> 8), r[7] = (uint8_t)command;
                 r[8] = (uint8_t)(command % 5 ? 1 : 1 + rnd(255));
-                CHECK(!allowed(model, r), "P14 STORAGE BYTE %02x passed with class %02x command %02x", r[8], r[6], r[7]);
+                CHECK(allowed(model, r, 1) == !legal_when(model->product, (seal(r), r), 1), "P14 STORAGE BYTE %02x, to store, with class %02x command %02x", r[8], r[6], r[7]);
+                CHECK(!allowed(model, r, 0), "P14 STORAGE BYTE %02x passed with class %02x command %02x", r[8], r[6], r[7]);
                 r[8] = 0;
                 seal(r);
-                CHECK(allowed(model, r) == !legal(model->product, r), "P14 class %02x command %02x on example %d", r[6], r[7], number);
+                CHECK(allowed(model, r, 0) == !legal(model->product, r), "P14 class %02x command %02x on example %d", r[6], r[7], number);
                 tried += 2;
             }
         }
     }
-    printf("PASS  gate: %ld legal examples, %ld changed copies, %ld of them legal too; no storage byte but 0 passes\n", examples, tried, passed);
+    printf("PASS  gate: %ld legal examples, %ld changed copies, %ld of them legal too, %ld of these to store an effect; else no storage byte but 0 passes\n", examples, tried, passed, kept);
+    CHECK(kept > 1000, "P14 only %ld to store", kept);
 }
 
 /* The same through send_report, with two or more bytes wrong and any length. */
@@ -825,10 +872,18 @@ static void compare(uint16_t product, int what, int option, int storage, const u
     ++*(storage ? stored : same);
 }
 
+/* As it is: here ours stores too. */
+static void compare_stored(uint16_t product, int what, int option, const uint8_t *ours)
+{
+    uint8_t theirs[90];
+    openrazer(product, what, option, 1, theirs);
+    CHECK(theirs[8] == 1 && !memcmp(theirs, ours, 90), "P15 %04x effect %d option %d is not stored as OpenRazer does", product, what, option);
+}
+
 static void against_openrazer(void)
 {
     part = "openrazer";
-    long same = 0, stored = 0;
+    long same = 0, stored = 0, kept = 0;
     for (int m = 0; m < 2; m++) {
         const int keyboard = !m;
         CHECK(do_open(0, &IDENTITIES[m]) == 0, "open");
@@ -848,6 +903,11 @@ static void against_openrazer(void)
                     continue;
                 now_ns += 60000000;
                 CHECK(do_effect(d, name, option, 0x123456, 0x789ABC, 0) == 0, "effect");
+                compare(product, name, option, 1, f->last, &same, &stored);
+                now_ns += 1000000000;
+                CHECK(do_store(d, name, option, 0x123456, 0x789ABC) == 0, "store");
+                compare_stored(product, name, option, f->last), kept++;
+                CHECK(do_release(d) == 0, "release");
                 compare(product, name, option, 1, f->last, &same, &stored);
             }
         for (int kind = 0; kind < (keyboard ? KINDS : 1); kind++)
@@ -877,7 +937,7 @@ static void against_openrazer(void)
         }
         do_close(0);
     }
-    printf("PASS  openrazer: %ld reports with all 90 bytes the same, %ld that differ only in the storage byte (ours 0, theirs 1) and checksum\n", same, stored);
+    printf("PASS  openrazer: %ld reports with all 90 bytes the same, %ld that differ only in the storage byte (ours 0, theirs 1) and checksum, %ld stored just as there\n", same, stored, kept);
 }
 #endif
 
@@ -911,7 +971,7 @@ static void targeted(void)
                 if (kind == 1 || kind == 2)
                     CHECK(status < 0, "P8 kind %d read as status %d", kind, status);
                 if (kind == 3)
-                    CHECK(status == -ETIMEDOUT && call_ioctls == 21, "busy gave %d after %ld ioctls", status, call_ioctls);
+                    CHECK(status == -ETIMEDOUT && call_ioctls == 30, "busy gave %d after %ld ioctls", status, call_ioctls);
                 do_close(0);
             }
     CHECK(do_open(0, &IDENTITIES[0]) == 0 && do_version(devices[0]) == 0x0104, "known version 01 04");
@@ -1108,7 +1168,7 @@ int main(int count, char **values)
     const long first = calls, first_reports = reports;
     part = "random";
     static uint8_t pictures[HANDLES][552];
-    long kinds[11] = {0}, shown = 0;
+    long kinds[12] = {0}, shown = 0;
     while (calls - first < wanted) {
         const int slot = (int)rnd(HANDLES);
         struct v4_device *d = devices[slot];
@@ -1127,7 +1187,11 @@ int main(int count, char **values)
             file_of(d)->deaf = !file_of(d)->deaf;
         if (rnd(12) == 0)
             now_ns += 50000000;
-        const uint32_t what = rnd(130);
+        const uint32_t what = rnd(134);
+        if (what >= 130) {
+            kinds[11]++, do_store(d, (int)rnd(14) - 1, (int)rnd(5), rnd(1 << 24), rnd(1 << 24) * (rnd(50) ? 1 : 300));
+            continue;
+        }
         if (what >= 100) {
             const int kind = (int)rnd(KINDS), good = kind == BRIGHT ? (int)rnd(256) : kind == POLL ? 8000 >> rnd(7) : (int)rnd(2);
             if (what < 112)

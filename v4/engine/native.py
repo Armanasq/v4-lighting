@@ -44,6 +44,8 @@ from ctypes import POINTER, Structure, byref, c_char_p, c_double, c_float, c_int
 from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
+
 from ..core import pictures, scene
 from ..core.layout import GROUPS, NAMES
 from ..core.waves import Front
@@ -383,8 +385,8 @@ class Engine:
         if list(devices) != self.devices:
             self._index = {(devices[k.device].id, k.row, k.column): i for i, k in enumerate(leds)}
             self._out = ctypes.create_string_buffer(len(leds) * 3)
-            self._cells = {device.id: [self._index.get((device.id, r, c), len(leds))  # one past the end is black
-                                       for r in range(device.rows) for c in range(device.columns)] for device in devices}
+            self._cells = {device.id: np.array([self._index.get((device.id, r, c), len(leds))  # one past the end is black
+                                                for r in range(device.rows) for c in range(device.columns)], np.intp) for device in devices}
             self._ours = [device.id for device in devices if _has_our_keys(device)]
             self.devices, self._given, self._masks = list(devices), None, {}  # masks: {slot: what overlay it has}, while timelines run
 
@@ -427,9 +429,8 @@ class Engine:
         if self._lib.v4e_render(self._engine, self._looks, len(self._looks), _number(look.get("tempo"), 1.), level, now,
                                 self._out, len(self._out)):
             raise EngineError("The lighting engine refused a frame")
-        data = self._out.raw
-        colors = [data[i:i + 3] for i in range(0, len(data), 3)] + [b"\0\0\0"]
-        return {name: b"".join([colors[i] for i in cells]) for name, cells in self._cells.items()}
+        colors = np.frombuffer(self._out.raw + b"\0\0\0", "V3")
+        return {name: colors[cells].tobytes() for name, cells in self._cells.items()}
 
     def _take(self, look):
         known, most = patterns(), len(self._slots)

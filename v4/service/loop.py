@@ -1,6 +1,7 @@
 """The lighting service: one background process that renders and owns the devices."""
 import contextlib
 import faulthandler
+import functools
 import json
 import logging
 import math
@@ -41,6 +42,12 @@ QUIET = 60    # seconds of silence after which an effect that follows sound no l
 def outputs(devices):
     """The devices, and for a strip that is lit as one also what its controller gets."""
     return devices + [scene.one(device) for device in devices if device.together]
+
+
+@functools.lru_cache(maxsize=64)
+def dimmed(level):
+    """What bytes.translate() makes of a frame this bright, 0 to 1. The same few come with every picture."""
+    return bytes(round(v * level) for v in range(256))
 
 
 class Hotkeys:
@@ -114,6 +121,7 @@ class Service:
         self.asleep, self.fix, self.notified = False, None, False
         self.resting = set()  # the lights on a battery that are dark, as nobody uses the computer
         self.rules, self.old_rules = None, False  # when the installed system rules were last changed, and whether they are of an older version
+        self.ruled = -math.inf  # when that was looked up
         self.focus = self.seen = self.front = None
         self.chosen = self.data["showing"]["at"]
         self.manual = time.time() - self.chosen < 5  # a choice that just started this service
@@ -332,7 +340,9 @@ class Service:
 
     def renewal(self):
         """Whether what gives access to the lights has a newer version. Found out on a thread, as it takes longer than a picture may."""
-        stamp = setup.installed()
+        if time.monotonic() < self.ruled + 1:  # it reads eight files
+            return self.old_rules
+        self.ruled, stamp = time.monotonic(), setup.installed()
         if stamp != self.rules:
             def ask():
                 old = bool(setup.outdated())
@@ -400,7 +410,7 @@ class Service:
                 found[device.id] = bytes(rgb(steady)) * (device.rows * device.columns)
                 continue
             level = 0 if self.asleep or name in self.resting else self.engine.shown[name][2] * (looks.on_battery(self.data) if self.battery and name in self.fed else 1)
-            found[device.id] = frames[device.id].translate(bytes(round(v * level) for v in range(256)))
+            found[device.id] = frames[device.id].translate(dimmed(level))
             if name not in self.places or color is not None and name == self.identified[0]:
                 found[device.id] = bytes(rgb(color if name == self.identified[0] and color else 0)) * (device.rows * device.columns)
                 if self.alone and name == device.id:
@@ -481,7 +491,7 @@ class Service:
         frames = self.finish(frames, now)
         if net:
             level = 0 if self.asleep else self.data["app"]["brightness"] / 100
-            frames[scene.NET] = net.translate(bytes(round(v * level) for v in range(256)))
+            frames[scene.NET] = net.translate(dimmed(level))
         if not testing:
             shows = {device.id: self.engine.shown[device.id][0]["name"] if device.id in self.places and not off and self.engine.shown[device.id][0] else ""
                      for device in self.devices if device.id in lights and device.id not in self.single}

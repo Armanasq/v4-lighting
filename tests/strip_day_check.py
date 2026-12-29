@@ -131,6 +131,23 @@ told[0], stored[0] = None, 0
 for _ in range(1200):
     draw(lamp, some(), 3)
 check("pieces", stored[0] == 0, f"{stored[0]} stored of 1200")
+# When the connection breaks, the strip stores the last picture. Each is counted, and once the 40 of a day are used up it is reached again only every 10 minutes:
+# in 8 hours with a break each 60 s at most 40 + 48, not 400
+lamp.release()
+lamp = fresh(True)
+draw(lamp, some(), 5)
+told[0], stored[0], counted, end = None, 0, len(wear.changes(lamp.worn.file)), clock[0] + 8 * 3600
+while clock[0] < end:
+    draw(lamp, some(), 60)
+    strip.there = False
+    for _ in range(40):  # draw() ends when the strip is lost, but the hub goes on
+        draw(lamp, some(), .25)
+    strip.there = True
+losses = len(wear.changes(lamp.worn.file)) - counted
+check("breaks", 40 <= stored[0] <= 90 and abs(losses - stored[0]) <= 2, f"{stored[0]} stored, {losses} counted")
+lamp.release()
+lamp = fresh(True)
+draw(lamp, some(), 5)
 dark = 0
 for i in range(60):
     draw(lamp, some(), 5)

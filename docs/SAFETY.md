@@ -41,7 +41,7 @@ This lowers the risk but can't rule it out.
 
 ### Devices that store what they get
 
-Nothing is meant to stay in a device, but some store what they get, or nobody knows whether they do.
+Nothing is meant to stay in a device unless you ask for it, but some store what they get, or nobody knows whether they do.
 
 - A device that may store each color gets one still picture, and the app says so on its card.
 - The MSI M99 Pro mouse runs an effect of its own. The app sends a change only after the controls settle, counts the changes and limits them.
@@ -49,7 +49,12 @@ Nothing is meant to stay in a device, but some store what they get, or nobody kn
 - What you change under **Kept in the device** (resolution, polling rate, sleep and so on) is probably stored for good, also without this app, and that memory
   wears a little each time. So the app asks you first, for each device, sends only finished changes, and at most 40 a day. Nobody has tried this on a
   real mouse yet. Note the old values before you change them.
-- The SP548E strip controller keeps the last steady color.
+- **Its light without this app** (up to now the BlackWidow V4 and the Goliathus Extended Chroma) is stored only when you press **Keep in the device**: one message,
+  once, and never by moving pictures, by a profile or by a control that you drag. **Try it** stores nothing. Pressing again without a change sends nothing. It counts to the
+  same 40 changes a day, and to at most 1000 a year. OpenRazer, a well-known open source driver, stores each effect of these two models the same way, on every
+  change. How many changes their memory bears is not published.
+- The SP548E strip controller keeps the last steady color, and also the last picture when its connection breaks. Each of these counts as a change. Once
+  the day's 40 are used up, the app reaches it again only every 10 minutes.
 
 ### Lights on a part that also reports keys
 

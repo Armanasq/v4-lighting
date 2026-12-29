@@ -150,7 +150,7 @@ have a new version, then `catalog_check.py`.
 
 ## Safety of devices
 
-1. No firmware commands and no writes to a device's permanent memory, with one exception, rule 9. Lights that may store what they show: rules 8 and 10.
+1. No firmware commands and no writes to a device's permanent memory, with two exceptions, rules 9 and 11. Lights that may store what they show: rules 8 and 10.
 2. A driver sends only reports on its allow-list, which checks every byte. The list comes from a published source
    that is named in the code.
 3. A model is supported only if a source documents exactly that model. Nothing is guessed on real hardware.
@@ -185,3 +185,11 @@ have a new version, then `catalog_check.py`.
    on that card's own bus, and DDR4 modules that Linux itself says are Corsair's "CMR". It stops where a driver has the address, never forces one, never looks
    around, and writes nothing before it has read the chip's sign in the same run. Every transfer is one byte on its list; what stores is not in the program.
    It notes on disk that it asks a light, so a computer that stops on that does not stop at every start. It reads back what it wrote, and counts at most 6 changes a minute, 50 a day and 1000 a year in a file that only root can change.
+11. The light that a device shows without this app is stored only where a published source stores it for exactly that model, as one of the device's own effects, and only when
+   the user presses the button for it (`Controls.store` in `devices/controls.py`, `v4_store_effect` in `native/v4hid.c`):
+   - agreed to for this device, counted and limited as in rule 9, and at most 1000 a year;
+   - one report, never repeated, whatever the answer. The gate lets the byte that says "store" through only while that one call runs, and never with a frame;
+   - the same effect is not stored twice while the device is open. It can't tell what it holds, so `light-<id>.json` in the private folder remembers it;
+   - at the end the device gets that effect back without storing it again. Trying one stores nothing;
+   - never what shares a command with firmware, key maps or macros, nor the reports `09` and `0b` of SteelSeries' laptop keyboards, see [HARDWARE.md](../HARDWARE.md).
+12. A device that is slow to answer may have done what it was told. So the driver waits up to a quarter of a second, reads the value back, and never sends a stored change again by itself.

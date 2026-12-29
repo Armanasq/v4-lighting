@@ -5,6 +5,7 @@ tests/support/make_razer.py), get only colors and what controls.KEPT names, and 
 are "unlit" get no colors: only what KEPT names. Where OpenRazer has such a device, it keeps it: see setup.light_nodes().
 The driver checks each device and every byte it sends, with a list of its own.
 """
+import contextlib
 import ctypes
 import errno
 import itertools
@@ -13,15 +14,18 @@ import time
 from dataclasses import replace
 from functools import partial
 
+from ...core import secrets
 from ...core.scene import BLACKWIDOW_V4, GOLIATHUS
 from ...system import setup
 from .. import products, shapes, untried, wear
 from ..base import AGAIN, TESTED, WRITTEN, Light, NotReady, first
-from ..controls import KEPT, ControlError, Controls
+from ..controls import KEPT, ControlError, Controls, near
 
 UNTRIED = {setup.UNTRIED + id[5:]: product for id, found in products.products().items() for product in found if "protocol" in product}
 
 PAUSE = .25, 5.  # seconds until the next frame after an answer that is not "done", twice as many each time, up to the second
+SEEN = 4  # seconds that an effect of its own is seen, after it was tried or stored, before the next frame
+YEAR = 1000  # changes of its own memory in a year
 BATTERY = 10, 300  # seconds until a battery is asked for its charge: after it was opened, and from one time to the next
 # REPLY_* in native/v4hid.c. 0 only says that there is no answer yet. "Asleep or busy" also stands for no answer at all.
 ANSWERS = {0: None, 2: None, 3: "Refuses the colors", 5: "Does not know these commands"}
@@ -89,15 +93,23 @@ class RazerColors(Light):
 
     def _own(self, settings):
         """For the window: the values that are known, what each can be, and the last answer to a change."""
-        return {"settings": settings, "can": self.controls.can, "told": None}
+        self.alone, saved = 0., secrets.read(self._file("light"))  # until when it runs an effect of its own, tried by the user
+        return {"settings": settings, "can": self.controls.can, "told": None, "effects": self.controls.abilities["effects"], "near": None,
+                "light": saved if saved and self.controls.rest(saved) else None}
+
+    def _file(self, name):
+        return f"{name}-{self.device.id.replace(':', '-')}.json"
 
     def _spend(self):
         """Count one change of the device's own memory before it is sent, or refuse it."""
-        file = f"settings-{self.device.id.replace(':', '-')}.json"
+        file, year = self._file("settings"), self._file("settings-year")
         try:
             if len(wear.changes(file)) >= wear.MOST:
                 raise ControlError("used up", f"Its settings were changed {wear.MOST} times today. That is the limit, as its memory wears. Go on tomorrow")
+            if len(wear.changes(year, period=365 * wear.DAY)) >= YEAR:
+                raise ControlError("used up", f"Its settings were changed {YEAR} times in a year. That is the limit, as its memory wears")
             wear.changes(file, 1)
+            wear.changes(year, 1, period=365 * wear.DAY)
         except OSError as error:
             raise ControlError("uncounted", f"Not changed, as the change could not be counted ({error.strerror or error})") from None
 
@@ -105,6 +117,9 @@ class RazerColors(Light):
         """What the window asks for, on this light's own thread, see Hub.ask(). `may`: the user was told what a change means and wants it."""
         if message.get("read") is True:
             self._answer(self.controls.request({"read": True}))
+        elif "effect" in message and (may or message.get("store") is not True):  # one that is only tried is stored nowhere
+            wanted = {key: message.get(key) for key in ("effect", "option", "colors")}
+            self._answer(self.controls.request({"id": wanted, **wanted, "store": message.get("store") is True}))
         elif may and message.get("set") in KEPT:
             self._answer(self.controls.request({"id": message["set"], "set": message["set"], "value": message.get("value"), "keep": True}))
 
@@ -115,8 +130,31 @@ class RazerColors(Light):
                 continue
             if answer["error"] != "replaced":  # the newer one gets an answer too
                 name, before = answer["id"], self._facts["told"]
-                self._know(*("dpi", "dpi_stages") if name.startswith("dpi") else (name,))  # the resolution may be that of a stage
+                if isinstance(name, dict):
+                    name = self._runs(name, answer)
+                else:
+                    self._know(*("dpi", "dpi_stages") if name.startswith("dpi") else (name,))  # the resolution may be that of a stage
                 self._facts["told"] = {"set": name, "error": answer["error"], "message": answer.get("message", ""), "count": before["count"] + 1 if before else 1}
+
+    def _runs(self, wanted, answer):
+        """The device took an effect of its own, or not. What it stores is written down here, as it can't tell. Returns "light" if it stores it, else "try"."""
+        if not answer["error"]:
+            self.alone = time.monotonic() + SEEN
+        if not answer.get("stored"):
+            return "try"
+        if not answer["error"]:
+            self._facts["light"] = {**wanted, "at": time.time()}
+            with contextlib.suppress(OSError):  # then only the window and the end of the app don't know it
+                secrets.write(self._file("light"), self._facts["light"])
+        return "light"
+
+    def _suggest(self):
+        """For the window: the effect of its own that comes near what it shows now."""
+        if self.look and self._facts["effects"] and self.look is not self.known:
+            self.known, self._facts["near"] = self.look, near(self.look, self._facts["effects"])
+
+    heard = 0.
+    known = None  # the look that the last suggestion was for
 
     def _know(self, *names):
         """Read these again."""
@@ -210,7 +248,13 @@ class RazerLight(RazerColors):
     def draw(self, frame):
         if self.controls.waiting:
             self._answer(self.controls.step())
+        self._suggest()
+        now = time.monotonic()
+        if now < self.alone:
+            return False
         self._frame(device_rows(frame) if self.device.id.startswith(BLACKWIDOW_V4.id) else frame)
+        if now >= self.heard + 1:  # what it said to the last report. That sends nothing
+            self.heard, self.state = now, ANSWERS.get(self.driver.v4_status(self.handle), "Asleep or busy")
 
 
 def find(known, options):

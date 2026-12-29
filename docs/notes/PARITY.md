@@ -88,8 +88,8 @@ Ranked for someone with a BlackWidow V4 and a Goliathus Extended on Linux. Effor
 ## Not possible, or not wise, without Razer's software
 
 - **Profiles in the keyboard's own memory.** Razer's web page can switch them [5], so the keyboard has the commands, but
-  neither OpenRazer nor OpenRGB documents them for this model. Finding them means recording Synapse on Windows. It also breaks the rule in
-  ARCHITECTURE.md that the app never writes to a device's permanent memory, because that wears out.
+  neither OpenRazer nor OpenRGB documents them for this model. Finding them means recording Synapse on Windows. One light of the device's own can be
+  stored, on a press of a button, see rule 11 in ARCHITECTURE.md.
 - **Snap Tap and similar features of the keyboard's firmware.** No published commands found.
 - **More than one color on the Goliathus Extended.** The mousepad has one light zone (OpenRazer and OpenRGB: 1x1). No
   software can change that. Effects can only change its color over time.

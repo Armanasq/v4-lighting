@@ -354,7 +354,7 @@ from pathlib import Path
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "apart", "keys", "inside", "unlit", "desk", "desk_choice", "regions", "layers", "mesh", "resolution", "resolution_room", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_work", "room_again", "room_regions", "room_simulate", "room_simulate_ways", "room_strip", "pieces", "wish", "profiles", "studio", "surprises", "following", "timing", "timing_events", "itself", "settings", "adding", "network", "ports", "supply", "adding_sizes", "network_sizes", "program", "sizes", "desk_sizes", "room_sizes", "scene_sizes", "calibration_sizes", "profile_sizes", "following_sizes", "tester_sizes", "pad_sizes", "timing_sizes")
+SECTIONS = ("looks", "apart", "keys", "inside", "alone", "unlit", "desk", "desk_choice", "regions", "layers", "mesh", "resolution", "resolution_room", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_work", "room_again", "room_regions", "room_simulate", "room_simulate_ways", "room_strip", "pieces", "wish", "profiles", "studio", "surprises", "following", "timing", "timing_events", "itself", "settings", "adding", "network", "ports", "supply", "adding_sizes", "network_sizes", "program", "sizes", "desk_sizes", "room_sizes", "scene_sizes", "calibration_sizes", "profile_sizes", "following_sizes", "tester_sizes", "pad_sizes", "timing_sizes")
 WIDE = (1100, 700), (1440, 900), (1920, 1080)
 MOST = 240 if smoke.FEW else 80  # seconds for one section
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
@@ -1594,6 +1594,75 @@ def inside():
     w.shot("inside-gear")
     card = next((i.property("text") for i in texts(w.view.contentItem()) if "Battery 50 %, charging" in str(i.property("text"))), None)
     check("fits", not wrong and card, f"cut off: {wrong}; on the card {card!r}")
+    w.quiet()
+
+
+def alone():
+    """The light that a device keeps for the time without this app, from its page to the bytes, which are by hand: 0f 02, then storage, light 05, effect.
+    The page says so before anything is stored. Trying the rainbow wave sends it once with storage 0. Only after Allow changes can it be kept: once, with storage 1 and
+    the direction and color that were chosen, and pressing again sends nothing. The page then says what is kept. The pad has it too, with fewer effects.
+    Nothing is cut off, and the keyboard alone reaches all of it."""
+    lights = Bytes()
+    display()
+    w = Window()
+    w.spin(8, lambda: lights.frame("keyboard"))
+
+    def ran(name="keyboard"):
+        """The effects of its own that it was given: storage, light, effect, option, speed, colors ..."""
+        return [r[8:20].hex() for r in smoke.reports(lights.folders[name]) if r[6:8] == b"\x0f\2" and r[10] != 8]
+
+    def heard(text):
+        return any(text in one for one, *_ in w.controls() if one)
+
+    def after(act, name="keyboard"):
+        old = len(ran(name))
+        act()
+        w.spin(3, lambda: len(ran(name)) > old)
+        w.spin(1.5)
+        return ran(name)[old:]
+
+    def choose(label, option):
+        w.reach(next(text for text, *_ in w.controls() if text and text.startswith(label + ": ")))
+        w.key("Return")
+        w.spin(.3)
+        w.click(option, last=True, seconds=.3)
+    w.click("Open BlackWidow V4", seconds=.6)
+    before, first, keep = ran(), heard("may store each change for good") and heard("What it holds now is not known"), heard("Keep in the device")
+    choose("Light without this app", "Rainbow wave")
+    choose("Way of this light", "To the left")
+    w.reach("Try it")
+    tried = after(lambda: w.key("Space"))
+    check("tries", first and not keep and not before and tried == ["000504022800000000000000"], f"says it first {first}, could keep it {keep}, before {before}, {tried}")
+    w.reach("Allow changes")
+    w.key("Space")
+    w.spin(.5)
+    w.reach("Keep in the device")
+    kept = after(lambda: w.key("Space"))
+    again = after(lambda: w.key("Space"))
+    said = heard("Rainbow wave, to the left"), w.bridge.message
+    check("keeps", kept == ["010504022800000000000000"] and not again and said[0] and "took it" in said[1], f"{kept}, again {again}, {said}")
+    choose("Light without this app", "One color")
+    its = next(i for i in w.bridge.children() if type(i).__name__ == "Inside")
+    its.setColor(0, "#0a141e")
+    w.spin(.3)
+    w.reach("Keep in the device")
+    one = after(lambda: w.key("Space"))
+    check("color", one == ["0105010000010a141e000000"] and heard("One color, #0a141e"), f"{one}")
+    wrong = []
+    for size in WIDE:
+        w.view.resize(*size)
+        w.spin(.4)
+        w.shot(f"alone-{size[0]}")
+        wrong.extend(f"{size[0]}: {item.property('text')!r}" for item in texts(w.view.contentItem()) if item.property("truncated"))
+    w.view.resize(1440, 900)
+    w.click("All gear", seconds=.6)
+    w.click("Open Goliathus Extended Chroma", seconds=.6)
+    w.reach(next(text for text, *_ in w.controls() if text and text.startswith("Light without this app: ")))
+    w.key("Return")
+    w.spin(.3)
+    pad = heard("Breathing, two colors") and not heard("Rainbow wheel")
+    w.key("Escape")
+    check("fits", not wrong and pad, f"cut off: {wrong}, the pad has its own {pad}")
     w.quiet()
 
 

@@ -26,6 +26,7 @@ from ..base import Light, NotReady
 
 COMMAND = ["pkexec", "--disable-internal-agent", str(setup.MOUSE)]
 RETRY, AFTER_FAILURE = 30, 600  # seconds until find() asks again, and after a failed change
+TRIES = 3  # failed changes to the same light, then it is left alone until another one is wanted: each may have worn its memory
 STILL, AGAIN = 2, 10  # seconds that a choice must stand still, and as long as the last change is not longer ago than AGAIN
 LOG, FOR_LOOKS = "mouse.json", wear.MOST  # when the light was changed, so many of the changes of a day may be for looks
 FULL, GONE = 3, 4  # exit codes of the program
@@ -106,7 +107,7 @@ class Mouse(Light):
     def __init__(self, usb, options):
         self.usb, self.device = usb, shapes.matrix(setup.MOUSE_ID, named(usb[0]), "mouse", 1, 1)
         self.tune(options)
-        self.told, self.wanted, self.since, self.rest = {}, None, 0., 0.
+        self.told, self.wanted, self.since, self.rest, self.failed = {}, None, 0., 0., (None, 0)
         try:
             self.power = time.monotonic() - int((usb[0] / "power/connected_duration").read_text()) / 1000
         except (OSError, ValueError):
@@ -165,7 +166,7 @@ class Mouse(Light):
             raise OSError(errno.ENODEV, os.strerror(errno.ENODEV))
         if wanted == self.now:
             self.state = None
-        elif now >= self.rest:
+        elif now >= self.rest and self.failed != (wanted, TRIES):
             made = changes()
             still = AGAIN if made and time.time() - made[-1] < AGAIN else STILL
             wait = math.ceil(self.since + still - now)
@@ -197,6 +198,7 @@ class Mouse(Light):
             if error.errno == errno.ENODEV:
                 raise
             self.now = self.now[0], ""  # it may have taken a part
+            self.failed = wanted, self.failed[1] + 1 if self.failed[0] == wanted else 1
             self.rest, self.state = time.monotonic() + AFTER_FAILURE, f"Did not take the color ({error.strerror})"
             return
         self.take(said)

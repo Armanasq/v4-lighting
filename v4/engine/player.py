@@ -8,6 +8,8 @@ import collections
 import math
 from dataclasses import replace
 
+import numpy as np
+
 from ..core import desk, looks, regions, room, scene, signals, timelines
 from ..core.color import rgb
 from ..core.keys import INSIDE
@@ -302,11 +304,8 @@ class Player:
         self.touches.extend(((*point, 0.)[:3], now) for point in self.waiting)
         self.waiting = []
         found.pop(CORNERS, None)
-        for name, copies in self.copies.items():
-            frame = bytearray(found[name])
-            for cell, source in copies:
-                frame[3 * cell:3 * cell + 3] = frame[3 * source:3 * source + 3]
-            found[name] = bytes(frame)
+        for name, sources in self.copies.items():
+            found[name] = np.frombuffer(found[name], "V3")[sources].tobytes()
         row, column = FOLLOWED
         at = 3 * (row * self.main.columns + column) if row < self.main.rows and column < self.main.columns else 0
         for name, (_, mode, _) in self.shown.items():
@@ -405,10 +404,8 @@ def taken(painted):
 
 
 def neighbors(device):
-    """[(cell, the cell to copy)] for cells without a known light, so an unknown one is not dark."""
+    """The cell whose color each cell shows: its own, or for one without a known light that of a neighbor, so an unknown one is not dark."""
     known, found = {led.row * device.columns + led.column for led in device.leds}, []
     for cell in range(device.rows * device.columns):
-        if cell not in known:
-            column = cell % device.columns
-            found.append((cell, cell - 1 if column else cell - device.columns if cell else min(known)))
-    return found
+        found.append(cell if cell in known else found[cell - 1] if cell % device.columns else found[cell - device.columns] if cell else min(known))
+    return np.array(found)

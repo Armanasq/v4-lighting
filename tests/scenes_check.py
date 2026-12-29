@@ -15,7 +15,8 @@ Criteria, written before the first run, for every scene from every point of view
               stretches lie apart on average: that turned out not to be so between two seeds either, 0.32 to 0.47. A copy that does loop must fail, see broken)
     flash     over three minutes no second with more than 3 flashes on a quarter of the keyboard (WCAG 2.3.1, the detector of
               tests/native/engine_check.py), and the engine has to smooth the picture in less than 2 % of the frames
-    cost      a frame costs at most what "water" costs on the same desk, median of 5 rounds, taken in turn
+    cost      a frame costs at most what "water" costs on the same desk and 10%, median of 5 rounds, taken in turn. The city costs the same as
+             water to within 1%, and water itself came out between 100 and 111 µs in three runs, so without the 10% chance would decide
     fits      a number pad, a panel of 8 x 32 lights, a strip alone, a single lamp, a keyboard on its side, a desk of ten devices: a valid frame that is not dark, and moves
 Known answers, by hand from the rules of the scene:
     side      the car stays where it is: its color is the strongest on the key over its middle in at least 95 % of ten minutes at noon. What stands beside the road moves to the
@@ -167,7 +168,7 @@ def cost():
                 times.append(clock() - began)
             took[name].append(1000 * float(np.median(times[60:])))
     middle = {name: float(np.median(values)) for name, values in took.items()}
-    check("cost", max(middle.values()) <= middle["water"], ", ".join(f"{name} {value:.2f} ms" for name, value in middle.items()))
+    check("cost", max(middle.values()) <= 1.1 * middle["water"], ", ".join(f"{name} {value:.2f} ms" for name, value in middle.items()))
 
 
 def grid(name, rows, columns, apart=19.05):

@@ -6,6 +6,7 @@ import ctypes.util
 import functools
 import os
 import re
+import select
 import sys
 import weakref
 
@@ -109,7 +110,8 @@ def boards(path="/proc/bus/input/devices"):
 
 
 def presses():
-    """A function giving [(LED position, keyboard as in boards(), or "" if nobody knows)] pressed since its last call."""
+    """A function giving [(LED position, keyboard as in boards(), or "" if nobody knows)] pressed since its last call. Where the system says
+    when something comes, it has wait(seconds): returns then, or after this time. Only after a call that gave nothing, as that has read all."""
     raw = raw_events()
     if raw:
         take, names = raw
@@ -120,6 +122,7 @@ def presses():
                 return []
             known, ids = names(), boards()  # now, as a keyboard may have come or gone
             return [(place, ids.get(known.get(source), "")) for place, source in down]
+        read.wait = take.wait
         return read
     held = key_reader()
     before = held()
@@ -148,7 +151,7 @@ def raw_events():
     xi.XIQueryDevice.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.POINTER(ctypes.c_int)]
     xi.XIQueryDevice.restype = ctypes.POINTER(_Info)
     xi.XIFreeDeviceInfo.argtypes = [ctypes.c_void_p]
-    x.XPending.argtypes = [ctypes.c_void_p]
+    x.XPending.argtypes = x.XConnectionNumber.argtypes = [ctypes.c_void_p]
     for function in (x.XNextEvent, x.XGetEventData, x.XFreeEventData):
         function.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
     extension, major, minor, bits = ctypes.c_int(), ctypes.c_int(2), ctypes.c_int(1), (ctypes.c_ubyte * 2)(0, 0x60)
@@ -181,5 +184,8 @@ def raw_events():
                     events.append((raw.time, X11_KEYS[raw.detail], raw.evtype == 13, raw.source))
                 x.XFreeEventData(display, ctypes.byref(event))
         return events
+    poll = select.poll()
+    poll.register(x.XConnectionNumber(display), select.POLLIN)
+    take.wait = lambda seconds: poll.poll(1000 * seconds)
     weakref.finalize(take, x.XCloseDisplay, display).atexit = False
     return take, names

@@ -33,6 +33,7 @@ QUERY, POWER, BRIGHTNESS, COLOR, MODE, SPEED, PIECES = 0x02, 0x50, 0x51, 0x52, 0
 SOLID, DYNAMIC, CUSTOM = 1, 3, 7   # modes
 SLOTS = 14     # pieces in its table, each of 0 to 150 chips and one color
 ASKS = 4
+BROKEN = 600   # seconds until a light is reached again whose connection broke after the changes of the day were used up
 LOOKS = 30     # so many of the changes that its memory takes in a day may be for colors and effects. The others are for giving it back
 USED = "Shows colors in place of its own effects today: its changes are used up"
 FAST = 60      # frames a second that we ask for; the link decides how many of them are sent
@@ -127,35 +128,48 @@ def fitted(colors, most=SLOTS, last=None):
     def kept(a, b):
         """What of the picture is left when chips a to b get their mean, as a sum of squares: the more, the better."""
         (r, g, b_), (s, h, c) = sums[a], sums[b]
-        return ((s - r) ** 2 + (h - g) ** 2 + (c - b_) ** 2) / (b - a)
+        r, g, b_ = s - r, h - g, c - b_
+        return (r * r + g * g + b_ * b_) / (b - a)
 
-    def lost(i):
-        a, at, b = borders[i - 1:i + 2]
-        return kept(a, at) + kept(at, b) - kept(a, b)
-    losses = [0, *(lost(i) for i in range(1, len(borders) - 1))]
+    def drawn(borders):
+        return [color for a, b in zip(borders, borders[1:]) for color in [tuple(round((y - x) / (b - a)) for x, y in zip(sums[a], sums[b]))] * (b - a)]
+
+    old = math.inf  # by how much the last borders are off, if they may stay
+    if last and last[-1] == len(colors) and len(last) > most // 2:
+        squares = sum(v * v for color in colors for v in color)
+        old = squares - sum(kept(a, b) for a, b in zip(last, last[1:]))
+        if old <= CLOSE * len(colors) - 1:  # they stay, whatever the search below finds. 1 less, as sums of floats are not exact
+            return drawn(last)
+
+    # Of each run, and at each border of the two runs beside it as one: what stays is not worked out again, as this takes most of the time
+    alone, joined = list(map(kept, borders, borders[1:])), [0, *map(kept, borders, borders[2:])]
+    losses = [math.inf, *(alone[i - 1] + alone[i] - joined[i] for i in range(1, len(joined)))]
     while len(borders) - 1 > most:
-        at = losses.index(min(losses[1:]), 1)
-        del borders[at], losses[at]
+        at = losses.index(min(losses))
+        alone[at - 1:at + 1] = [joined[at]]
+        del borders[at], losses[at], joined[at]
         for i in (at - 1, at):
             if 0 < i < len(losses):
-                losses[i] = lost(i)
+                joined[i] = kept(borders[i - 1], borders[i + 1])
+                losses[i] = alone[i - 1] + alone[i] - joined[i]
+    inner = range(1, len(borders) - 1)
+    fresh = set(inner)  # the borders beside which something changed since they were tried
     for _ in range(len(colors)):
-        moved = False
-        for i in range(1, len(borders) - 1):
+        for i in inner:
+            if i not in fresh:
+                continue
+            fresh.remove(i)
             a, at, b = borders[i - 1:i + 2]
-            best = max((at, at - 1, at + 1), key=lambda new: kept(a, new) + kept(new, b) if a < new < b else -1)
-            if best != at and kept(a, best) + kept(best, b) > kept(a, at) + kept(at, b) + 1e-6:
-                borders[i], moved = best, True
-        if not moved:
-            break
+            tried = [(kept(a, new), kept(new, b), new) for new in (at - 1, at + 1) if a < new < b]
+            left, right, best = max(tried, key=lambda one: one[0] + one[1], default=(0, 0, at))
+            if left + right > alone[i - 1] + alone[i] + 1e-6:
+                borders[i], alone[i - 1], alone[i] = best, left, right
+                fresh.update((i - 1, i, i + 1))
     if last is not None:
-        if last and last[-1] == len(colors) and len(last) > most // 2:
-            whole = sum(v * v for color in colors for v in color)
-            new, old = (whole - sum(kept(a, b) for a, b in zip(ends, ends[1:])) for ends in (borders, last))
-            if old <= STAY * new + CLOSE * len(colors):
-                borders = list(last)
+        if old < math.inf and old <= STAY * (squares - sum(alone)) + CLOSE * len(colors):
+            borders = list(last)
         last[:] = borders
-    return [tuple(round((y - x) / (b - a)) for x, y in zip(sums[a], sums[b])) for a, b in zip(borders, borders[1:]) for _ in range(b - a)]
+    return drawn(borders)
 
 
 def runs(colors):
@@ -294,6 +308,7 @@ class Light(NetworkLight):
     repeat = 1     # the last color comes again, confirmed
     delay = .05
     controller = played = None
+    broke = -math.inf  # when its connection broke
     counted, denied = 0., None  # when the color left that was counted last; the own effect that it can't have today
     changed = set()  # the lights that start again because the user changed something about them
 
@@ -310,6 +325,11 @@ class Light(NetworkLight):
         if self.online and not self.pieces and self.sent is not None and self.sent_at != self.counted and time.monotonic() - self.sent_at >= 1.5:
             self.counted = self.sent_at
             self.keep = None if self.spend() else 1.
+
+    def lost(self, error):
+        if self.online:
+            self.broke = time.monotonic()
+        super().lost(error)
 
     def wanted(self, now):
         """Its own effects stay too. When there were too many today, our colors come instead: they can be kept out of its memory."""
@@ -347,6 +367,10 @@ class Light(NetworkLight):
         new = self.known.frame is None
         if new and self.entry["id"] not in self.changed and len(wear.changes(self.worn.file)) >= wear.MOST:
             raise net.Refused("Keeps its light today: its changes are used up")
+        if not new and time.monotonic() < self.broke + BROKEN and len(wear.changes(self.worn.file)) >= wear.MOST:
+            error = net.Refused("Its connection breaks too often today. It keeps its light for a while, as each break wears its memory")
+            error.pause = self.broke + BROKEN - time.monotonic()
+            raise error
         self.controller = Controller(self.entry["address"], fast=not self.entry.get("gentle"))
         before = self.controller.state()
         self.measured(self.controller.took)  # not the asking again: that would plan its colors up to 0.5 s too early
@@ -360,8 +384,7 @@ class Light(NetworkLight):
         # colors). So while we light its pieces, one comes every second, and nothing that we show wears that memory out.
         self.pieces = bool(self.entry.get("pieces"))
         self.keep, self.fps = (1., FAST) if self.pieces else (None, 30)
-        if new:
-            wear.changes(self.worn.file, 1)
+        wear.changes(self.worn.file, 1)  # also when it was only lost: 2 s after the connection broke it stored what it showed
         self.changed.discard(self.entry["id"])
         return before
 

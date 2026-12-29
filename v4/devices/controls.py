@@ -8,6 +8,7 @@ The window may not use this module. It sends the service plain messages, which r
     {"id": 8, "effect": "wave", "option": 1, "colors": [], "keep": false}
     {"id": 9, "read": true}
     {"id": 10, "set": "dpi", "value": [800, 800]}
+    {"id": 11, "effect": "static", "colors": [[255, 0, 0]], "store": true}
 
 and gets one plain answer for each, from request() or a later step():
 
@@ -21,6 +22,8 @@ value survives the release of the device, until it is unplugged; otherwise relea
 
 What KEPT names may stay in the device's own memory for good, and that wears a little with each change. So
 it is sent only if it is another value, `spend` is called before, and nothing puts it back by itself.
+An effect with "store" stays there too: the device then shows it whenever no program lights it. It can't tell which one it has,
+so the same one is sent again only after the device was opened anew.
 """
 import ctypes
 import errno
@@ -45,6 +48,19 @@ ERRORS = {
     errno.EBADMSG: ("ignored", "The device agreed, but kept its old value"),
     errno.EINVAL: ("invalid", "This value is not possible"),
 }
+
+
+RAINBOWS = {"sync": "spectrum", "drift": "spectrum", "cycle": "spectrum", "wave": "wave", "radial": "wheel", "spiral": "wheel"}
+NEAR = {"breathe": "breathing_one", "heartbeat": "breathing_one", "stars": "starlight_one"}
+
+
+def near(look, effects):
+    """The effect of the device itself that comes nearest to a look, see Player.meant, as a message has it. `effects`: from abilities()."""
+    colors = [[c >> shift & 255 for shift in (16, 8, 0)] for c in look["colors"]] or [[255, 255, 255]]
+    colorful = min(max(one) - min(one) for one in zip(*colors)) > 128
+    name = (RAINBOWS if colorful else NEAR).get(look["pattern"], "static")
+    name = name if name in effects else "spectrum" if colorful else "static"
+    return {"effect": name, "option": min(1, effects[name]["options"]), "colors": colors[:effects[name]["colors"]]}
 
 
 class ControlError(Exception):
@@ -129,11 +145,13 @@ class Controls:
         driver.v4_gear.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.POINTER(ctypes.c_int)]
         driver.v4_set_gear.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.POINTER(ctypes.c_int), ctypes.c_int]
         self.waiting = {}  # {what: newest message}, so a dragged slider sends only where it is now
-        self.next = 0.     # when what KEPT names may be changed again. The driver has the same pause, but it would say so after the change was counted
+        self.stored = None  # the effect that was stored since the device was opened
+        self.next = 0.     # when what KEPT names or an effect may be stored again. The driver has the same pause, but it would say so after the change was counted
         for name in VALUES:
             getattr(driver, f"v4_{name}").argtypes = [ctypes.c_void_p]
             getattr(driver, f"v4_set_{name}").argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int]
         driver.v4_effect.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_int]
+        driver.v4_store_effect.argtypes = driver.v4_rest.argtypes = driver.v4_effect.argtypes[:5]
 
     @property
     def can(self):
@@ -164,9 +182,33 @@ class Controls:
         _checked(getattr(self.driver, f"v4_set_{name}")(self.device, value, keep))
         return value
 
+    @staticmethod
+    def _described(name, option=0, colors=()):
+        return EFFECTS.index(name), option, *[r << 16 | g << 8 | b for r, g, b in colors], *[0] * (2 - len(colors))
+
     def effect(self, name, option=0, colors=(), keep=False):
-        first, second = [r << 16 | g << 8 | b for r, g, b in colors] + [0] * (2 - len(colors))
-        _checked(self.driver.v4_effect(self.device, EFFECTS.index(name), option, first, second, keep))
+        _checked(self.driver.v4_effect(self.device, *self._described(name, option, colors), keep))
+
+    def store(self, name, option=0, colors=()):
+        """Let the device show this from now on whenever no program lights it. It is counted before it is sent, and never sent twice."""
+        wanted = self._described(name, option, colors)
+        if wanted == self.stored:
+            return
+        if time.monotonic() < self.next:
+            raise TooSoon
+        if self.spend:
+            self.spend()
+        self.next, self.stored = time.monotonic() + KEPT_PAUSE, None
+        _checked(self.driver.v4_store_effect(self.device, *wanted))
+        self.stored = wanted
+
+    def rest(self, message):
+        """Give the device this effect back at the end, as it was stored at another time. Whether that makes sense. Sends nothing."""
+        try:
+            self._understand({**message, "store": True})
+            return self.driver.v4_rest(self.device, *self._described(message["effect"], message.get("option", 0), message.get("colors", ()))) == 0
+        except (TypeError, ValueError, KeyError, AttributeError):
+            return False
 
     def read(self):
         """{name: value}, with None for what the device can't tell."""
@@ -195,10 +237,12 @@ class Controls:
         """Do what is waiting and may be sent now. Call it with every frame. Raises OSError if the device is gone."""
         answers = []
         for what, message in list(self.waiting.items()):
-            answer = {"id": message.get("id"), "error": None}
+            answer = {"id": message.get("id"), "error": None, **({"stored": True} if what == "store" else {})}
             try:
                 if what == "read":
                     answer["values"] = self.read()
+                elif what == "store":
+                    self.store(message["effect"], message.get("option", 0), message.get("colors", ()))
                 elif what == "effect":
                     self.effect(message["effect"], message.get("option", 0), message.get("colors", ()), message.get("keep", False))
                 else:
@@ -216,7 +260,7 @@ class Controls:
 
     def _understand(self, message):
         """What a message is about, or ValueError. It comes from another process, so nothing is taken for granted."""
-        if type(message.get("keep", False)) is not bool:
+        if type(message.get("keep", False)) is not bool or type(message.get("store", False)) is not bool:
             raise ValueError
         if message.get("read") is True:
             return "read"
@@ -227,7 +271,7 @@ class Controls:
                 raise ValueError
             if len(colors) != about["colors"] or not all(len(c) == 3 and all(_whole(v) and 0 <= v <= 255 for v in c) for c in colors):
                 raise ValueError
-            return "effect"
+            return "store" if message.get("store") else "effect"
         if message["set"] in self.gear:
             if message["set"] not in KEPT or not possible(message["set"], message["value"], self.gear[message["set"]]):
                 raise ValueError

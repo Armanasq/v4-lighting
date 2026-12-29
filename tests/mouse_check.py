@@ -44,6 +44,7 @@ Pass criteria, written before the first run. "Writes" are counted by the simulat
            removes it leaves only the folder of the count
 """
 
+import errno
 import json
 import os
 import re
@@ -440,6 +441,21 @@ def sparing():
         dragged = fake.sets
         check("trying", most <= 10 and last and 2 <= took <= 3.5 and dragged == 1 and second <= 10.5 and words[0] == "Follows in 2 s" and words[-2] == "Follows in 1 s" and words[-1] is None,
               f"at most {most} written; 5 s of dragging {dragged}; the next choice after {second:.1f} s; one choice after {took:.0f} s: {words[0]!r} ... {words[-2]!r}, {words[-1]}")
+
+        fake, light = fresh()  # a mouse that keeps another value than it was asked for, which the root program calls an error
+        real_ask = fake.ask
+
+        def stubborn(*arguments):
+            code, said = real_ask(*arguments)
+            if arguments[0] == "set":
+                fake.color = "010101"
+                raise OSError(errno.EIO, "Bad message")
+            return code, said
+        msi_mouse.ask = stubborn
+        show(fake, light, 0x000102, 86400, 60.)
+        given_up, why = fake.sets, light.state
+        show(fake, light, 0x000103, 3000, 30.)
+        check("stubborn", given_up == 3 and "Did not take" in why and fake.sets == 6, f"{given_up} writes in a day of one color that it does not take, {why!r}; {fake.sets} after another color")
 
         def tries(light, fake, count, color):
             before = len(fake.changes)

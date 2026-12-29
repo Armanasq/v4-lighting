@@ -103,8 +103,12 @@ class Keys:
         except RuntimeError as error:
             self.info = str(error)
             return
-        while not self.stop.wait(.005):
-            self.pressed.extend(read())
+        wait, found = getattr(read, "wait", None), []
+        while not self.stop.wait(0 if wait else .005):
+            if wait and not found:
+                wait(.2)  # and look whether to stop
+            found = read()
+            self.pressed.extend(found)
 
 
 class Analyzer:

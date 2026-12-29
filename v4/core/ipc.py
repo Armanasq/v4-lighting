@@ -107,7 +107,7 @@ def send(name, why=""):
 def receive(name):
     """True once for each time another process called send(name)."""
     try:
-        (RUNTIME / name).unlink()
+        os.unlink(f"{RUNTIME}{os.sep}{name}")  # asked many times a second, and a Path takes longer to make than this
         return True
     except OSError:
         return False
@@ -120,9 +120,14 @@ def leave(name, text):
 
 def collect(name):
     """The text left by another process, once, or None."""
-    mine = RUNTIME / f"{name}.{os.getpid()}.taken"
+    note = f"{RUNTIME}{os.sep}{name}"  # as in receive()
+    mine = f"{note}.{os.getpid()}.taken"
     try:
-        (RUNTIME / name).replace(mine)  # first: one that is left from now on is the next
+        os.replace(note, mine)  # first: one that is left from now on is the next
+    except OSError:
+        return None
+    mine = Path(mine)
+    try:
         text = mine.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
         text = None

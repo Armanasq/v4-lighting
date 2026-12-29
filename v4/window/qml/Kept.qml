@@ -6,6 +6,8 @@ Column {
     readonly property var its: I.now
     readonly property bool may: its.agreed === true
     readonly property var has: its.has || []
+    readonly property var light: its.light || null
+    readonly property bool any: has.length > 0 || light !== null
     // What is pressed here goes away, so that Tab would start at the top of the page again
     function next(item) { Qt.callLater(() => { if (item) item.forceActiveFocus(Qt.TabFocusReason) }) }
     spacing: 7; topPadding: 8; bottomPadding: 12
@@ -25,8 +27,8 @@ Column {
     Txt { height: 28; text: "Kept in the device"; size: 15; strong: true }
     Says { visible: !!root.its.charge; size: 14; color: T.text; text: root.its.charge || "" }
     Says { visible: root.its.silent === true && root.has.length > 0; text: "It has not told these yet. A wireless one may sleep: move it." }
-    Says { visible: !root.may && root.has.length > 0; text: "The device may store each change for good, also without this app, and its memory wears a little each time. So nothing is sent before you allow it, and then at most 40 changes a day." }
-    Btn { id: allow; visible: !root.may && root.has.length > 0; height: 32; size: 14; text: "Allow changes"; hint: "Change what " + root.device.name + " keeps in its own memory"; onClicked: { I.agree(true); root.next(only) } }
+    Says { visible: !root.may && root.any; text: "The device may store each change for good, also without this app, and its memory wears a little each time. So nothing is stored before you allow it, and then at most 40 changes a day." }
+    Btn { id: allow; visible: !root.may && root.any; height: 32; size: 14; text: "Allow changes"; hint: "Change what " + root.device.name + " keeps in its own memory"; onClicked: { I.agree(true); root.next(only) } }
     Line { visible: root.has.includes("dpi") && (!root.may || !root.its.dpi); label: "Resolution"; value: root.its.dpi ? root.its.dpi + " DPI" : "" }
     Field { visible: root.has.includes("dpi") && root.may && !!root.its.dpi; width: parent.width; labelWidth: 104; typed: true; label: "Resolution"; unit: "DPI"; value: root.its.dpi || ""; onEntered: t => I.setDpi(t) }
     Repeater {
@@ -63,6 +65,22 @@ Column {
             Toggle { visible: root.may && wheel.one.known; anchors.right: parent.right; y: 3; checked: wheel.one.on; say: wheel.one.label
                 onToggled: { I.setWheel(wheel.one.name, checked); checked = Qt.binding(() => wheel.one.on) } }
         }
+    }
+    Column {   // the light that it shows when no program lights it
+        visible: root.light !== null; width: root.width; spacing: 7; topPadding: 6
+        Txt { height: 24; text: "Its light without this app"; size: 14; strong: true }
+        Says { text: "Shown after you close the app, before you sign in and on another computer. " + (root.light && root.light.kept || "What it holds now is not known, as it can't tell.") }
+        Choice { width: root.width; say: "Light without this app"; value: root.light ? root.light.effect : ""; options: root.light ? root.light.effects : []; onPicked: n => I.setEffect(n) }
+        Choice { visible: !!root.light && root.light.ways.length > 0; width: root.width; say: "Way of this light"; value: root.light ? root.light.way : ""; options: root.light ? root.light.ways : []; onPicked: n => I.setWay(n) }
+        Row {
+            visible: !!root.light && root.light.colors.length > 0; spacing: 8
+            Txt { height: 30; size: 14; color: T.muted; text: root.light && root.light.colors.length > 1 ? "Colors" : "Color" }
+            Repeater { model: root.light ? root.light.colors.length : 0
+                Swatch { required property int index; above: true; color: root.light && root.light.colors[index] || "black"; say: "Color " + (index + 1) + " of this light"; onPicked: c => I.setColor(index, c) } }
+        }
+        Row { spacing: 8
+            Btn { height: 32; size: 14; text: "Try it"; hint: "Shows it for a few seconds and stores nothing"; onClicked: I.light(false) }
+            Btn { visible: root.may; height: 32; size: 14; text: "Keep in the device"; hint: "Stores it in " + root.device.name + ", once"; onClicked: I.light(true) } }
     }
     Btn { id: only; visible: root.may; height: 28; size: 13; flat: true; text: "Only show them"; hint: "Send no more changes to " + root.device.name; onClicked: { I.agree(false); root.next(allow) } }
 }
