@@ -446,7 +446,8 @@ The small pictures in the window show such an effect standing still. The protect
 ## Cooling
 
 **Cooling** on the Gear page lists every temperature and every speed of a fan or pump that Linux tells, by device, and reads them once a second while
-the page is open. The names are those of the driver. A sensor that is gone, that says it is at fault or that gives a number that can't be true shows
+the page is open. What is known, such as the processor or an SSD, is
+named in words, with the name of the driver beside it. A sensor that is gone, that says it is at fault or that gives a number that can't be true shows
 **no reading**. Speeds are only read, never set. An effect can follow each of these values, under **Follows**. `python3 v4lighting.py --sensors`
 prints them. Coolers that Linux has no driver for are not listed. On Windows this isn't available yet.
 

@@ -161,7 +161,7 @@ def command():
 
 @part
 def page():
-    """The page Cooling, off screen. It shows every value by device and follows a file that changes within 2 s. A value whose file is gone says "no
+    """The page Cooling, off screen. It shows every value by device, with the processor first and in words beside the name of its chip, and follows a file that changes within 2 s. A value whose file is gone says "no
     reading", not the old number. It reads about once a second while it is seen and not at all on another page. A signal of the chip is in the list of
     what an effect can follow. As on Windows, it says that this isn't available there, and reads nothing."""
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
@@ -217,8 +217,8 @@ def page():
     view.rootObject().setProperty("place", "cooling")
     spin(1.5)
     windows = [text for text in texts() if "Windows" in text]
-    good = (all(text in first for text in ("coretemp", "Package id 0", "45.0 °C", "no reading", "kraken", "Pump speed", "2450 rpm")) and 3 <= times <= 5
-            and "61.5 °C" in second and "2450 rpm" not in second and second.count("no reading") == 2 and listed == ["kraken: Pump speed", "coretemp: Package id 0", "coretemp: Core 0"]  # by where they sit: pci before platform
+    good = (all(text in first for text in ("Processor (coretemp)", "Whole processor", "45.0 °C", "no reading", "kraken", "Pump speed", "2450 rpm")) and 3 <= times <= 5
+            and first.index("Processor (coretemp)") < first.index("kraken") and "61.5 °C" in second and "2450 rpm" not in second and second.count("no reading") == 2 and listed == ["kraken: Pump speed", "Processor (coretemp): Whole processor", "Processor (coretemp): Core 0"]  # by where they sit: pci before platform
             and not elsewhere and not asked and len(windows) == 1 and "available on Windows yet" in windows[0] and not problems)
     view.setSource(QtCore.QUrl())
     return good, f"read {times} times in 3.2 s, {elsewhere} elsewhere, {listed}, shown {[t for t in second if 'rpm' in t or '°C' in t or t == 'no reading']}, {windows} {problems[:3]}"

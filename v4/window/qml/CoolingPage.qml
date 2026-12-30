@@ -17,7 +17,7 @@ Item {
     }
     Scroll {
         visible: H.able
-        x: 24; y: 176; width: Math.min(root.width - 34, 774); height: root.height - y - 24
+        x: 24; y: 156; width: Math.min(root.width - 34, 1214); height: root.height - y - 24
         contentHeight: page.implicitHeight + 16
         Column {
             id: page
@@ -29,17 +29,21 @@ Item {
                     required property int index
                     readonly property var one: H.devices[index] || {title: "", rows: []}
                     title: one.title
-                    Repeater {
+                    Grid {
+                      id: table
+                      width: parent.width; columns: width > 700 ? 2 : 1; columnSpacing: 48; bottomPadding: 6
+                      Repeater {
                         model: group.one.rows.length
                         Item {
                             id: line
                             required property int index
                             readonly property var said: group.one.rows[index] || {label: "", value: "", known: false}
-                            width: parent.width; height: 30
+                            width: (table.width - table.columnSpacing * (table.columns - 1)) / table.columns; height: 30
                             Accessible.role: Accessible.StaticText; Accessible.name: said.label + ": " + said.value
                             Txt { width: parent.width - 150; height: parent.height; text: line.said.label }
                             Txt { anchors.right: parent.right; width: 140; height: parent.height; horizontalAlignment: Text.AlignRight; text: line.said.value; strong: line.said.known; color: line.said.known ? T.text : T.muted }
                         }
+                      }
                     }
                 }
             }
