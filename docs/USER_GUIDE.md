@@ -362,6 +362,29 @@ Keyboards and strips show them best. A mousepad of one light only says that the 
 keyboard can take about 30 pictures a second, so the light is a little behind the pointer. Only the place of the pointer is read, and only while such an effect
 shows: see [Privacy](SAFETY.md#privacy).
 
+### Wonders
+
+In these the whole place plays one piece: the wall behind the desk, the light around the monitor, the floor and the keys. They look best with a strip on the rear edge of the desk and one
+behind the monitor, in a dark room. They run with a keyboard alone too. First tell the app on the Desk page where your strips are.
+
+**Sea on the Wall.** The sea rises behind the desk until your monitor stands in it. The keyboard is the beach.
+
+- Each press throws up a wave at its key. It runs under the monitor and comes back from the end of the desk. Fast typing makes a storm. When you stop, the sea calms down in two minutes and becomes a mirror.
+- Lock the computer and the sea runs off the desk and is gone. Unlock it and it rises again. On Linux this needs a desktop that tells the system about the lock, as GNOME and KDE do.
+- *Sky*: as outside by the clock of the computer, or sunrise, day, sunset or moonlight. By moonlight the water glows where you touch it. *Height of the swell* and *Press strength* say how rough it is.
+- The colors are, in this order, the deep water, the shallow water, the foam and the glow at night.
+
+**Drums in the Wall.** Kick, snare and hat each have a place in the wall. They walk slowly along it, and between the beats it is dark. A strip shows a color about a tenth of a second late, so
+the app learns the pattern of the drums and sends the light before the drum falls. That works for music with a steady beat whose drums come back bar after bar, such as much of house, techno and pop,
+from about the third bar on. It does not work for music that speeds up and slows down, for free playing and for speech: then the drums only glow softly, after they were heard.
+Use loudspeakers; Bluetooth headphones are late themselves. *Background* is the color between the beats.
+
+**The Color Nobody Sent.** A piece of one minute that your eyes play. Open its settings and press **Begin the minute**: a dark page opens on your largest screen. Look at the dot and at nothing
+else. The page tells you afterwards what was really sent. The light changes slowly and does not flash, and Escape ends it at any time.
+
+- If you saw nothing, change *Brightness of the gray* a little. It works only if the gray is as bright as the violet, and that differs between strips.
+- Not everybody sees it, and people who see colors differently may see something else.
+
 ### Lights that go on where the screen ends
 
 **Screen** lets your lights show what is at the edge of your screen. A strip behind the monitor lights the wall in the colors of the picture next to it, and lights farther away

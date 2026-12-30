@@ -89,7 +89,7 @@ class Screen:
     def _run(self, stop):
         while not stop.is_set():
             try:
-                with contextlib.closing(self.reader()) as read, _Lock() as lock:
+                with contextlib.closing(self.reader()) as read, Lock() as lock:
                     self._tell(stop, None, "")
                     self._follow(stop, read, lock)
             except RuntimeError as error:
@@ -119,7 +119,7 @@ class Screen:
             stop.wait(max(0., begun + FASTEST - time.monotonic()))
 
 
-class _Lock:
+class Lock:
     """Whether the screen is locked. logind says so for GNOME, KDE and others: `gdbus` waits for that and costs nothing meanwhile. Where nobody says it
     the lock screen counts as any other picture."""
     def __init__(self):

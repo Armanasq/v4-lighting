@@ -12,6 +12,8 @@ Pass criterion, written before the first run. REST is .2 s, so at most 5 steps a
     never    with rests as well as without, the light waits at most .5 s from one frame to the next: a quarter of what a strip needs to store it
     off      switched off: at most 6 steps in a second, and on again within .15 s
     named    (added on 31 December 2026) no view shows a light that was connected just now before the message with its name is out
+    begins   The Color Nobody Sent rests until its page asks for it: a step within .1 s, and the piece runs. Asked to end, it rests again
+    locks    the lock of the screen is listened to only while a pattern shows that answers it, the sea. A sea at rest is told of it within .15 s
     held     a profile that keys switch, and the interfaces for programs and games, get no rest: they are asked in each step
 """
 import logging
@@ -62,10 +64,10 @@ loop.focus.watch, loop.inputs.idle_reader = (lambda: (lambda: "", None)), lambda
 store = Store()
 
 
-def look(colors, seconds=2):
+def look(colors, seconds=2, pattern="sync"):
     with store.edit("calm", chosen=True) as data:
         item = next(one for one in data["looks"] if one["name"] == "Synced Rainbow")
-        item["layers"] = [{**item["layers"][0], "pattern": "sync", "colors": colors, "seconds": seconds}]
+        item["layers"] = [{**item["layers"][0], "pattern": pattern, "colors": colors, "seconds": seconds}]
         data["showing"].update(look="Synced Rainbow", off=False)
 
 
@@ -156,6 +158,44 @@ for lamp in late:
     time.sleep(.15)
 check("named", names >= {lamp.device.id for lamp in late} and not nameless, f"{len(names)} lights named, {len(nameless)} views with one that has no name yet")
 time.sleep(1.1)
+def show():
+    return next((one for engine in service.engine.engines.values() for _, one in engine._made.values()), None)
+
+
+class Lock:
+    on, open = False, 0
+
+    def __enter__(self):
+        Lock.open += 1
+        return self
+
+    def __exit__(self, *_):
+        Lock.open -= 1
+
+
+loop.screen.Lock = Lock
+look([0xD21EFF], 1.3, "unsent")
+time.sleep(loop.CALM + 2.5)
+quiet = rate()
+begun = after(lambda: ipc.leave("wonder", '{"pattern": "unsent", "begin": true}'), lambda: show().began is not None)
+time.sleep(.3)
+running = rate()
+ipc.leave("wonder", '{"pattern": "unsent", "begin": false}')
+time.sleep(loop.CALM + 2.5)
+ended = rate()
+check("begins", quiet <= 6 and begun <= .1 and running >= 50 and ended <= 6, f"{quiet:.0f} steps a second, begun after {begun * 1000:.0f} ms, then {running:.0f}, and {ended:.0f} when it ended")
+before = Lock.open
+look([0x0032C8], 1, "sea")
+time.sleep(.5)
+sea, during = show(), Lock.open
+sea.clock, sea.wind = 100., 0.
+time.sleep(loop.CALM + 2.5)
+quiet = rate()
+told = after(lambda: setattr(Lock, "on", True), lambda: sea.phase)
+Lock.on = False
+look([0x006CB3])
+time.sleep(.5)
+check("locks", (before, during, Lock.open) == (0, 1, 0) and quiet <= 6 and told <= .15, f"listeners {before}, {during}, {Lock.open}; the sea rests with {quiet:.0f} steps a second and is told after {told * 1000:.0f} ms")
 
 rests = {}
 for name, holder, key in (("programs", service.programs, "over"), ("games", service.games, "over"), ("keys", service, "held")):

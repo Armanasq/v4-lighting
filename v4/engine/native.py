@@ -292,7 +292,7 @@ def patterns():
         name = p.name.decode()
         reacts = ("", "keys", "sound", "pointer", "screen")[p.reacts & 15]
         found[name] = Pattern(len(found), name, p.label.decode(), p.about.decode(), reacts,
-                              ("unused", "loop", "ramp", "any")[p.palette], tuple(p.colors[:p.count]), parameters, ("keys",) if p.reacts & 16 else (reacts,) if reacts else ())
+                              ("unused", "loop", "ramp", "any")[p.palette], tuple(p.colors[:p.count]), parameters, (*((reacts,) if reacts else ()), *(("keys",) if p.reacts & 16 else ())))
     return found
 
 
@@ -319,7 +319,7 @@ class Engine:
         self._lib, self.devices, self._slots, self._together, self.led = library(), [], [None] * layers, [], False
         self._pictures, self._played, self._moment = {}, {}, None  # {slot: (the layer's name in _slots, its "picture")}, {that name: [seconds, turns]}
         self._screens, self._seen, self._stands, self._watching = {}, None, None, {}  # {slot: the settings of its Screen pattern}, what see() was given, {slot: Watching}
-        self._made, self.locked = {}, False  # {slot: (pattern, its Show)}, see made.py. locked: whether the screen is, which some of them answer
+        self._made, self.locked, self.real = {}, False, False  # {slot: (pattern, its Show)}, see made.py. locked: whether the screen is, which some of them answer. real: see made.Base
         self._engine = self._lib.v4e_create(layers)
         if not self._engine:
             raise MemoryError("There is not enough memory for the lighting engine")
@@ -428,6 +428,19 @@ class Engine:
     def point(self, place, now):
         """The mouse pointer is at (x, y), 0 to 1 over all screens together, or None if nobody knows."""
         self._lib.v4e_pointer(self._engine, *(place or (math.nan, math.nan)), now)
+        for _, show in self._made.values():
+            show.point(place, now)
+
+    def hands(self, idle, now):
+        """Seconds without a key or the mouse, for the patterns of made.py."""
+        for _, show in self._made.values():
+            show.hands(idle, now)
+
+    def ask(self, message):
+        """What the user asks one of them for, {"pattern": its name, ...}."""
+        for (_, pattern), show in self._made.values():
+            if pattern == message.get("pattern"):
+                show.ask(message)
 
     def see(self, seen, stands):
         """What the screens show: system.screen.Seen, or None if nobody knows. `stands` gives where they stand for a choice of them, as ambient.placed() does."""
@@ -513,11 +526,12 @@ class Engine:
         if screens != self._screens:
             self._watching = {slot: one for slot, one in self._watching.items() if screens.get(slot) == self._screens.get(slot)}
             self._screens = screens
-        before, self._made = self._made, {}
+        shows, self._made = self._made, {}
         for raw, name, layer in zip(self._looks, names, layers):
             if layer["pattern"] in made.SHOWS:
-                pattern, old = known[layer["pattern"]], before.get(raw.slot, ("", None))
+                pattern, old = known[layer["pattern"]], shows.get(raw.slot, ("", None))
                 show = old[1] if old[0] == (name, layer["pattern"]) else made.show(layer["pattern"], self.stage())
+                show.real = self.real
                 show.tell({p.name: min(max(_number(layer.get(p.name), p.default), p.low), p.high) for p in pattern.parameters.values()}, layer.get("colors") or pattern.colors, _number(look.get("tempo"), 1.))
                 self._made[raw.slot] = (name, layer["pattern"]), show
         self._played = {name: played for name, played in self._played.items() if name in names}

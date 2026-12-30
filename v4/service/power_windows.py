@@ -1,10 +1,10 @@
 """Tells the service what Windows is about to do: sleep, end the session, or show another user.
 
-    watch(leave, back, switched, ended)
+    watch(leave, back, switched, ended, locked)
 
 leave() before the computer sleeps or the session ends, and Windows waits for it for a few seconds; back() after it woke.
 switched(True) when this user's session leaves the screen (another user signs in without this one signing out) and switched(False)
-when it is back: the lights belong to whoever is at the computer. ended() when the user signs out or the computer shuts down.
+when it is back: the lights belong to whoever is at the computer. ended() when the user signs out or the computer shuts down. locked(True) when the computer is locked, and locked(False) when it is open again.
 """
 import ctypes
 import logging
@@ -13,10 +13,10 @@ import threading
 
 QUERYENDSESSION, ENDSESSION, POWERBROADCAST, SESSIONCHANGE = 0x11, 0x16, 0x218, 0x2B1
 SUSPEND, RESUME, RESUME_AUTOMATIC = 4, 7, 18
-CONSOLE_CONNECT, CONSOLE_DISCONNECT, REMOTE_CONNECT, REMOTE_DISCONNECT = 1, 2, 3, 4
+CONSOLE_CONNECT, CONSOLE_DISCONNECT, REMOTE_CONNECT, REMOTE_DISCONNECT, LOCK, UNLOCK = 1, 2, 3, 4, 7, 8
 
 
-def handle(message, wparam, leave, back, switched, ended):
+def handle(message, wparam, leave, back, switched, ended, locked=lambda on: None):
     """What one window message means. Returns the answer to it, or None for Windows to answer."""
     if message == QUERYENDSESSION:
         return 1  # nothing here has a reason to hold the computer up
@@ -36,6 +36,8 @@ def handle(message, wparam, leave, back, switched, ended):
             switched(True)
         elif wparam in (CONSOLE_CONNECT, REMOTE_CONNECT):
             switched(False)
+        elif wparam in (LOCK, UNLOCK):
+            locked(wparam == LOCK)
         return 0
     return None
 
@@ -83,14 +85,14 @@ def _listen(actions):
         user.DispatchMessageW(ctypes.byref(message))
 
 
-def watch(leave, back, switched, ended):
+def watch(leave, back, switched, ended, locked):
     """Listen on a thread of its own. Returns the thread, or None where there is no Windows."""
     if sys.platform != "win32":
         return None
 
     def work():
         try:
-            _listen((leave, back, switched, ended))
+            _listen((leave, back, switched, ended, locked))
         except OSError as error:
             logging.warning("Sleep and user changes are not noticed: %s", error)
     thread = threading.Thread(target=work, name="power", daemon=True)

@@ -35,6 +35,7 @@ class Player:
         self.leader = None
         self.touches = collections.deque(maxlen=8)  # the latest: ((x, y, z) in mm from the middle of the desk's top, when)
         self.runs, self.happened, self.last = {}, [], math.inf  # runs: {(name of a look, id of a layer): timelines.Run}. happened: events since the last frame
+        self.locked = False  # whether the screen is, as the service says
         self.afresh = False  # another look starts without the engine's own fade, as service/change.py moves it over the desk
 
     def arrange(self, data, devices, leads, app="", net="", by=""):
@@ -84,6 +85,7 @@ class Player:
         for key, where in wanted.items():
             if key not in self.engines:
                 self.engines[key] = native.Engine(*where)
+                self.engines[key].real = True
             elif where != stage[key]:
                 self.engines[key].arrange(*where)
         self.keys = {device.id: self.keys_of(device) for device in devices if device.kind == "keyboard" or device is self.main}
@@ -211,6 +213,16 @@ class Player:
         """A program says that something happened."""
         self.happened.append(("name", name))
 
+    @property
+    def locks(self):
+        """Whether something that shows answers when the screen is locked."""
+        return any(show.locks for engine in self.engines.values() for _, show in engine._made.values())
+
+    def ask(self, message):
+        """What the page of an effect asks for, see engine/made.py."""
+        for engine in self.engines.values():
+            engine.ask(message)
+
     def play(self, passed, idle, readings):
         """Let the timelines go on."""
         for key, (look, layer) in self.timed.items():
@@ -308,9 +320,11 @@ class Player:
                 engine.point(seen[0], now)
             if key in self.watching:
                 engine.see(screen() if screen else None, self.standing)
+            engine.hands(idle, now)
             look = self.drawn[key][1]
             if self.timed and key not in self.plain:
                 look = self.played(key, look, readings)
+            engine.locked = self.locked
             found.update(engine.render(look, now, leader=self.leader))
         self.touches.extend(((*point, 0.)[:3], now) for point in self.waiting)
         self.waiting = []

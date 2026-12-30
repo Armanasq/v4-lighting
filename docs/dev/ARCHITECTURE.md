@@ -74,6 +74,9 @@ tests/
   structure_check.py the rules below
   steelseries_check.py  the laptop's keyboard and rear lights, against simulated ones
   mouse_check.py     the M99 Pro mouse from the look down to the bytes, against a simulated one
+  sea_check.py       the sea on the wall: its waves, how it drains and what 13 areas show of it, against numbers worked out by hand
+  drummer_check.py   the drums in the wall: whether the light strikes with drums whose moments are known, and is silent where no beat can be foreseen
+  unsent_check.py    the color nobody sent: what the lamps send in that minute, what a model of the eye makes of it, and its page
   fields_check.py    the simulated swell, chemical waves and marbles against published results and conservation laws
   calibration_check.py  what was measured on a device: the tapping, the file, the delay and the brightness
   following_check.py    all lights keep to the rainbow that the mouse runs by itself, over an hour and after a restart
@@ -133,6 +136,8 @@ A layer with the pattern `picture` names a file in `pictures/` beside `looks.jso
 160 pixels, 96 for an animation, in sRGB. `looks.json` is written at every step of a drag and kept 200 steps back, so it only holds the name. An exported
 profile carries the files as text under `pictures`, which earlier versions leave out. They keep a picture layer as it is and show nothing for it.
 `engine/native.py` gives the C engine one color and one share of cover for each light and picture, `v4e_picture()`, and all else is as for any effect: mixing, fades and the limit for flashing.
+
+Patterns that must know what a light is and where it shines are worked out in Python, `engine/made.py`: the wonders `sea.py`, `drummer.py` and `unsent.py`. They use the same `v4e_picture()`. A module is loaded when its pattern first shows, and its state is gone when it does not. The service listens to the lock of the screen only while one of them asks for it (`locks`), and passes on what the page of an effect asks for (the note `wonder`). `tests/support/chair.py` draws what a person behind the desk would see of any profile, with the limits of the real strips.
 
 ## Signals
 

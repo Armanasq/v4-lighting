@@ -119,6 +119,7 @@ class Service:
         self.measured, self.stamp = calibration.load(), calibration.stamp()
         self.idle = inputs.idle_reader()
         self.pointer, self.screen = pointer.Pointer(), screen.Screen()
+        self.lock, self.shut = None, False  # who says whether the screen is locked, only while a pattern asks, and what Windows says by itself
         self.sensors, self.readings, self.lit = sensors.Sensors(), {}, frozenset()  # lit: the ids of the lights that the hub has
         self.programs = programs.Programs(lambda: ([device for device in self.devices if device.id in self.lit], self.single, self.data, self.readings))
         self.games = games.Games()
@@ -235,6 +236,16 @@ class Service:
         if isinstance(id, str):
             may = id in chosen(self.data.get("lights", {}), "stores")
             self.hub.ask(id, lambda light: getattr(light, "adjust", lambda *_: None)(message, may))
+
+    def wonder(self):
+        """Pass on what the page of an effect asks for, see engine/made.py."""
+        text = self.note("wonder")
+        try:
+            message = json.loads(text) if text else None
+        except (ValueError, RecursionError):
+            message = None
+        if isinstance(message, dict):
+            self.engine.ask(message)
 
     def trying(self, kind, now):
         """What the user tries now for {"device": id, kind: a number}, or {}."""
@@ -381,7 +392,18 @@ class Service:
             self.notified = True
             setup.notify(f"{self.status}. Open V4 Lighting to fix it.")
 
+    def watch_lock(self, on):
+        if on and not self.lock:
+            self.lock = screen.Lock().__enter__()
+        elif not on and self.lock:
+            self.lock.__exit__()
+            self.lock = None
+
+    def locked(self):
+        return bool(self.shut or self.lock and self.lock.on)
+
     def release(self):
+        self.watch_lock(False)
         self.pointer.close()
         self.screen.close()
         if self.hub:
@@ -478,13 +500,14 @@ class Service:
         off, spreads = self.engine.off and not testing, self.data["change"]["spread"]
         if off and not (self.hub and spreads):
             self.release()
-            ipc.collect("identify"), ipc.collect(calibration.REQUEST), ipc.collect("adjust")  # nothing lights up now, and later it would come as a surprise
+            ipc.collect("identify"), ipc.collect(calibration.REQUEST), ipc.collect("adjust"), ipc.collect("wonder")  # nothing lights up now, and later it would come as a surprise
             self.live.publish({**frame, "status": "Released"})
             return self.calm()
         self.connect()
         self.show_net(now)
         self.listen(now)
         self.adjust()
+        self.wonder()
         sound = self.engine.sources.get("sound")
         if not sound or sound.peak:
             self.heard = now
@@ -505,6 +528,8 @@ class Service:
             self.show_points()
         frame.update(asleep=self.asleep, devices=self.hub.facts(), lights=lights, testing=testing)
         follows = self.keep_step(now, lights)
+        self.watch_lock(self.engine.locks)
+        self.engine.locked = self.locked()
         frames = self.engine.frames(now, idle, self.readings, self.programs.painted(now), None if self.asleep else lambda: self.pointer.read(now), lambda: self.screen.seen)
         pointed = bool(self.engine.pointed) and not self.asleep
         if not pointed:
@@ -589,7 +614,7 @@ class Service:
             except OSError:
                 return 0
         keys = self.engine and self.engine.sources.get("keys")
-        return changed(ipc.RUNTIME), changed(self.store.path), bool(keys and keys.pressed), self.live.watched(), self.screen.seen and self.screen.seen.number
+        return changed(ipc.RUNTIME), changed(self.store.path), bool(keys and keys.pressed), self.live.watched(), self.screen.seen and self.screen.seen.number, self.locked()
 
     def rest(self, seconds, before):
         """Wait, but no longer than until there is other news than `before`, or somebody comes back to the computer. It looks 20 times a second,
@@ -617,7 +642,7 @@ class Service:
         if sleep.ours():
             sleep.watch(self.leave, self.back)
         if sleep.ours() or sys.platform == "win32" and not ipc.INSTANCE:  # a check does not listen to the real computer
-            power_windows.watch(self.leave, self.back, self.switched, lambda: ENDED.append(True))
+            power_windows.watch(self.leave, self.back, self.switched, lambda: ENDED.append(True), lambda on: setattr(self, "shut", on))
             threading.Thread(target=self.charge, daemon=True).start()
         if not ipc.INSTANCE:  # a check shows no icon on the real desktop
             self.tray = tray.Tray()

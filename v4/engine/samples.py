@@ -29,6 +29,14 @@ def _told(about, sample):
 
 
 SAMPLES = [
+    _told("The sea stands on your wall, with the monitor in it. Each press throws up a wave at its key. Type fast and a storm comes. Lock the computer and it all runs off the desk and is gone.",
+          _sample("Wonders", "Sea on the Wall", "sea")),
+    _told("The same sea at night under the moon. Leave it alone and it becomes a mirror. Touch a key and it glows, as the living light in warm seas does.",
+          _sample("Wonders", "Sea by Moonlight", "sea", sky=4, swell=.7)),
+    _told("Kick, snare and hat stand behind the wall. Each comes out when it is struck, on the beat and not after it. For music with a steady beat, through speakers.",
+          _sample("Wonders", "Drums in the Wall", "drummer")),
+    _told("One minute, begun by you. A green light runs round your monitor that no lamp sends, and then half the wall is greener than a lamp can be. Your eye makes both.",
+          _sample("Wonders", "The Color Nobody Sent", "unsent")),
     _told("Your screen goes on over the lights. A strip behind a monitor shows on the wall what is at the edge of the picture, and lights farther away glow in its colors.",
           {**_sample("Screen", "Beyond the Screen", "screen"), "whole_desk": True}),
     _sample("Classic", "Synced Rainbow", "sync", colors=[0xFF0000, 0xFFFF00, 0x00FF00, 0x00FFFF, 0x0000FF, 0xFF00FF],

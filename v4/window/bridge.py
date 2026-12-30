@@ -46,7 +46,7 @@ SELECTIONS = {"Movement": ("W A S D", ["W", "A", "S", "D"]), "Arrows": ("Arrows"
 WHITE, LAMP = [0xFFFFFF], 0xFFDF9E
 # How the effects are sorted where one is picked. What is in none of them comes last, see effects()
 GROUPS = {
-    "Wonders": (),  # those of engine/made.py: the whole place plays one piece
+    "Wonders": ("sea", "drummer", "unsent"),  # those of engine/made.py: the whole place plays one piece
     "Colors": (STILL, "sync", "gradient", "picture", "screen", "drift", "cycle", "steps", "fixed"),
     "Movement": ("wave", "radial", "spiral", "plasma", "wipe", "checker", "breathe", "heartbeat", "scanner", "comets", "radar", "helix", "traffic"),
     "Made for strips": ("line", "turning", "level", "typed", "runners", "meet", "fill", "stack", "grower", "parts", "crossing", "timer"),
@@ -878,6 +878,16 @@ class Bridge(QObject):
         data, frame = self.store.data, self.frame or {}
         return looks.shown({**data, "showing": {**data["showing"], "off": False}} if on else data, list(self.devices), frame.get("rule", ""), self._main(), frame.get("by", ""))
 
+    @Slot(str, result=bool)
+    def plays(self, pattern):
+        """Whether a light shows it now."""
+        return any(layer["pattern"] == pattern and layer.get("on", True) for look, *_ in self._shown().values() if look for layer in look["layers"])
+
+    @Slot(str, "QVariantMap")
+    def wonder(self, pattern, message):
+        """Ask something of a pattern of engine/made.py, see there."""
+        ipc.leave("wonder", json.dumps({**message, "pattern": pattern}))
+
     def _look(self):
         """The look that the page now open is about."""
         shown = self._shown(on=True).get(self.device, (None,))[0] if self.device else None
@@ -1302,10 +1312,10 @@ class Bridge(QObject):
 
     @Property("QVariantList", constant=True)
     def effects(self):
-        """Every effect to pick. Not "follow": it needs a light to follow, which can't be picked yet."""
+        """Every effect to pick. Not "follow": it needs a light to follow, which can't be picked yet. The wonders lie together, whatever they react to."""
         place = {name: (number, i, group) for number, (group, names) in enumerate(GROUPS.items()) for i, name in enumerate(names)}
         found = [{"name": STILL, "label": "One color", "about": STILL_ABOUT, "reacts": "", "keys": False}] + [
-            {"name": p.name, "label": p.label, "about": p.about, "reacts": p.reacts, "keys": "keys" in p.hears}
+            {"name": p.name, "label": p.label, "about": p.about, "reacts": "" if p.name in GROUPS["Wonders"] else p.reacts, "keys": "keys" in p.hears}
             for p in native.patterns().values() if p.name != "follow"]
         found.sort(key=lambda e: place.get(e["name"], (len(GROUPS),))[:2])  # which keeps the order of the others
         return [{**e, "what": "effect/" + e["name"], "group": place[e["name"]][2] if e["name"] in place else SHELVES.get(e["reacts"], "More")} for e in found]

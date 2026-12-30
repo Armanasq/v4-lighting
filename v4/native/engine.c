@@ -1958,6 +1958,8 @@ static const struct v4e_parameter PARAMETERS[V4E_PARAMETERS] = {
     [V4E_MINUTES] = {"minutes", "Time", "min", V4E_WHOLE},
     [V4E_PRESSES] = {"presses", "Keys until it is full", "", V4E_WHOLE},
     [V4E_EASE] = {"ease", "Time for a sudden change", "s", V4E_NUMBER},
+    [V4E_BALANCE] = {"balance", "Brightness of the gray", "", V4E_NUMBER},  /* against the color beside it */
+    [V4E_SKY] = {"sky", "Sky", "As outside|Sunrise|Day|Sunset|Moonlight", V4E_CHOICE},
 };
 
 /* Order is the pattern's number while running. Save names, not numbers. */
@@ -2146,6 +2148,13 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
       {DESK, SCALE(40, 600, 150), R(DECAY, 1, 120, 11), BACKGROUND(0x00040F), SEED}}, frost, 0},
     {{"paint", "Paint", "The pointer is a brush. Its color changes along the way, and what it painted slowly fades.", V4E_TO_POINTER, V4E_LOOP,
       COLORS(0xFF0050, 0xFFB400, 0x00DC78, 0x0064FF, 0xC800FF), {DESK, SCALE(30, 600, 95), PART(SOFTNESS, .6), R(DECAY, 1, 120, 9), BACKGROUND(0)}}, paint_, 0},
+    /* Worked out in Python, see engine/made.py */
+    {{"sea", "Sea on the Wall", "A sea stands on the wall behind the desk, with your monitor in it. Each press throws up a wave where you press.", V4E_AND_KEYS, V4E_ANY,
+      COLORS(0x0032C8, 0x00C8D2, 0xE6FFFA, 0x14DCFF), {R(SKY, 0, 4, 3), R(SWELL, .2, 2, 1), R(STRENGTH, 0, 3, 1)}}, picture, ENDLESS},
+    {{"drummer", "Drums in the Wall", "Each drum of the song has a place in the wall, comes out when it is struck and sinks back. The light knows the beat before it falls.", V4E_TO_SOUND, V4E_ANY,
+      COLORS(0xFF2D00, 0x2896FF, 0xFFD28C), {SCALE(60, 220, 100), BACKGROUND(0)}}, picture, ENDLESS},
+    {{"unsent", "The Color Nobody Sent", "A piece of one minute that your eyes play themselves. Begin it with the button, and look at the dot.", 0, V4E_UNUSED,
+      COLORS(0xD21EFF), {R(BALANCE, .5, 1.6, 1), SECONDS(1, 4, 1.3)}}, picture, ENDLESS},
     {{"screen", "Screen", "Your screen goes on over the lights: each shows what is on the edge next to it.", V4E_TO_SCREEN, V4E_UNUSED, COLORS(0xFFFFFF),
       {R(SHOWS, 0, 4, 0), R(DEPTH, .02, 1, .05), PART(SMOOTH, .3), R(VIVID, 0, 2, 1), PART(GLOW, 0), R(EASE, 0, 5, 0)}}, picture, ENDLESS},
     {{"day", "One Day", "The sun rises at the left end of the desk, passes over the monitor and sets at the right. Then the stars come out.", 0, V4E_UNUSED, COLORS(0xFFFFFF),

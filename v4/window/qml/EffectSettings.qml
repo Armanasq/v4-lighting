@@ -26,6 +26,8 @@ Item {
                 Btn { height: 34; size: 14; primary: J.one.sample || J.one.missing || false; sign: "image"; iconSize: 15; enabled: !J.busy; text: J.busy ? "Reading" : "Choose a picture"; hint: "PNG, JPEG, SVG or an animated GIF"; onClicked: window.choosePicture("other") }
                 Btn { visible: J.onDesk; height: 34; size: 14; sign: "move"; iconSize: 15; text: "Place it"; hint: "Move, size and turn it on the desk"; onClicked: { window.go("desk"); G.setTab("pictures") } }
             }
+            Btn { visible: how.shown.pattern === "unsent"; height: 34; size: 14; primary: true; text: "Begin the minute"; hint: "Opens a dark page on your largest screen"; onClicked: minute.active = true
+                Loader { id: minute; active: false; sourceComponent: Minute { onDone: minute.active = false } } }
             Item { width: 1; height: 2 }
             Repeater { model: how.shown.parameters.length; Param { required property int index; info: how.shown.parameters[index] || info; width: settings.width } }
             Item { width: parent.width; height: 50

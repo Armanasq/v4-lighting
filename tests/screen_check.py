@@ -260,7 +260,7 @@ def windows():
 
         def close(self):
             asked.append("closed")
-    with mock.patch.object(screen, "_Lock", lambda: contextlib.nullcontext(mock.Mock(on=False))):
+    with mock.patch.object(screen, "Lock", lambda: contextlib.nullcontext(mock.Mock(on=False))):
         one = screen.Screen(lambda: screen._copying(Gdi()))
         one.want(True)
         told = [until(lambda: one.seen and one.seen.pictures == (b"one",))]

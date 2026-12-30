@@ -7,6 +7,9 @@ Each is a class Show in a module of its own, loaded when it is first shown and g
     show.tell(values, colors, tempo)      {parameter: value} and the colors, whenever the user changes one
     show.touch(x, y, z, strength, now)    a key or a click, in mm from the middle of the desk's top
     show.music(Music)                     the latest of what is heard
+    show.point((x, y) or None, now)       where the mouse pointer is, 0 to 1 over all screens. Only if the pattern reacts to it
+    show.hands(idle, now)                 seconds without a key or the mouse
+    show.ask(message)                     what the user asks for on the page of the effect, see window/wonders.py
     show.colors(now, locked)              (lights, 4): red, green and blue as sent to the light, and how much of the light it covers, all 0 to 1
 """
 import importlib
@@ -14,8 +17,14 @@ from dataclasses import dataclass
 
 import numpy as np
 
-SHOWS = {}  # pattern: its module
+from ..core import pictures
+
+SHOWS = {"sea": "sea", "drummer": "drummer", "unsent": "unsent"}  # pattern: its module
 WALL, RING, FLOOR, DESK = "wall", "ring", "floor", "desk"  # where a light shines: from the desk at the wall behind it, from a monitor at that wall, at the floor, or it lies on the desk
+
+# The amounts of red, green and blue light of a strip that a meter takes for white. All of it looks violet, as its blue is strong: of the brightness of white they give
+# .30, .55 and .15 by the data sheets of the WS2812B, which differ by a tenth, and a screen .21, .72 and .07
+WHITE = np.array((1., 1., .55))
 
 
 def show(pattern, stage):
@@ -43,9 +52,17 @@ class Stage:
         """The numbers of the lights that shine there."""
         return np.flatnonzero(self.shines == place)
 
+    def boards(self):
+        """The numbers of the lights of each device on the desk that has enough of them to show a picture: keyboards."""
+        ids = np.array(self.ids)
+        found = [np.flatnonzero((ids == id) & (self.shines == DESK)) for id in dict.fromkeys(self.ids)]
+        return [one for one in found if len(one) >= 20]
+
 
 class Base:
     """What all of them have, and most need no more of."""
+    locks = False  # whether it answers when the screen is locked: only then anybody looks for that
+    real = False  # whether these are the lights of the user, and not a small picture in the window: only then anything is remembered
     def __init__(self, stage):
         self.arrange(stage)
 
@@ -55,8 +72,23 @@ class Base:
     def tell(self, values, colors, tempo):
         self.values, self.palette, self.tempo = values, np.array([[c >> 16 & 255, c >> 8 & 255, c & 255] for c in colors]) / 255, tempo
 
+    def sent(self, light):
+        """What colors() gives back, from amounts of light as a screen has them, (lights, 3)."""
+        out = np.ones((len(light), 4))
+        out[:, :3] = pictures.encoded(np.where((self.stage.shines == DESK)[:, None], light, light * WHITE))
+        return out
+
     def touch(self, x, y, z, strength, now):
         pass
 
     def music(self, now):
         pass
+
+    def point(self, place, now):
+        """Where the mouse pointer is, as Engine.point() has it. Only for a pattern that reacts to it."""
+
+    def hands(self, idle, now):
+        """Seconds without a key or the mouse."""
+
+    def ask(self, message):
+        """A dict from the window."""
