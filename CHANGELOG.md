@@ -142,7 +142,7 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 - With many strips the list behind the profile ran out of the window, so some of its buttons could not be reached. It scrolls now.
 - Two keyboards of one model have different names, and two devices can no longer get the same one.
 - When a device is unplugged while its page is open, the app says so. Before, the page just closed.
-- The words about the lights at the top stay readable in a narrow window, for example "Bluetooth is off".
+- The words about the lights at the top are shortened where there is little room, for example to "Bluetooth is off". Before, they were left out.
 - A device that is dark because its profile follows sound says so, and whether nothing is heard or the sound of the computer can't be read.
 - The list of profiles at the top, *Next*, *Previous* and the tray menu leave out the copies made for a single device. They are on the page **Profiles**, at the end, with the name of
   the device. One with a star is offered everywhere.
