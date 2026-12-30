@@ -963,7 +963,7 @@ class Desk(QObject):
 
     def _color(self):
         shown = self.bridge._shown()
-        look = shown[self.chosen[-1]][0]
+        look = shown.get(self.chosen[-1], (None,))[0]  # none: it has just gone, and _refresh() comes in a moment
         layer = look and self._painted(look, self._sharing(shown)[look["name"]])
         return (layer or {}).get("colors", WHITE)[0]
 

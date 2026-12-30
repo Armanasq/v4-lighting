@@ -32,6 +32,7 @@ OWN_JOBS = {  # what the window does itself, as (button, what will happen)
 STARTING = 120  # seconds that the first start of a service may take, as it may have to build the engine
 ROWS = 160          # pictures that can be in view at once, the live one included
 AWAY = 10    # seconds until a device that is gone leaves the desk
+SILENT = 5   # seconds without sound until the window says that this is why a light is dark
 PREVIEWS = .008  # seconds that all previews together may take for a picture
 FRESH = 2.          # seconds after which a frame of the service is too old to show
 KEEP = {"id", "on", "blend", "opacity", "lights", "when", "after", "signal", "only", "follow", "timeline"}  # of a layer, when it gets another effect
@@ -272,6 +273,7 @@ class Bridge(QObject):
                 known.setdefault(f.id, scene.DEVICES[f.id])
         if known == self.devices:
             return
+        gone = self.name(self.device) if self.device in self.devices and self.device not in known and not self._kept(self.device) else ""
         for id, device in known.items():
             if self.devices.get(id) != device:
                 self.spots[id], self.glows[id], self.cells[id] = keycaps.spots(device), light.Glow(device), light.frame_cells(device)
@@ -289,6 +291,8 @@ class Bridge(QObject):
         self.version += 1
         if self.device not in known and not self._kept(self.device):
             self.device = ""
+        if gone:  # its page closes, which must not come without a word
+            self.say(f"{gone} is not connected any more")
         self.gear.emit()
         self.changed.emit()
 
@@ -372,16 +376,23 @@ class Bridge(QObject):
         name, old = desk.tidy_name(name), self.name(id)
         if name == old:
             return
+        wanted, others = name, [self.name(one) for one in {*self.devices, *self._lit(), *self.lamps.known, *self.strips} - {id}]
+        if name and name != self.reported(id):
+            name = looks.free_name(others, name)
 
         def change(data):
             looks.set_device(data, id, name=name)
             if name in ("", self.reported(id)):
                 del data["devices"][id]["name"]
-        self._edit(f"Rename {old}", change)
+        if self._edit(f"Rename {old}", change) and name != wanted:
+            self.say(f"There is already a {wanted}, so this one is called {name}.", False)
 
     def reported(self, id):
-        """What a device calls itself. Of several lights of the network with one name the second that was added is "... 2" and so on, whichever answers first."""
-        said, known = self._reported(id), self.lamps.known
+        """What a device calls itself. Of several lights of the network with one name the second that was added is "... 2" and so on, whichever answers first.
+        So is the second USB device of one model, by the number that its id ends with."""
+        said, known, twin = self._reported(id), self.lamps.known, id.partition("#")[2]
+        if twin.isdecimal():
+            return f"{said} {twin}"
         same = [one for one, light in known.items() if light["name"] == known[id]["name"]] if id in known else [id]
         return f"{said} {same.index(id) + 1}" if same[0] != id else said
 
@@ -636,7 +647,7 @@ class Bridge(QObject):
         if id not in told and listed:  # the service has ids of its own for two with one number, so then only what names this one
             alone = len([c for c in self.known if c.id == listed.id]) == 1
             id = next((one for one, why in told.items() if adding.number_of(one) == listed.id and (alone or listed.name in why)), id)
-        why = told.get(id, "").removeprefix(f"{self.reported(id)}: ")  # its name is above it
+        why = told.get(id, "").removeprefix(f"{self._reported(id)}: ")  # its name is above it
         return self._left().get(id, {}).get("state") or why[:1].upper() + why[1:]
 
     def _why_not(self, id):
