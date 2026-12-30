@@ -1453,7 +1453,7 @@ class Bridge(QObject):
     @Slot(str)
     def setBlend(self, blend):
         if blend in looks.BLENDS:
-            self._change_layer("Mixing", lambda layer: layer.update(blend=blend))
+            self._change_layer("Over what is below", lambda layer: layer.update(blend=blend))
 
     @Slot(int)
     def setAfter(self, minutes):
@@ -1479,7 +1479,7 @@ class Bridge(QObject):
     def toggleLayer(self, number):
         look = self._look()
         on = looks.layer(look, number).get("on", True)
-        self._edit("Hide a layer" if on else "Show a layer", lambda data: looks.layer(looks.find(data, look["name"]), number).update(on=not on))
+        self._edit("Hide an effect" if on else "Show an effect", lambda data: looks.layer(looks.find(data, look["name"]), number).update(on=not on))
 
     @Slot(int)
     def removeLayer(self, number):
