@@ -25,21 +25,8 @@ Item {
         Segment { anchors.verticalCenter: parent.verticalCenter; value: root.shelf === "mine" ? "mine" : root.ambient ? "ambient" : "ready"; onPicked: n => { root.source = ""; root.shelf = n === "mine" ? "mine" : n === "ambient" ? "Ambient" : "" }
             options: [{name: "mine", label: "Yours, " + root.mine.length}, {name: "ambient", label: "Ambient"}, {name: "ready", label: "Ready-made, " + root.ready.length}] }
     }
-    Rectangle {
-        id: search
-        anchors.right: side.left; anchors.rightMargin: 38; y: 76; width: 220; height: 36; radius: 8; color: T.well; border.width: box.activeFocus ? 2 : 1; border.color: box.activeFocus ? T.lamp : T.line
-        Icon { x: 10; anchors.verticalCenter: parent.verticalCenter; name: "search"; size: 16; ink: T.muted }
-        C.TextField {
-            id: box
-            x: 30; width: parent.width - 32 - (clear.visible ? 28 : 0); height: parent.height; font.family: family; font.pixelSize: 15; color: T.text; selectByMouse: true; background: null
-            placeholderText: "Search"; placeholderTextColor: T.muted; Accessible.name: "Search for a profile"
-            onTextChanged: root.words = text
-            Keys.onShortcutOverride: e => e.accepted = e.key === Qt.Key_Escape && text !== ""   // else the page takes it and leaves
-            Keys.onEscapePressed: e => { e.accepted = text !== ""; text = "" }
-        }
-        Btn { id: clear; visible: box.text !== ""; anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter; width: 28; height: 28; flat: true; iconSize: 15; sign: "x"; hint: "Clear the search"; onClicked: { box.text = ""; box.forceActiveFocus() } }
-    }
-    Shortcut { sequences: [StandardKey.Find]; onActivated: { box.forceActiveFocus(Qt.ShortcutFocusReason); box.selectAll() } }
+    Search { id: search; anchors.right: side.left; anchors.rightMargin: 38; y: 76; say: "Search for a profile"; onWordsChanged: root.words = words }
+    Shortcut { sequences: [StandardKey.Find]; onActivated: search.take() }
     Flow {   // for the kinds of ambient light: back to what was, and on to one of the user's own
         id: ways
         visible: root.ambient

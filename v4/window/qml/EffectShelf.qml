@@ -13,20 +13,26 @@ Scroll {
     property real tall: 96
     property int current: 0          // the stop
     signal picked(string name)
+    readonly property var wanted: search.words.toLowerCase().split(" ").filter(w => w)
+    onShelfChanged: search.words = ""
     readonly property int columns: Math.max(1, Math.floor(width / least))
     property string made: ""         // strip or keys: those made for such lights come first
     readonly property var all: D.effectsFor(made)    // held here: Qt reads a list of the app anew for every entry that is taken out of it
     readonly property var entries: {
+        if (wanted.length)   // on all shelves, but the page for typing takes only what answers keys
+            return all.filter(p => (root.keyed || p.name !== "map") && (wide || (shelf === "keys") === (p.reacts === "keys")) && wanted.every(w => (p.label + " " + p.about + " " + p.group).toLowerCase().indexOf(w) >= 0))
         const own = all.filter(p => shelf === (!p.reacts || p.reacts === "screen" ? "moving" : p.reacts) && (root.keyed || p.name !== "map"))
         return shelf === "keys" && wide ? own.concat(all.filter(p => p.keys && !p.reacts).map(p => Object.assign({}, p, {group: "Move by themselves, and answer your keys"}))) : own
     }
     readonly property var laid: {    // {spots: [{x, y}] of each entry, titles: [{text, x, y, room}], height}
-        const spots = [], titles = [], named = new Set(entries.map(e => e.group)).size > 1, step = width / columns
+        const spots = [], titles = [], named = new Set(entries.map(e => e.group)).size > 1 || wanted.length > 0, step = width / columns
+        const clear = width - 190   // the search is beside the first titles, or above them if one is where it is
         let y = 0
         for (let at = 0; at < entries.length; at += columns) {   // the groups share the rows: one with a single effect would push the others out of sight
             const row = entries.slice(at, at + columns), begun = titles.length
             row.forEach((e, i) => { if (named && e.group !== (entries[at + i - 1] || {}).group) titles.push({text: e.group, x: i * step, y: y}) })
-            for (let i = begun; i < titles.length; i++) titles[i].room = (i + 1 < titles.length ? titles[i + 1].x : width) - titles[i].x - 10
+            if (!at && !(titles.length && titles[titles.length - 1].x < clear - 100)) { y = 32; titles.forEach(t => t.y = y) }
+            for (let i = begun; i < titles.length; i++) titles[i].room = (i + 1 < titles.length ? titles[i + 1].x : at || y ? width : clear) - titles[i].x - 10
             if (titles.length > begun) y += 26
             row.forEach((e, i) => spots.push({x: i * step, y: y}))
             y += tall + 8
@@ -59,7 +65,9 @@ Scroll {
         e.accepted = true
         tiles.itemAt(to).forceActiveFocus(Qt.TabFocusReason)
     }
-    contentHeight: laid.height
+    contentHeight: Math.max(laid.height, 70)
+    Search { id: search; z: 1; x: root.width - width - 10; width: 170; height: 26; size: 13; say: "Search for an effect" }
+    Txt { visible: !root.entries.length; y: 40; width: root.width - 10; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: "No effect has these words"; Accessible.role: Accessible.StaticText; Accessible.name: text }
     FocusScope {
         id: inner
         width: root.width; height: root.laid.height

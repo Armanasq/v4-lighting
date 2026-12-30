@@ -72,7 +72,7 @@ Item {
                 }
             }
         }
-        Txt { visible: !root.layers.length; width: parent.width - 20; wrapMode: Text.WordWrap; size: 15; color: T.muted; text: "This profile has no effects, so the lights are dark. Pick one on the right." }
+        Txt { visible: !root.layers.length; width: parent.width - 20; wrapMode: Text.WordWrap; size: 15; color: T.muted; text: "This profile has no effects, so the lights are dark. Pick one below your devices." }
     }
     // All devices as they are lit now, and whether the chosen effect is on them
     Row {

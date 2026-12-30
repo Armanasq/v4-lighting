@@ -43,8 +43,9 @@ class Studio(QObject):
         for layer in reversed(look["layers"]) if look else ():
             role = self.bridge._role(layer)
             on = [{"id": id, "name": self.bridge.name(id), "covers": self._covers(layer, device), "own": shown.get(id, (None, ""))[1] == "own"} for id, device in self.bridge.devices.items()]
-            names = [d["name"] for d in on if d["covers"] != "none"]
-            where = "On all devices" if len(names) == len(on) else "On nothing here" if not names else names[0] if len(names) == 1 else f"On {len(names)} devices"
+            using = [d for d in on if shown.get(d["id"], (None,))[0] is look]  # the others show another profile, so it does not reach them
+            names = [d["name"] for d in using if d["covers"] != "none"]
+            where = "On all devices" if len(names) == len(on) else f"On all {len(names)} that use this profile" if len(names) == len(using) > 1 else "On nothing here" if not names else names[0] if len(names) == 1 else f"On {len(names)} devices"
             parts = layer.get("lights")
             region = parts[0].get("region") if parts and all(part == parts[0] and part.keys() == {"region"} for part in parts) else None
             found.append({"id": layer["id"], "label": labels[layer["id"]], "on": layer.get("on", True), "role": role, "devices": on,
