@@ -16,6 +16,7 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 - Save how a strip lies as a place of your own, and lay another strip the same way.
 - A strip can be in several segments with cable between them, each on its own side of the desk, at any angle, with its own length, number of lights and direction. Drag their corners,
   or type the numbers, and let one segment blink. Version 0.1.0 shows a file with such strips but can't change it.
+- A ready-made profile that is made for the whole place uses all your lights, also one that is on its own. That one has its own profile back as soon as you choose another.
 - The effect Screen, and the profile "Beyond the Screen": the lights go on where the picture on your monitor ends. A strip behind a monitor shows on the wall what is at the edge next to it. It
   needs X11 or Windows, where it has not been tried on a real computer yet. The screen is read only while such an effect shows, and never saved or sent.
 - Linux: "Its light without this app", on the page of the Razer BlackWidow V4 and Goliathus Extended Chroma. The device keeps an effect with its colors in its own memory and shows it when

@@ -60,7 +60,7 @@ class Profiles(QObject):
         for sample in sorted(samples.SAMPLES, key=lambda s: order.index(s["category"])):
             look = self._taken(sample, mine)
             found.append({"name": sample["name"], "what": f"sample/{sample['name']}", "category": sample["category"], "on": bool(look) and look["name"] == self.bridge.current,
-                          "note": sample["category"] + (", already one of yours" if look else ""), "about": sample.get("about", "")})
+                          "note": sample["category"] + (", already one of yours" if look else "") + (", uses all your lights" if sample.get("whole_desk") else ""), "about": sample.get("about", "")})
         return found
 
     categories = Property("QVariantList", lambda self: sorted(dict.fromkeys(s["category"] for s in samples.SAMPLES), key=lambda c: ORDER.index(c) if c in ORDER else len(ORDER)), constant=True)
@@ -84,7 +84,7 @@ class Profiles(QObject):
         group = [l["name"] for l in looks.in_order(self.data) if l["favorite"] == look["favorite"]]
         alone = [self.bridge.name(id) for id, entry in self.data["devices"].items() if entry["mode"] == "own" and entry["look"].casefold() == look["name"].casefold() and id in self.bridge.devices]
         apps = [app for app, rule in self.data["rules"].items() if look["name"].casefold() in {str(name).casefold() for name in (rule.get("look"), *rule.get("devices", {}).values())}]
-        whole = "Takes every device. One that you set on its own afterwards leaves it. " if look.get("whole_desk") else ""
+        whole = "Uses all your lights. One that you set on its own afterwards leaves it. " if look.get("whole_desk") else ""
         return {"name": look["name"], "changed": looks.changed(look), "favorite": look["favorite"], "tempo": round(look["tempo"] * 100), "first": group[0] == look["name"], "last": group[-1] == look["name"],
                 "single": len(self.data["looks"]) == 1, "layers": len(look["layers"]),
                 "used": whole + (f"Shown by {', '.join(alone)} also on its own. " if alone else "") + (f"Used by {len(apps)} app rule{'s' * (len(apps) != 1)}." if apps else "")}
@@ -98,14 +98,17 @@ class Profiles(QObject):
     def take(self, name):
         """Show a ready-made profile. The first time it becomes one of the user's own."""
         sample = next(s for s in samples.SAMPLES if s["name"] == name)
-        known = self._taken(sample)
-        if known:
+        known, whole = self._taken(sample), sample.get("whole_desk") is True
+        if known and (not whole or known.get("whole_desk") is True):
             self.bridge.show(known["name"])
             return
 
         def change(data):
-            before, new = data["showing"]["look"], looks.add(data, name, layers_of(sample), sample["category"])
-            looks.find(data, new)["tried"] = True  # another one that was only looked at makes room for it
+            before, new = data["showing"]["look"], known["name"] if known else looks.add(data, name, layers_of(sample), sample["category"])
+            if not known:
+                looks.find(data, new)["tried"] = True  # another one that was only looked at makes room for it
+            if whole:
+                looks.find(data, new)["whole_desk"] = True
             looks.show(data, new)
             looks.tidy(data, before)
         self.bridge._edit(f"Take {name}", change)
@@ -133,7 +136,13 @@ class Profiles(QObject):
 
     @Slot()
     def copy(self):
-        self._change("Copy the profile", lambda data, look: looks.show(data, looks.duplicate(data, look["name"])))
+        self._change("Copy the profile", lambda data, look: self._show_copy(data, looks.duplicate(data, look["name"])))
+
+    def _show_copy(self, data, name):
+        """A copy goes to the same lights: one that left the profile stays on its own."""
+        apart = data["showing"].get("apart")
+        looks.show(data, name)
+        data["showing"].update({"apart": apart} if apart else {})
 
     @Slot()
     def remove(self):

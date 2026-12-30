@@ -206,6 +206,9 @@ For each you can change its effects in the Studio, mark it as a favorite, reorde
 it, and save it to a `.json` file. **Load from a file** reads such a file, or a Razer `.ChromaEffects` export. **New, with one color** starts
 from scratch.
 
+Some ready-made profiles are made for the whole place, and the panel at the right says **Uses all your lights**. They also take a light that is on its own. Nothing of that light is lost: it has its own profile
+back as soon as you choose another one.
+
 ### Profiles that come by themselves
 
 At the end of the panel beside the profiles you say when the one that shows now comes by itself. Then choose the profile for all other times.
@@ -285,7 +288,7 @@ shows: see [Privacy](SAFETY.md#privacy).
 ### Lights that go on where the screen ends
 
 **Screen** lets your lights show what is at the edge of your screen. A strip behind the monitor lights the wall in the colors of the picture next to it, and lights farther away
-glow in the colors of the nearest part. To begin, take the ready-made profile **Beyond the Screen**.
+glow in the colors of the nearest part. To begin, take the ready-made profile **Beyond the Screen**. It uses all your lights.
 
 - Place your lights on the **Desk** page, and say there that a strip is behind a monitor. Without that the app takes the monitors to be side by side at the back of the desk.
 - To try it, open a picture that is red on the left and blue on the right: seen from the front, the wall must be red on the left too, and the colors must meet at the middle.

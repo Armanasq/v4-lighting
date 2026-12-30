@@ -11,6 +11,10 @@ Pass criteria, written before the first run:
   own     the second on its own: an effect put on it changes its layers and not one of the first, and the other way round. Before that it shows what it showed
   shared  the profile "... (strip)" of the first, given to the second as well, is a copy: a change of one leaves the other
   joined  a profile given to both at once is one for both, as before
+  whole   with the second on its own, a ready-made profile that is made for all lights ("Beyond the Screen") shows on both and on the keyboard, and the panel beside the
+          profiles says "Uses all your lights". The next other profile gives the second its own back, layer for layer, and one Undo after the first takes everything
+          back to what it was. The same with one that was taken before profiles could say that. A copy of it does the same, a light that is set on its own while it
+          shows leaves it, and stays out of a copy. An ordinary ready-made profile leaves the second alone
   added   a strip that is added beside one of the same name starts on its own, with the layers that show at that moment, and one Undo puts it with the desk. The
           first of its name does not, nor one that the user had set up before, nor a lamp
   wire    (red 255, 0, 0 for the first and blue 0, 0, 255 for the second, then the other way round, in pieces) each controller gets only its own color. The dark piece at the end of a table, see banlanx.runs(), counts for nothing
@@ -161,6 +165,8 @@ def window():
     bridge.give_profile([FIRST, SECOND], "Ember")
     check("joined", data()["devices"][FIRST]["look"] == data()["devices"][SECOND]["look"] != "Ember")
 
+    whole(view.rootContext().contextProperty("P"))
+
     adding = view.rootContext().contextProperty("A")
 
     def add(id, name="SP548E", kind="strip"):
@@ -186,6 +192,43 @@ def window():
     check("added", first.get("mode", "flow") == "flow" and second.get("mode") == "own" and copied == now and undone == "flow" and again == {"mode": "flow", "look": "", "brightness": 50} and lamp == ({}, {}),
           f"first {first}, second {second} {copied}, undone {undone}, set up before {again}, lamps {lamp}")
     view.setSource(QtCore.QUrl())
+
+
+def whole(P):
+    bridge.show("Ice Blue")
+    bridge.setMode(FIRST, "flow"), bridge.setMode(SECOND, "own")
+    bridge.open(SECOND)
+    bridge.putEffect("fire")
+    spin(.2)
+    everywhere = lambda: {bridge._shown()[id][0]["name"] for id in (scene.BLACKWIDOW_V4.id, FIRST, SECOND)}  # noqa: E731
+    now = lambda: json.dumps([data()[key] for key in ("looks", "showing", "devices")], sort_keys=True)  # noqa: E731
+    mine, before = bridge._shown()[SECOND][0]["name"], now()
+    P.take("Beyond the Screen")
+    spin(.2)
+    taken, said = everywhere(), P.one["used"]
+    bridge.show("Ice Blue")
+    back = bridge._shown()[SECOND][0]["name"], layers(SECOND), bridge._shown()[FIRST][0]["name"]
+    bridge.undo(), bridge.undo()
+    undone = json.loads(now())
+    undone[1]["at"] = json.loads(before)[1]["at"]  # when somebody last chose something by hand is no setting
+    P.take("Beyond the Screen")
+    P.copy()
+    copied = everywhere()
+    bridge.setMode(SECOND, "own")
+    left = everywhere()
+    P.copy()
+    still = bridge._shown()[SECOND][0]["name"], P.one["used"][:20]
+    bridge.show("Ice Blue")
+    with bridge.store.edit("As version 0.1.0 has it") as old:
+        looks.find(old, "Beyond the Screen").pop("whole_desk")
+    P.take("Beyond the Screen")
+    older = everywhere()
+    P.take("Mint Gradient")
+    plain = bridge._shown()[SECOND][0]["name"], P.one["used"]
+    bridge.show("Ice Blue")
+    check("whole", taken == {"Beyond the Screen"} and said.startswith("Uses all your lights.") and back == (mine, ["fire"], "Ice Blue") and undone == json.loads(before)
+          and copied == {"Beyond the Screen 2"} and left == {"Beyond the Screen 2", mine} and still == (mine, "Uses all your lights") and older == {"Beyond the Screen"} and plain == (mine, ""),
+          f"{taken}, back {back}, undone {undone == json.loads(before)}, a copy {copied}, one leaves {left}, copied again {still}, an older one {older}, an ordinary one {plain}")
 
 
 class Strip:

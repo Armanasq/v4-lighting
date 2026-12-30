@@ -1,7 +1,8 @@
 """Ready-made looks and palettes, as plain data.
 
 A look goes to native.Engine.render() as it is. Only what differs from the pattern's defaults is
-listed. "about", where there is one, says what a look shows. Positions in "keys" are names from core/layout.py.
+listed. "about", where there is one, says what a look shows. "whole_desk": True is for one that is made for the whole place: it takes all lights, also one
+that is on its own, for as long as it shows, see core/looks.py shown(). Positions in "keys" are names from core/layout.py.
 """
 
 from ..core import palettes
@@ -29,7 +30,7 @@ def _told(about, sample):
 
 SAMPLES = [
     _told("Your screen goes on over the lights. A strip behind a monitor shows on the wall what is at the edge of the picture, and lights farther away glow in its colors.",
-          _sample("Screen", "Beyond the Screen", "screen")),
+          {**_sample("Screen", "Beyond the Screen", "screen"), "whole_desk": True}),
     _sample("Classic", "Synced Rainbow", "sync", colors=[0xFF0000, 0xFFFF00, 0x00FF00, 0x00FFFF, 0x0000FF, 0xFF00FF],
             seconds=11),
     _sample("Classic", "Per-Key Aurora", "drift", colors=[0xFF0000, 0xFFFF00, 0x00FF00, 0x00FFFF, 0x0000FF, 0xFF00FF],
