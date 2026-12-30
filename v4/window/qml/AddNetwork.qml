@@ -25,7 +25,7 @@ Scroll {
                 x: 18; y: 14; width: parent.width - 36; spacing: 8
                 Item { width: parent.width; height: 36
                     Txt { height: 36; size: 17; strong: true; text: "Search" }
-                    Btn { anchors.right: parent.right; primary: !root.net.searched; sign: "search"; enabled: !root.net.busy; text: root.net.busy === "search" ? "Searching" : "Search now"; onClicked: A.search() } }
+                    Btn { id: seek; anchors.right: parent.right; primary: !root.net.searched; sign: "search"; enabled: !root.net.busy; text: root.net.busy === "search" ? "Searching" : "Search now"; onClicked: A.search() } }
                 Txt { width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: "Asks the local network and listens on Bluetooth for some seconds. Nothing goes to the internet." }
                 Txt { visible: root.net.problem !== ""; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.warn; text: root.net.problem; Accessible.role: Accessible.StaticText; Accessible.name: text }
                 Txt { visible: root.net.searched && !root.net.found.length; width: parent.width; wrapMode: Text.WordWrap; size: 14; text: "Nothing was found. Is it switched on and in the same network? You can also enter its address." }
@@ -55,7 +55,7 @@ Scroll {
                             Btn { visible: !lamp.sure && lamp.one.strip; text: "Set up"; Accessible.name: "Set up " + lamp.one.name; hint: "Its length, LEDs, supply and place"; enabled: !root.net.busy; onClicked: A.change(lamp.one.id) }
                             Btn { visible: !lamp.sure; text: "Show"; Accessible.name: "Show " + lamp.one.name; hint: "It shows red, green and blue"; enabled: !root.net.busy; onClicked: A.show(lamp.one.id) }
                             Btn { visible: !lamp.sure; sign: "trash-2"; hint: "Remove " + lamp.one.name; enabled: !root.net.busy; onClicked: lamp.sure = true }
-                            Btn { visible: lamp.sure; text: "Remove it"; hint: "Remove " + lamp.one.name + " now"; enabled: !root.net.busy; onClicked: { lamp.sure = false; A.remove(lamp.one.id) } }
+                            Btn { visible: lamp.sure; text: "Remove it"; hint: "Remove " + lamp.one.name + " now"; enabled: !root.net.busy; onClicked: { seek.forceActiveFocus(visualFocus ? Qt.TabFocusReason : Qt.MouseFocusReason); lamp.sure = false; A.remove(lamp.one.id) } }
                             Btn { visible: lamp.sure; text: "Keep it"; onClicked: lamp.sure = false } } } }
             }
         }
