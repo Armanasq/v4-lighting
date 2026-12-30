@@ -106,6 +106,7 @@ class Service:
         self.heard = time.monotonic()  # when an effect that follows sound last heard any
         self.shown_last, self.changed_at = None, 0.  # the colors of the last step, and when they were other ones
         self.looked = self.opened = -math.inf  # when the lights and the notes for this service were last looked at
+        self.there = None  # the ids of the lights then
         self.told, self.left = -math.inf, 0.  # when the window's view was last written, and for how long nobody had used the computer at the last step
         self.hub, self.devices, self.connected = None, None, None  # connected: as the hub has them, devices: with the pieces of strips
         self.change, self.single = Change(), set()  # single: the lights that every change wears out
@@ -339,9 +340,11 @@ class Service:
             logging.info("Nobody said that the computer woke")
             self.back()
         now = time.monotonic()
-        if self.hub and self.ready and now < self.looked + LOOK:  # until one is found it looks in every step: the light is waited for
+        there = self.hub and tuple(self.hub.workers)
+        # Until one is found it looks in every step: the light is waited for. A new one at once too, else the window shows it before its name
+        if there and self.ready and there == self.there and now < self.looked + LOOK:
             return
-        self.looked = now
+        self.looked, self.there = now, there
         if not self.hub:
             with self.door:
                 self.hub = Hub(self.lighting_options(self.data, self.app, self.by), **({"resting": True} if self.away else {}))

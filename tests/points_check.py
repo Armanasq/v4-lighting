@@ -219,7 +219,7 @@ def serve(which):
     from v4.service import loop
 
     class Hub:
-        fps, devices = 30, SETS[which]
+        fps, devices, workers = 30, SETS[which], ("made up",)
 
         def __init__(self, _):
             pass
