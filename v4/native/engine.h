@@ -103,6 +103,8 @@ enum v4e_parameter_id {
     V4E_HEADING, V4E_TILT, V4E_TRAVEL, V4E_COUNT, V4E_AXIS, V4E_MINUTES, V4E_PRESSES,
     V4E_PARAMETERS
 };
+enum { V4E_VALUES = 96 };  /* room for parameters in the structures below. A new one changes no size, so engine/native.py has to know only this */
+_Static_assert((int)V4E_PARAMETERS <= (int)V4E_VALUES, "more room for parameters is needed, here and in engine/native.py");
 enum v4e_kind { V4E_NUMBER, V4E_SWITCH, V4E_CHOICE, V4E_COLOR, V4E_WHOLE };
 enum v4e_reacts { V4E_TO_NOTHING, V4E_TO_KEYS, V4E_TO_SOUND, V4E_TO_POINTER, V4E_TO_SCREEN };
 enum { V4E_AND_KEYS = 16 };  /* in `reacts`: it shows something by itself, and answers presses too. What is V4E_TO_KEYS shows nothing until a press */
@@ -151,7 +153,7 @@ struct v4e_layout {
 struct v4e_look {
     uint32_t pattern, count;            /* count colors; 0 means the pattern's own */
     uint32_t colors[V4E_COLORS];        /* 0xRRGGBB */
-    double value[V4E_PARAMETERS];       /* by v4e_parameter_id; those a pattern does not use are ignored */
+    double value[V4E_VALUES];           /* by v4e_parameter_id; those a pattern does not use are ignored */
     double opacity;                     /* 0 to 1; for the bottom layer, over black */
     int32_t blend;                      /* with the layers below, by v4e_blend. Normal and opacity mix as described
                                          * under Blending, the others work on the values as they are sent */
@@ -192,7 +194,7 @@ struct v4e_pattern {
     const char *name, *label, *about;
     int32_t reacts, palette;            /* palette: colors are used in a loop, first to last, or any */
     uint32_t count, colors[V4E_SAMPLE_COLORS], reserved;
-    struct v4e_range range[V4E_PARAMETERS];
+    struct v4e_range range[V4E_VALUES];
 };
 
 /* The tables a window can build its controls from. NULL past the end. */

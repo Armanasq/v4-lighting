@@ -56,7 +56,7 @@ FLAGS = ["-std=c11", "-O3", "-Wall", "-Wextra", "-Werror", "-ffp-contract=off", 
          "-fvisibility=hidden", "-shared"]
 PREBUILT = NATIVE / "prebuilt"  # for Windows, which seldom has a C compiler
 SHIPPED = "-target", "x86_64-windows-gnu", "-mcpu=x86_64_v2", "-s"  # for 64-bit processors since 2009, and no path of who built it inside
-COLORS, PARAMETERS, LAYERS, DEVICES, POINTS = 64, 61, 16, 32, 4096
+COLORS, VALUES, LAYERS, DEVICES, POINTS = 64, 96, 16, 32, 4096  # VALUES: room for parameters, V4E_VALUES of engine.h. The library says how many there are
 FARTHEST = 30000  # mm from the middle of the desk. A light farther away counts as there
 BLENDS = "normal", "add", "lighten", "multiply", "screen"
 SHOWN, BELOW = -1, -2  # on a light: the pattern, or what is below
@@ -187,7 +187,7 @@ class _Layout(Structure):
 
 class _Look(Structure):
     _fields_ = [("pattern", c_uint32), ("count", c_uint32), ("colors", c_uint32 * COLORS),
-                ("value", c_double * PARAMETERS), ("opacity", c_double), *((n, c_int32) for n in ("blend", "solid", "slot", "from_", "play", "reserved"))]
+                ("value", c_double * VALUES), ("opacity", c_double), *((n, c_int32) for n in ("blend", "solid", "slot", "from_", "play", "reserved"))]
 
 
 KEYS, LOWEST = 61, 36  # of a piano, and the MIDI number of the first, C2
@@ -211,7 +211,7 @@ class _Range(Structure):
 
 class _Pattern(Structure):
     _fields_ = [("name", c_char_p), ("label", c_char_p), ("about", c_char_p), ("reacts", c_int32), ("palette", c_int32),
-                ("count", c_uint32), ("colors", c_uint32 * 8), ("reserved", c_uint32), ("range", _Range * PARAMETERS)]
+                ("count", c_uint32), ("colors", c_uint32 * 8), ("reserved", c_uint32), ("range", _Range * VALUES)]
 
 
 @dataclass(frozen=True)
@@ -469,7 +469,7 @@ class Engine:
                 kept[kept.index(None)] = name
             pattern, colors = known[layer["pattern"]], list(layer.get("colors") or ())[:COLORS]
             raw.pattern, raw.count, raw.colors[:len(colors)] = pattern.id, len(colors), colors
-            raw.value[:] = [_number(layer.get(p.name.decode()), math.nan) for p in _parameters()]
+            raw.value[:len(_parameters())] = [_number(layer.get(p.name.decode()), math.nan) for p in _parameters()]
             raw.opacity, raw.solid, raw.slot = _number(layer.get("opacity"), 1.), "background" in layer, kept.index(name)
             raw.blend = BLENDS.index(layer["blend"]) if layer.get("blend") in BLENDS else 0
             raw.from_ = next(iter(self._lights(layer["from"])), -1) if "from" in layer else -1
