@@ -48,11 +48,13 @@ WHITE, LAMP = [0xFFFFFF], 0xFFDF9E
 GROUPS = {
     "Colors": (STILL, "sync", "gradient", "picture", "screen", "drift", "cycle", "steps", "fixed", "zones", "map"),
     "Movement": ("wave", "radial", "spiral", "plasma", "wipe", "checker", "breathe", "heartbeat", "scanner", "comets", "snake", "radar", "helix", "traffic", "matrix"),
+    "For strips": ("line", "turning", "level", "runners", "meet", "fill", "stack", "grower", "parts", "crossing", "timer"),
     "Nature": ("storm", "lightning", "fire", "lava", "ocean", "borealis", "rain", "pond", "stars", "fireflies", "day"),
     "Simulated": ("swell", "chemical", "marbles"),
     "Scenes": ("car", "city", "street", "jungle"),
     "Games that play themselves": ("blocks", "football", "hungry_snake", "wall", "rally"),
     "Pictures of music": ("flames", "fountain", "land", "face", "drums", "dancers", "boombox", "jaws", "grains", "piano", "sheet", "roll")}
+FIRST = "heading", "axis", "direction", "tilt", "travel", "count", "minutes", "speed", "seconds", "trail"  # settings that come before the others in effects for strips
 APART = {*GROUPS["Games that play themselves"], *GROUPS["Pictures of music"], "cursor", "embers", "paint"} - {"jaws"}  # figures: over the whole desk they would fall between the devices
 SHELVES = {"sound": "From sound", "pointer": "From the mouse", "keys": "Your keys start them"}
 PALETTES = "Rainbow", "Neon", "Sunset", "Lagoon", "Ice", "Fire", "Synth City", "Lavender Field", "Warm White"
@@ -1336,6 +1338,8 @@ class Bridge(QObject):
             return {"id": -1, "label": "", "about": "", "colors": [], "parameters": [], "pattern": "", "usesColors": False, "opacity": 1., "blend": "normal", "after": 0}
         colors, still = layer.get("colors") or pattern.colors, self._still(layer)
         trouble = (self.frame or {}).get(pattern.reacts) if pattern.reacts in ("pointer", "screen") else ""
+        strips = pattern.name in GROUPS["For strips"]
+        unused = () if layer.get("heading", 0) == 3 or "heading" not in pattern.parameters else ("direction", "tilt")  # they count for "Turned"
         return {"id": layer["id"], "others": next((l["others"] for l in self._layers(self.device) if l["id"] == layer["id"]), "") if self.device else "",
                 "label": self.labels(look)[layer["id"]], "about": STILL_ABOUT if still else pattern.about, "pattern": STILL if still else pattern.name, "reacts": pattern.reacts,
                 "note": trouble or {"pointer": POINTED, "screen": SCREENED}.get(pattern.reacts, ""), "trouble": bool(trouble),
@@ -1343,7 +1347,7 @@ class Bridge(QObject):
                 "blend": layer.get("blend", "normal"), "after": round(layer.get("after", looks.IDLE) / 60),
                 "parameters": [{"name": p.name, "label": "Speed" if self._pace(pattern, p) else p.label, "pace": self._pace(pattern, p), "unit": p.unit, "kind": p.kind, "low": p.low, "high": p.high, "usual": p.default,
                                 "choices": list(p.choices), "value": float(layer.get(p.name, p.default)),
-                                "color": hexed(layer.get(p.name, p.default)) if p.kind == "color" else ""} for p in pattern.parameters.values() if not still]}
+                                "color": hexed(layer.get(p.name, p.default)) if p.kind == "color" else ""} for p in sorted(pattern.parameters.values(), key=lambda p: FIRST.index(p.name) if p.name in FIRST and strips else len(FIRST)) if not still and p.name not in unused]}
 
     @staticmethod
     def _pace(pattern, parameter):

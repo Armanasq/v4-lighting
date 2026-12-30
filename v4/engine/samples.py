@@ -261,3 +261,29 @@ SAMPLES += [{"name": name, "category": "Scenes", "about": about, "look": {"patte
     ("Shop Windows", "Seen from the pavement on a wet evening: people with umbrellas pass lit shops, stop, go in, and the signs mirror on the ground.", "street", {"hour": 3, "weather": 2}),
     ("Passers-by", "Seen from the pavement through the day: walkers, dogs, children with balloons and bicycles in both directions, now and then a bus close by.", "street", {}),
 )]
+
+# Made for light strips, see native/strips.h: a flat line that goes through the room, and lights that run along a strip. One effect each, so few settings
+SAMPLES += [{"name": name, "category": "Strips", "about": about, "look": {"pattern": pattern, **look}} for name, about, pattern, look in (
+    ("Light Curtain", "An upright line goes from left to right and back. It is at the same place on the desk, behind the monitor and on the keys.", "line",
+     {"colors": [0x00C8FF], "travel": 1, "speed": 450, "scale": 220, "background": 0x04000C}),
+    ("Elevator", "A level line climbs from the desk to the top of the monitor and comes down again. Both sides light up together.", "line",
+     {"colors": [0xFFA03C], "heading": 1, "travel": 1, "speed": 180, "scale": 70, "background": 0x080100}),
+    ("Slanted Light", "Two lines, tilted like rain in the wind, follow each other through the room.", "line",
+     {"colors": [0xFF3C96, 0x7850FF], "heading": 3, "direction": 0, "tilt": 35, "travel": 3, "speed": 400, "scale": 160}),
+    ("Two Curtains", "Two lines come from both sides, pass through each other in the middle and go back.", "line", {"colors": [0xFF2850, 0x2864FF], "travel": 2, "speed": 380, "scale": 200}),
+    ("Propeller", "A line of two colors turns behind the monitor like a wheel, and over what lies flat like the beam of a lighthouse.", "turning",
+     {"colors": [0x00E6B4, 0x8C3CFF], "axis": 1, "seconds": 7, "scale": 170}),
+    ("High Tide", "Blue light rises from the desk to the top of the monitor, with a bright edge, and sinks again.", "level", {"heading": 1, "seconds": 14, "scale": 70, "background": 0x000208}),
+    ("Round Trip", "One light with a long tail runs around each strip.", "runners", {"speed": 600, "scale": 180, "trail": 1.6}),
+    ("Marquee", "Warm lamps move on around the strip, evenly spaced, like those around an old theater sign.", "runners",
+     {"colors": [0xFFB450], "count": 4, "speed": 160, "scale": 260, "trail": 0, "background": 0x140500}),
+    ("Clash", "Two sparks start together, run around the strip on both sides, and light up where they hit each other.", "meet", {"speed": 700, "scale": 140}),
+    ("Full Circle", "The strip fills from its start and empties again, each time in another color.", "fill", {"seconds": 8}),
+    ("Tower of Blocks", "Blocks fall down both sides and pile up from the bottom until the strip is full.", "stack", {"seconds": 12}),
+    ("Hungry Runner", "A short snake runs around the strip, eats what it finds and gets longer and longer.", "grower", {"speed": 380}),
+    ("Quiet Round", "Six parts of the strip breathe one after the other, in soft evening colors.", "parts",
+     {"colors": [0xFF7828, 0xFF5A50, 0xC83C82, 0x7846B4, 0x3C50C8, 0x2882D2], "seconds": 14, "background": 0x060204}),
+    ("Crossing Tides", "A blue and a red wave go around in opposite directions and mix where they cross.", "crossing", {"speed": 160}),
+    ("Break in 25 Minutes", "A full ring empties clockwise and turns from green to red. When the time is over it breathes for half a minute. To start it again, choose another profile and come back.",
+     "timer", {"minutes": 25}),
+)]

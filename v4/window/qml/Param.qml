@@ -33,7 +33,7 @@ Item {
         id: choice
         visible: root.info.kind === "choice"; y: 24; width: parent.width; spacing: 6
         Repeater { model: root.info.choices
-            Btn { required property string modelData; required property int index; height: 32; size: 14; text: modelData; checked: Math.round(root.info.value) === index; onClicked: D.setParameter(root.info.name, index, "") } }
+            Btn { required property string modelData; required property int index; height: 32; size: 14; text: modelData; checked: Math.round(root.info.value) === index; hint: root.info.label; tip: false; onClicked: D.setParameter(root.info.name, index, "") } }
     }
     Row {
         visible: root.turn; y: 24; spacing: 14
