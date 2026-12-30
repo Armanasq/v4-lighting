@@ -123,7 +123,7 @@ ESC, H, L, NUM5, PLUS, A = (0, 1), (3, 7), (3, 10), (3, 19), (2, 21), (3, 2)
 failed = []
 
 
-ON_THEIR_WAY = "runners", "meet", "fill", "stack", "grower", "parts", "crossing", "timer"  # see "same" above
+ON_THEIR_WAY = "runners", "meet", "fill", "stack", "typed", "grower", "parts", "crossing", "timer"  # see "same" above
 
 
 def check(name, ok, detail):

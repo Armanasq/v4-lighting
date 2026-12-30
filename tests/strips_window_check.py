@@ -4,7 +4,8 @@
     python3 tests/strips_window_check.py          V4_SHOTS=/some/folder also saves screenshots
 
 Pass criteria, written before the first run:
-  group     the shelf of effects has a group "For strips" with the eleven of native/strips.h, each once and each with words about it
+  group     the shelf of effects has a group "Made for strips" with the twelve of native/strips.h, each once and each with words about it
+  apt       on the page of a strip that group is the first one, on that of a keyboard "Made for keys" is, and each offers every effect once, the same ones. A mousepad gets the usual order
   ready     the ready-made profiles have a group "Strips"; taking one of each makes a profile of the user's own that the file keeps as it is
   settings  "Moving Line" shows "Direction" and "Tilt upward" only while "Moves" is "Turned", and what was set there is still known after another choice. Every setting
             that shows has its name for a screen reader, and where the line goes comes first
@@ -49,7 +50,7 @@ def check(name, good, text=""):
 
 
 STRIP = light.place({"id": "banlanx:000000000001", "family": "banlanx", "name": "SP548E", "count": 1, "zone": 100, "length": 5000, "pieces": True})
-shown = [scene.BLACKWIDOW_V4, STRIP]
+shown = [scene.BLACKWIDOW_V4, STRIP, scene.GOLIATHUS]
 QtGui.QAccessible.setActive(True)
 qt = app.application()
 view, bridge = app.window()
@@ -91,15 +92,32 @@ def main():
     view.show()
     view.resize(1440, 900)
     spin(1)
-    group = [e for e in bridge.effects if e["group"] == "For strips"]
-    want = "line turning level runners meet fill stack grower parts crossing timer".split()
-    check("group", [e["name"] for e in group] == want == list(bridges.GROUPS["For strips"]) and all(len(e["about"]) > 40 for e in group), f"{len(group)} effects: {', '.join(e['label'] for e in group)}")
+    group = [e for e in bridge.effects if e["group"] == "Made for strips"]
+    want = "line turning level typed runners meet fill stack grower parts crossing timer".split()
+    check("group", [e["name"] for e in group] == want == list(bridges.GROUPS["Made for strips"]) and all(len(e["about"]) > 40 for e in group), f"{len(group)} effects: {', '.join(e['label'] for e in group)}")
+
+    lists = {kind: bridge.effectsFor(kind) for kind in ("strip", "keys", "")}
+    groups = {kind: list(dict.fromkeys(e["group"] for e in one)) for kind, one in lists.items()}
+    all_ = sorted(e["name"] for e in bridge.effects)
+    first = {}
+    for id, name in ((STRIP.id, "strip"), (scene.BLACKWIDOW_V4.id, "keys"), (scene.GOLIATHUS.id, "")):
+        bridge.open(id)
+        view.rootObject().setProperty("place", "device")
+        spin(1.5)
+        said = texts()
+        labels = [e["label"] for e in lists[name] if e["reacts"] in ("", "screen") and (name == "keys" or e["name"] != "map")]
+        first[name] = [t for t in said if t in {e["label"] for e in bridge.effects}][:len(labels)] == labels
+        shot("page-" + (name or "mat"))
+    bridge.open("")
+    check("apt", groups["strip"][0] == "Made for strips" and groups["keys"][0] == "Made for keys" and lists[""] == bridge.effects and all(sorted(e["name"] for e in one) == all_ for one in lists.values())
+          and all(len(dict.fromkeys(e["group"] for e in one)) == sum(a["group"] != b["group"] for a, b in zip(one, one[1:])) + 1 for one in lists.values()) and all(first.values()),
+          f"{len(all_)} effects each. Strip: {', '.join(groups['strip'][:3])}. Keyboard: {', '.join(groups['keys'][:3])}. On the pages as in the lists: {first}")
 
     ready, wrong = [s for s in samples.SAMPLES if s["category"] == "Strips"], []
     for sample in ready:
-        data, problems = looks.clean({"looks": [{"name": sample["name"], "layers": [sample["look"]]}]})
-        kept = {key: value for key, value in data["looks"][0]["layers"][0].items() if key != "id"}
-        wrong += [(sample["name"], problems, kept)] if problems or kept != sample["look"] else []
+        data, problems = looks.clean({"looks": [{"name": sample["name"], "layers": sample["look"].get("layers") or [sample["look"]]}]})
+        kept = [{key: value for key, value in layer.items() if key != "id"} for layer in data["looks"][0]["layers"]]
+        wrong += [(sample["name"], problems, kept)] if problems or kept != (sample["look"].get("layers") or [sample["look"]]) else []
     view.rootObject().setProperty("place", "profiles")
     profiles = view.rootContext().contextProperty("P")
     profiles.take("Light Curtain")

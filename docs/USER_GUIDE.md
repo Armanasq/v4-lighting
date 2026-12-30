@@ -88,7 +88,8 @@ Click a device in the picture or in the list.
   is closed or the computer is still starting. The app suggests what comes nearest to your profile. Choose an effect and its colors, press **Try it** to see it
   for a few seconds, which stores nothing, and then **Keep in the device**. That needs **Allow changes** too, and counts to the same 40 changes a day.
   The device holds one such light, and not your whole profile. It can't tell what it holds, so the app shows what it stored last.
-- **Effects**, in groups such as *Movement*, *For strips*, *Nature*, *Scenes*, *From sound*, *From the mouse* and *Your keys start them*. Each has its colors and settings, a
+- **Effects**, in groups such as *Movement*, *Made for strips*, *Made for keys*, *Nature*, *Scenes*, *From sound*, *From the mouse* and *Your keys start them*. What is made for this
+  light comes first. Each has its colors and settings, a
   strength, and under **More settings** a way to blend with what is under it, what it follows and how it changes by itself.
 
 **Back to how it was** undoes what you changed on this page, and **Reset to default** returns to the first settings: a profile that came
@@ -261,7 +262,7 @@ always, when idle for 1 to 30 minutes, or when you type.
 
 ### Effects for strips
 
-The group **For strips** has two kinds of effects. Where your strips are and how they run is what you set on the Desk or Room page, so do that first.
+The group **Made for strips** has two kinds of effects. Where your strips are and how they run is what you set on the Desk or Room page, so do that first.
 
 **A line in the room.** *Moving Line*, *Turning Line* and *Rising Level* go by where each light really is, also how high. All that the line touches lights up at the same moment, on every
 device. **Moves** says where it goes: left to right, bottom to top, back to front, or **Turned**, with an angle over the desk and one upward. **Way** lets it go there and back, or adds
@@ -270,6 +271,9 @@ a second line. Lights that all lie flat have no bottom and top, so there a line 
 **Along the strip.** The others run along each strip by its length in millimeters, so it does not matter how close its lights are or where its corners are. A strip that comes back to its start
 is a ring: the light goes around it without a gap, clockwise, from the middle of the near or lower side. On a keyboard they run along the rows, one after the other. In the mesh they do not show, as a point
 in the air is on no strip.
+
+**Built by Typing** moves a block of light one notch with every key you press. *Keys until it is full* sets how many it takes. A full strip glows up, and the next one begins. It only counts them,
+and what you type is kept nowhere.
 
 The **Timer** is a full ring that empties in 1 to 120 minutes, then breathes for half a minute. It starts when you choose it, and anew when the lighting service restarts. It makes no sound.
 

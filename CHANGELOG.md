@@ -23,11 +23,13 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
   turns green just before it sets at the right end. When the stars are out, the time is over. A film or game that fills the screen lights the wall and the room instead, and your keys send a soft wave
   up the wall.
 - Effects and profiles can follow whether a window fills the screen, on X11 and Windows, where it has not been tried on a real computer yet.
-- Eleven effects made for light strips and light on a wall, in the group "For strips", and fifteen ready-made profiles in the group "Strips". A line moves through the room, upright,
+- Twelve effects made for light strips and light on a wall, in the group "Made for strips", and sixteen ready-made profiles in the group "Strips". A line moves through the room, upright,
   level or tilted, and all that it touches lights up at the same moment: both sides of a strip behind a monitor, the front and the back of the desk, and the keys between them. A line
   can also turn like a wheel, and light can rise like water. Others run along a strip by its real length, around corners and without a gap where its ends meet: running lights, two that
   meet, filling and emptying, blocks that pile up, a snake that grows, parts that breathe, waves that cross, and a timer. They keep to the few colors at a time that some
   strip controllers can show.
+- "Built by Typing" and the profile "Word by Word": each key you press moves a block of light one notch, and when the strip is full it glows up. Only that a key was pressed counts.
+- On the page of a strip the effects made for strips come first in the list, and on that of a keyboard those made for keys. No effect is left out.
 - Linux: "Its light without this app", on the page of the Razer BlackWidow V4 and Goliathus Extended Chroma. The device keeps an effect with its colors in its own memory and shows it when
   the app is closed or the computer starts. Try it first, which stores nothing. It is stored only when you press the button. Checked against simulated devices, not yet on a real one.
 - Pictures on the lights: choose a PNG, JPEG, SVG or animated GIF, lay it on the desk, and each light shows the part that lies under it. It can be moved, sized

@@ -46,14 +46,18 @@ SELECTIONS = {"Movement": ("W A S D", ["W", "A", "S", "D"]), "Arrows": ("Arrows"
 WHITE, LAMP = [0xFFFFFF], 0xFFDF9E
 # How the effects are sorted where one is picked. What is in none of them comes last, see effects()
 GROUPS = {
-    "Colors": (STILL, "sync", "gradient", "picture", "screen", "drift", "cycle", "steps", "fixed", "zones", "map"),
-    "Movement": ("wave", "radial", "spiral", "plasma", "wipe", "checker", "breathe", "heartbeat", "scanner", "comets", "snake", "radar", "helix", "traffic", "matrix"),
-    "For strips": ("line", "turning", "level", "runners", "meet", "fill", "stack", "grower", "parts", "crossing", "timer"),
+    "Colors": (STILL, "sync", "gradient", "picture", "screen", "drift", "cycle", "steps", "fixed"),
+    "Movement": ("wave", "radial", "spiral", "plasma", "wipe", "checker", "breathe", "heartbeat", "scanner", "comets", "radar", "helix", "traffic"),
+    "Made for strips": ("line", "turning", "level", "typed", "runners", "meet", "fill", "stack", "grower", "parts", "crossing", "timer"),
+    "Made for keys": ("map", "zones", "matrix", "snake"),
     "Nature": ("storm", "lightning", "fire", "lava", "ocean", "borealis", "rain", "pond", "stars", "fireflies", "day"),
     "Simulated": ("swell", "chemical", "marbles"),
     "Scenes": ("car", "city", "street", "jungle"),
     "Games that play themselves": ("blocks", "football", "hungry_snake", "wall", "rally"),
     "Pictures of music": ("flames", "fountain", "land", "face", "drums", "dancers", "boombox", "jaws", "grains", "piano", "sheet", "roll")}
+# What comes first where one light or strip is asked about, and what last: figures that need a field of keys. Nothing is left out
+APT = {"strip": (("Made for strips", "From your screen"), ("Scenes", "Games that play themselves", "Pictures of music", "Made for keys")),
+       "keys": (("Made for keys", "Games that play themselves", "Pictures of music"), ("Made for strips",))}
 FIRST = "heading", "axis", "direction", "tilt", "travel", "count", "minutes", "speed", "seconds", "trail"  # settings that come before the others in effects for strips
 APART = {*GROUPS["Games that play themselves"], *GROUPS["Pictures of music"], "cursor", "embers", "paint"} - {"jaws"}  # figures: over the whole desk they would fall between the devices
 SHELVES = {"sound": "From sound", "pointer": "From the mouse", "keys": "Your keys start them"}
@@ -1241,6 +1245,12 @@ class Bridge(QObject):
         found.sort(key=lambda e: place.get(e["name"], (len(GROUPS),))[:2])  # which keeps the order of the others
         return [{**e, "what": "effect/" + e["name"], "group": place[e["name"]][2] if e["name"] in place else SHELVES.get(e["reacts"], "More")} for e in found]
 
+    @Slot(str, result="QVariantList")
+    def effectsFor(self, kind):
+        """The same list for lights of a kind of APT: the groups made for them first. Any other kind gets it as it is."""
+        first, last = APT.get(kind, ((), ()))
+        return sorted(self.effects, key=lambda e: first.index(e["group"]) - len(first) if e["group"] in first else e["group"] in last)
+
     @staticmethod
     def _still(layer):
         """Whether a layer is one color that stays. The engine has no pattern for it: Together with one color is that."""
@@ -1338,7 +1348,7 @@ class Bridge(QObject):
             return {"id": -1, "label": "", "about": "", "colors": [], "parameters": [], "pattern": "", "usesColors": False, "opacity": 1., "blend": "normal", "after": 0}
         colors, still = layer.get("colors") or pattern.colors, self._still(layer)
         trouble = (self.frame or {}).get(pattern.reacts) if pattern.reacts in ("pointer", "screen") else ""
-        strips = pattern.name in GROUPS["For strips"]
+        strips = pattern.name in GROUPS["Made for strips"]
         unused = () if layer.get("heading", 0) == 3 or "heading" not in pattern.parameters else ("direction", "tilt")  # they count for "Turned"
         return {"id": layer["id"], "others": next((l["others"] for l in self._layers(self.device) if l["id"] == layer["id"]), "") if self.device else "",
                 "label": self.labels(look)[layer["id"]], "about": STILL_ABOUT if still else pattern.about, "pattern": STILL if still else pattern.name, "reacts": pattern.reacts,

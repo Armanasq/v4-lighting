@@ -14,7 +14,8 @@ Scroll {
     property int current: 0          // the stop
     signal picked(string name)
     readonly property int columns: Math.max(1, Math.floor(width / least))
-    readonly property var all: D.effects    // held here: Qt reads a list of the app anew for every entry that is taken out of it
+    property string made: ""         // strip or keys: those made for such lights come first
+    readonly property var all: D.effectsFor(made)    // held here: Qt reads a list of the app anew for every entry that is taken out of it
     readonly property var entries: {
         const own = all.filter(p => shelf === (!p.reacts || p.reacts === "screen" ? "moving" : p.reacts) && (root.keyed || p.name !== "map"))
         return shelf === "keys" && wide ? own.concat(all.filter(p => p.keys && !p.reacts).map(p => Object.assign({}, p, {group: "Move by themselves, and answer your keys"}))) : own

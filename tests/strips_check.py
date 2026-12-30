@@ -329,9 +329,9 @@ def typing():
         made.press(KEYS.id, 3, 3, moment[0])
         wrong += [(n, "a press does not show")] if (show(.1)[-1] == still[0]).all() and (arm - .35 * sizes[n] - sum(sizes[:n])) / 12 > 17 else []
         show(4, 11)
-    full = show(.2)
-    wrong += [("not full", int((full[-1].max(axis=1) > 0).sum()))] if (full[-1].max(axis=1) == 0).any() else []
-    after = show(4)[-1].max(axis=1) > 0
+    full = show(2)
+    wrong += [("not full for two seconds", int((full[10:].max(axis=2) > 0).sum(axis=1).min()))] if (full[10:].max(axis=2) == 0).any() else []
+    after = show(3)[-1].max(axis=1) > 0
     new = [1 + 1.4 * chance(7, 1, 201 + i) for i in range(5)]
     wrong += [("the next round", int(after.sum()))] if (after != (true >= arm - .35 * arm * new[0] / sum(new))).any() else []
     made, moment[0], calmed, seen = engine(), 0., 0, {A.id: [], B.id: []}
@@ -513,7 +513,9 @@ BROKEN = (  # name, part that must notice, text in strips.h or paths.py, its rep
     ("a ring has a pause at its join", "join", "turn = a.ring ? a.length :", "turn = a.ring ? a.length + 40 :"),
     ("reversed is not another way", "path", "a->s = way->closed ? around(-s, way->length) : way->length - s;", "a->s = s;"),
     ("blocks go by the number of a light", "stack", "if (a.s >= at && a.s < at + size", "if (floor(a.s / 100) * 100 >= at && a.s < at + size"),
-    ("a full strip stays full", "stack", "const double now = f->t * (count + 2), round = floor(f->t)", "const double now = fmin(f->t, 2.7) * (count + 2), round = floor(fmin(f->t, 2.7))"),
+    ("a full strip stays full", "stack", "pile(f, k, floor(f->t), wrap(f->t), 0, 0)", "pile(f, k, floor(fmin(f->t, 2.7)), wrap(fmin(f->t, 2.7)), 0, 0)"),
+    ("a key counts for less than a notch", "typing", "(double)(e->touch_total - b->counted) / e", ".9 * (double)(e->touch_total - b->counted) / e"),
+    ("the next round begins at once", "typing", "(b->feast += step) >= FEAST", "(b->feast += step) >= 0"),
     ("a tail has as many steps as it likes", "runs", "steps_ = free_ < 6 ? free_ : 6;", "steps_ = 12 * (free_ > 0);"),
     ("fast ones may flash", "flash", "#define OFTEN 2.0 ", "#define OFTEN 99. "),
     ("the timer breathes on", "rest", "over_ < 30 ? wave01(over_ / 3) : 0", "wave01(over_ / 3)"),

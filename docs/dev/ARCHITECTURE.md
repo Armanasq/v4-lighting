@@ -111,6 +111,7 @@ tests/
 3. No loose modules in `v4/`.
 4. Every light implements `devices/base.py`. Adding a family means adding one module, not changing others.
 5. Positions are millimetres on the desk (`core/scene.py`). An effect never asks what device it is drawing on.
+   Effects that run along a strip get the way along it besides, in millimetres too, whether it is a ring, and where it lies double (`core/paths.py`, `native/strips.h`).
 6. Python decides, C does the work that repeats for every frame or needs an exact byte layout.
 
 ## Looks

@@ -44,6 +44,7 @@ def strip(id, places):
     return device, [((x, y, z, x, y - max(z, 0)),) for x, y, z in places]
 
 
+FAR = 70  # mm from both to the wall
 (A, AT_A), (B, AT_B) = strip("t:a", PLACE_A), strip("t:b", PLACE_B)
 KEYS = scene.BLACKWIDOW_V4
 KEYS_AT = scene.Place(-140, 100)
@@ -55,10 +56,12 @@ def engine(devices=(A, B, KEYS), extra=None, **more):
     return native.Engine(list(devices), {KEYS.id: KEYS_AT}, DESK, room={d.id: known[d.id] for d in devices if d.id in known}, **more)
 
 
-def film(look, seconds, fps=25, made=None, start=0., since=0):
-    """{device id: moments x lights x 3}, from `start` on, of an engine that began at 0."""
+def film(look, seconds, fps=25, made=None, start=0., since=0, typed=0):
+    """{device id: moments x lights x 3}, from `start` on, of an engine that began at 0. `typed`: keys a second."""
     made, seen = made or engine(), []
     for i in range(since, round((start + seconds) * fps)):
+        if typed and int((i + 1) * typed / fps) > int(i * typed / fps):
+            made.press(KEYS.id, 2 + i * 7 % 3, 2 + i * 5 % 10, i / fps)
         frame = made.render(look, i / fps)
         if i >= round(start * fps):
             seen.append(frame)
@@ -86,7 +89,7 @@ def glow(shape, points, colors, far):
 
 def draw(look, seconds, moments, scale=.2):
     from PIL import Image, ImageDraw
-    known, wall = film(look, seconds, 25), 34
+    known, wall = film(look, seconds, 25, typed=5 * any("keys" in native.patterns()[layer["pattern"]].hears for layer in look.get("layers") or [look])), 34
     wide, high = round(1330 * scale), round(700 * scale) + wall
     tall = round(480 * scale) + 10
     sheet = Image.new("RGB", (moments * (wide + 6), high + tall + 60), (24, 25, 29))
@@ -97,7 +100,7 @@ def draw(look, seconds, moments, scale=.2):
         # The desk from above, with the light of its rear side on the wall and that of the other three on the floor around it
         points = [((x + 665) * scale, (y + 350) * scale + wall) for x, y, _ in PLACE_A]
         spots = [(x, y - (12 if i < 23 or i >= 68 and i < 91 else -4)) for i, (x, y) in enumerate(points)]
-        light = glow((high, wide), spots, a, 100 * scale)
+        light = glow((high, wide), spots, a, FAR * scale)
         picture = Image.fromarray((np.clip(light * .3, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8))
         pen = ImageDraw.Draw(picture)
         pen.rectangle([65 * scale, 50 * scale + wall, 1265 * scale, 650 * scale + wall], fill=(40, 42, 48))
@@ -108,8 +111,8 @@ def draw(look, seconds, moments, scale=.2):
         sheet.paste(picture, (left, 0))
         # The monitor from the front, dark before its glow
         points = [((x + 665) * scale, (520 - z) * scale + 5) for x, _, z in PLACE_B]
-        light = glow((tall + 50, wide), points, b, 150 * scale)
-        picture = Image.fromarray((np.clip(light * .08, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8))
+        light = glow((tall + 50, wide), points, b, FAR * scale)
+        picture = Image.fromarray((np.clip(light * .16, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8))
         pen = ImageDraw.Draw(picture)
         pen.rectangle([(665 - 306) * scale, 66 * scale + 5, (665 + 306) * scale, 418 * scale + 5], fill=(12, 12, 14))
         for (x, y), color in zip(points, b):
@@ -125,7 +128,7 @@ def main(folder, names):
         first = (look.get("layers") or [look])[0]
         ranges = native.patterns()[first["pattern"]].parameters
         value = lambda key: first.get(key, ranges[key].default)  # noqa: E731
-        seconds = min(60 * value("minutes") if "minutes" in ranges else value("seconds") if "seconds" in ranges else 6, 60)
+        seconds = min(60 * value("minutes") if "minutes" in ranges else value("seconds") if "seconds" in ranges else value("presses") / 5 + 4 if "presses" in ranges else 6, 60)
         draw(look, seconds, 10).save(Path(folder) / f"{name.replace(' ', '-')}.png")
 
 
