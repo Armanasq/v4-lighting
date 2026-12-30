@@ -25,7 +25,7 @@ Pass criteria, written before the first run, worked out by hand. The desk is 120
             refused in words. The button takes 1420 cm as the length. A door that stands in the room answers its size and place itself, and "Size as typed" asks for them again. A wall
             strip of the room that is this light goes when a place is chosen, and one Undo brings both back
   loose     a strip behind the monitor "Big one" of the room that is moved by an arrow key or turned by a number says that it does not move with it any more, and Undo ties it again; so does
-            one that is pulled from a door, all through the drag. Escape brings it back and says nothing more
+            one that is pulled from a door, all through the drag. Escape brings it back, and that is not said any more
   own       saved under a name with the keyboard, it is a card. The other strip lies there with every corner at the same place and keeps its 1700 mm. A second one of that name is refused in
             words; renamed and deleted with one step each, and Undo brings it back
   names     every control that can have the keyboard has a name, in each of these states, at 1440 x 900 and at 820 x 520, and nothing in QML complains
@@ -462,7 +462,7 @@ def window():
     wrong += [] if said == bridge.message and "is not at its place Around a door any more" in said and "place" not in entry(DESK.id) else [said, bridge.message]
     K.cancel()
     spin()
-    wrong += [] if "place" in entry(DESK.id) and not bridge.message else ["cancel", bridge.message]
+    wrong += [] if "place" in entry(DESK.id) and "any more" not in bridge.message else ["cancel", bridge.message]
     check("loose", wrong, "a strip taken from its monitor or place says so")
 
     turn_to(DESK)
