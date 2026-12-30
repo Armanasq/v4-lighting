@@ -26,7 +26,7 @@ where the desk arrangement has it. "aim" is where it shines, one of AIMS. A "wal
 import math
 from dataclasses import dataclass
 
-from . import desk, scene
+from . import desk, scene, segments
 from .desk import AIMS, bounded, number, tidy_name
 from .furniture import HANGS, KINDS, ROOM, TALL
 
@@ -34,7 +34,7 @@ SURFACES = "floor", "ceiling", "back", "front", "left", "right"  # back is the w
 # Usual shares of light that come back, as lighting design assumes them (EN 12464-1: ceiling .7 to .9, walls .5 to .8, floor .2 to .4).
 PAINT = {"floor": (0x8A6B4C, .25), "ceiling": (0xFFFFFF, .8), **{wall: (0xF2EFEA, .65) for wall in SURFACES[2:]}}
 MOST = {"rooms": 20, "things": 200, "path": 50}
-WAYS = {"up": (0, 0, 1), "down": (0, 0, -1), "front": (0, 1, 0), "back": (0, -1, 0), "all": (0, 0, 0)}  # for each of AIMS
+WAYS = {"up": (0, 0, 1), "down": (0, 0, -1), "front": (0, 1, 0), "back": (0, -1, 0), "all": (0, 0, 0), "left": (-1, 0, 0), "right": (1, 0, 0)}  # for each of AIMS and segments.SHINES
 WALLS = {"back": 0, "right": 90, "front": 180, "left": 270}  # the angle at which a thing on this wall looks into the room
 
 
@@ -321,7 +321,8 @@ LUMENS = {"keyboard": 40, "keypad": 10, "mousepad": 25, "mouse": 4, "headset": 6
 LAMPS = {"bulb": 800, "floor lamp": 800, "light panel": 100, "light bar": 300}  # a thing of the room that is a light
 PIECE = 200  # mm of a long light that are one piece
 LONG = "strip", "mousepad"  # whose lights are parts of one line, one after the other
-INSIDE = 5   # mm from the walls to the nearest light
+INSIDE = 5   # mm from the walls to the nearest light, and from the back of a screen
+SCREENS = "monitor", "tv"  # that a strip can be behind
 
 
 @dataclass(frozen=True)
@@ -335,17 +336,7 @@ class Spot:
     assumed: bool   # whether the lumens are ours and not the user's
     owner: str      # the thing that it is or lies on
     flat: bool      # it lies on the desk in use, like everything did before there were rooms
-
-
-def _along(path, share):
-    """The point at this share of the length of a path."""
-    left = min(max(share, 0), 1) * sum(map(math.dist, path, path[1:]))
-    for a, b in zip(path, path[1:]):
-        length = math.dist(a, b)
-        if left <= length and length:
-            return [p + (q - p) * left / length for p, q in zip(a, b)]
-        left -= length
-    return path[-1]
+    aims: tuple = ()  # the direction of each light, where they differ: a strip in several segments
 
 
 def _in_thing(thing, at, device):
@@ -356,7 +347,7 @@ def _in_thing(thing, at, device):
     def place(px, py):
         u, v = px / max(1, device.width) - .5, py / max(1, device.height) - .5
         if "path" in thing:
-            a, b, c = _along(thing["path"], u + .5)
+            a, b, c = segments.along(thing["path"], u + .5)
         elif aim == "all":
             a, b, c = 0, 0, high - (thing["details"]["shade"] if thing["kind"] == "floor lamp" else high) / 2
         elif aim in ("up", "down"):
@@ -394,10 +385,10 @@ def spots(data, devices):
         return found
     at, known, desks = world(room), {device.id: device for device in devices}, data["desk"]
 
-    def add(device, points, aim, angle, spread, usual, owner, flat):
+    def add(device, points, aim, angle, spread, usual, owner, flat, aims=()):
         own, (a, b, c) = room["lumens"].get(device.id), WAYS[aim]
         found[device.id] = Spot(device, points, (*turned(a, b, angle), c), spread or (360. if aim == "all" else 120.),
-                                usual if own is None else own, own is None, owner, flat)
+                                usual if own is None else own, own is None, owner, flat, tuple((*turned(*WAYS[one][:2], angle), WAYS[one][2]) for one in aims))
     for thing in room["things"]:
         device = known.get(thing.get("device"))
         if device:
@@ -415,6 +406,13 @@ def spots(data, devices):
                 continue
             entry = entries.get(id, {})
             height, aim, usual = _on_desk(board, device, entry, place)
+            up = desk.raised(known[id], entry, board["details"]["top"])
+            if up:
+                points = tuple(tuple((x + a, y + b, z + board["size"][2] + c) for (_, _, c), (a, b) in zip(heights, (turned(*p, angle) for p in where)))
+                               for (_, heights), (_, where) in zip(up, scene.on_desk(device, place)))
+                flat = board["id"] == first and desk.lies_flat(entry)
+                add(device, points, up[0][0], angle + place.angle, entry.get("spread"), usual, board["id"], flat, [aim for aim, _ in up])
+                continue
             points = tuple(tuple((x + a, y + b, z + board["size"][2] + height) for a, b in (turned(*p, angle) for p in where))
                            for _, where in scene.on_desk(device, place))
             add(device, points, aim, angle + place.angle, entry.get("spread"), usual, board["id"],
@@ -444,6 +442,38 @@ def walled(data):
             arrangement["turn"] = round(square - angle, 2)
 
 
+def screens(data):
+    """[{"on", "name", "size", "x", "y", "z", "angle"}] of the monitors and TVs in the room now in use, measured from the desk in use as desk.behind_screen()
+    takes them: a strip goes on their back. The size is that of the screen with its frame."""
+    return [{"on": thing["id"], "name": thing["name"], **_back(now(data), thing, desk_at(data))} for thing in (now(data) or {"things": []})["things"]
+            if thing["kind"] in SCREENS] if desk_at(data) else []
+
+
+def _back(room, thing, at):
+    """The back of a screen, as seen from the top of a desk that is `at` (x, y, z, angle)."""
+    (x, y, z, angle), (wide, deep, high) = world(room)[thing["id"]], thing["size"]
+    tall, thick = min(high, thing["details"].get("screen", high)), thing["details"].get("thick", deep)
+    a, b = turned(0, -thick / 2 - INSIDE, angle)
+    x, y = turned(x + a - at[0], y + b - at[1], -at[3])
+    return {"size": [wide, round(tall, 2)], "x": round(x, 2), "y": round(y, 2), "z": round(z + high - tall - at[2], 2), "angle": round(angle - at[3], 2) % 360}
+
+
+def follow(data):
+    """Bring each strip that belongs to a screen of the room now in use behind it, wherever it is now. One that somebody has moved on
+    its own since then ("at" says where it was put) does not belong to it any more."""
+    at, found = desk_at(data), {one["on"]: one for one in screens(data)}
+    for entry in data["desk"]["arrangements"][data["desk"]["current"]]["devices"] if at else ():
+        screen = entry.get("screen", {})
+        if screen.get("on") not in found:
+            continue
+        if screen.get("at", place := [entry["x"], entry["y"], entry["angle"]]) != place:
+            del screen["on"], screen["at"]
+            continue
+        one = found[screen["on"]]
+        entry.update(x=one["x"], y=one["y"], angle=one["angle"])
+        screen.update(size=one["size"], z=one["z"], at=[one["x"], one["y"], one["angle"]])
+
+
 def desk_at(data):
     """(x, y, z, angle) of the middle of the top of the desk in use, in the room now in use, or None."""
     room = now(data)
@@ -461,9 +491,15 @@ def lifted(data, devices):
 
     That picture goes on over the walls as if the room were a box of cardboard: at the wall behind the desk it folds up,
     and the other walls follow to the left and right, with a seam behind the user. So "back" on the desk is up on every wall. What stands
-    free is where it would throw its shadow on the walls from a light in the middle of the room."""
+    free is where it would throw its shadow on the walls from a light in the middle of the room. 
+    Without a room only strips are in it whose parts are at different heights, see desk.raised()."""
     room, found = now(data), {}
-    if not room:
+    if not room:  # all is flat but the segments of strips: they say themselves how high they are
+        entries = {e["id"]: e for e in data["desk"]["arrangements"][data["desk"]["current"]]["devices"] if e.keys() & {"segments", "screen"} or "faces" in e.get("run", {})}
+        for id, both in desk.places(data["desk"], devices, everything=True).items() if entries else ():
+            up = id in entries and not desk.lies_flat(entries[id]) and desk.raised(next(d for d in devices if d.id == id), entries[id])
+            if up:
+                found[id] = tuple(tuple((x, y, z, x, y - max(z, 0.)) for (x, y), (_, _, z) in zip(where, heights)) for (_, where), (_, heights) in zip(scene.on_desk(*both), up))
         return found
     things, place = {t["id"]: t for t in room["things"]}, _unfolded(data, room)
     board = next((t for t in room["things"] if t["kind"] == "desk" and t["desk"] == data["desk"]["current"]), None)
@@ -581,11 +617,11 @@ def emitters(data, devices, cell=110.):
             legs = [[leg] for leg in _legs([place for place, in where])]
         for i, points in enumerate(spot.points):
             on_device = spot.device.leds[i].points[0]  # so that the groups stay the same while it is dragged
-            groups.setdefault(tuple(math.floor(c / cell) for c in on_device) if len(points) == 1 else i, []).append(i)
+            groups.setdefault((*(math.floor(c / cell) for c in on_device), *((math.floor(points[0][2] / cell), spot.aims[i]) if spot.aims else ())) if len(points) == 1 else i, []).append(i)
         for lights in groups.values():
             lines = [part for i in lights for leg in legs[i] for part in leg]
             points = _pieces(lines, max(PIECE, sum(math.dist(*line) for line in lines) / 100)) if lines else [
                 (*(sum(c) / len(lights) for c in zip(*(where[i][0] for i in lights))), 1., 0., 0., 0.)]
-            found.append(Emitter(id, tuple(lights), tuple(points), spot.aim, spot.spread,
+            found.append(Emitter(id, tuple(lights), tuple(points), spot.aims[lights[0]] if spot.aims else spot.aim, spot.spread,
                                  spot.lumens * len(lights) / len(spot.points), spot.assumed, spot.owner))
     return found

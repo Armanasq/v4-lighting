@@ -7,7 +7,7 @@ import copy
 import math
 from dataclasses import replace
 
-from . import scene
+from . import scene, segments
 
 GAP = 10     # mm left between a new device and its neighbors
 ROOM = 1000  # mm around the desk where things may stand too, unless the arrangement has a room of its own
@@ -47,6 +47,42 @@ def tidy_bends(bends, length):
     """Bends in order, without those past the end or twice at one place."""
     found = {round(abs(b), 2): round(b, 2) for b in bends if .01 <= abs(b) < length}
     return [found[at] for at in sorted(found)][:MOST["bends"]]
+
+
+def _segment(raw):
+    """One saved segment of a strip, see segments.py, and whether it was fine, or None if nobody can tell where it is."""
+    points = raw.get("points") if isinstance(raw, dict) else None
+    if not (isinstance(points, list) and 2 <= len(points) <= segments.MOST["points"]
+            and all(isinstance(point, list) and len(point) in (2, 3) and all(map(number, point)) for point in points)):
+        return None
+    good, limits = {"points": [[bounded(v, ends) for v, ends in zip(point, ((-LENGTHS[1], LENGTHS[1]),) * 2 + (UPRIGHT["z"],))] for point in points], "on": "top"}, segments.MOST
+    for key, fine in (("on", lambda v: isinstance(v, str) and v in segments.SURFACES), ("aim", lambda v: isinstance(v, str) and v in segments.SHINES),
+                      ("lights", lambda v: type(v) is int and 0 <= v <= limits["lights"]), ("density", lambda v: number(v) and 0 < v <= limits["density"])):
+        if key in raw and fine(raw[key]):
+            good[key] = raw[key]
+    return good, "on" in raw and all(good.get(key) == raw[key] for key in ("on", "aim", "lights", "density") if key in raw)
+
+
+def _screen(raw):
+    """What is saved of the screen that a strip is behind, see behind_screen(), with all values, and whether they were fine."""
+    given = raw if isinstance(raw, dict) else {}
+    size, found, usual = given.get("size"), {}, {"size": list(segments.SCREEN), "z": 110, "inset": 20, "corner": "bottom right", "clockwise": False, "sides": 4}
+    good = {"size": isinstance(size, list) and len(size) == 2 and all(map(number, size)), "z": number(given.get("z")), "inset": number(given.get("inset")),
+            "corner": isinstance(given.get("corner"), str) and given["corner"] in segments.CORNERS, "clockwise": type(given.get("clockwise")) is bool,
+            "sides": type(given.get("sides")) is int and 1 <= given["sides"] <= 4}
+    for key, fine in good.items():
+        found[key] = given[key] if fine else usual[key]
+    found.update(size=[bounded(value, segments.SCREENS) for value in found["size"]], z=bounded(found["z"], UPRIGHT["z"]))
+    found["inset"] = bounded(found["inset"], (0, min(found["size"]) / 2 - 5))
+    fine = all(good.values())
+    if "on" in given:
+        if isinstance(given["on"], str) and 0 < len(given["on"]) <= 100:
+            found["on"] = given["on"]
+            if isinstance(given.get("at"), list) and len(given["at"]) == 3 and all(map(number, given["at"])):
+                found["at"] = list(given["at"])
+        else:
+            fine = False
+    return found, fine
 
 
 def _entry(raw, limits, found):
@@ -93,15 +129,31 @@ def _entry(raw, limits, found):
             if raw["run"]["at"][:2] == [raw["x"], raw["y"]]:  # still on its edge, from which fill() works out its place, also when the walls have moved
                 entry.update(x=raw["x"], y=raw["y"])
         fine = fine and good
+    if raw.get("segments") is not None:
+        parts = [_segment(part) for part in raw["segments"][:segments.MOST["segments"]]] if isinstance(raw["segments"], list) else []
+        fine = fine and bool(parts) and len(parts) == len(raw["segments"]) and all(part and part[1] for part in parts)
+        parts = [part[0] for part in parts if part]
+        if parts:
+            entry["segments"] = parts
+    if raw.get("screen") is not None:
+        screen, good = _screen(raw["screen"])
+        fine = fine and good and "segments" not in entry
+        entry["screen"] = screen
+    if "screen" in entry or "segments" in entry:  # these say all of its way
+        entry = {key: value for key, value in entry.items() if key not in ("run", "bends", "laid", "hangs") and not (key == "segments" and "screen" in entry)}
     return entry, fine
+
+
+def _good_faces(faces):
+    return isinstance(faces, list) and 0 < len(faces) <= 4 and all(isinstance(side, str) and side in segments.SIDES for side in faces) and len(set(faces)) == len(faces)
 
 
 def _good_run(run):
     def spot(value):
         return isinstance(value, list) and len(value) == 2 and isinstance(value[0], str) and value[0] in CORNERS and number(value[1])
-    return (isinstance(run, dict) and {"edge", "clockwise", "start", "at"} <= set(run) <= {"edge", "clockwise", "start", "at", "end", "about"}
+    return (isinstance(run, dict) and {"edge", "clockwise", "start", "at"} <= set(run) <= {"edge", "clockwise", "start", "at", "end", "about", "faces"}
             and isinstance(run["edge"], str) and run["edge"] in EDGES and type(run["clockwise"]) is bool and spot(run["start"])
-            and ("end" not in run or spot(run["end"])) and number(run.get("about", 0))
+            and ("end" not in run or spot(run["end"])) and number(run.get("about", 0)) and ("faces" not in run or run["edge"] == "under" and _good_faces(run["faces"]))
             and isinstance(run["at"], list) and 3 <= len(run["at"]) <= 3 + MOST["bends"] and all(map(number, run["at"])))
 
 
@@ -234,9 +286,16 @@ def hanging(entry):
 def strip(device, entry):
     """A strip as the user has it: the Device, its outline and its middle line, both from its top left corner.
 
-    `bends` are the distances from its start where it turns a right corner, negative for a left one.
+    `bends` are the distances from its start where it turns a right corner, negative for a left one. With "segments" and behind a "screen" the line
+    goes through all of their points, also over the cable between them, and the outline is only the box around them.
     With "hangs" the lights keep the distance that they have on the typed length. Those behind the end hang there, so they are at the end.
     """
+    if parts(entry):
+        points = [point[:2] for part in parts(entry) for point in part["points"]]
+        x, y = (max(abs(point[axis]) for point in points) + device.height / 2 for axis in (0, 1))  # around the middle, wherever that is
+        leds = tuple(replace(led, points=tuple((a + x, b + y) for a, b, _ in where)) for led, (_, where) in zip(device.leds, raised(device, entry)))
+        return (replace(device, width=2 * x, height=2 * y, leds=leds), [(0, 0), (2 * x, 0), (2 * x, 2 * y), (0, 2 * y)],
+                [(a + x, b + y) for a, b in points])
     length, half = entry.get("laid", entry.get("length", device.width)), device.height / 2
     whole = length + hanging(entry)
     bends = tidy_bends(entry.get("bends", ()), length)
@@ -267,10 +326,46 @@ def strip(device, entry):
     return replace(device, width=width, height=height, leds=leds), outline, line
 
 
+def parts(entry):
+    """The segments of a strip that has some, or that is behind a screen, with their points as seen from its place. [] for one in one piece."""
+    return [segments.behind(entry["screen"])] if entry.get("screen") else entry.get("segments", [])
+
+
+def lies_flat(entry):
+    """Whether all of a strip in segments lies on the desk, like everything did before there were heights."""
+    return bool(entry.get("segments")) and all(map(segments.flat, entry["segments"]))
+
+
+def raised(device, entry, board=segments.BOARD):
+    """[(where it shines, ((x, y, z), ...)) for each light] of a strip whose parts are at different heights: as seen from its place, before
+    it is turned, and from the top of the desk. None for one that has one height, see room._on_desk(). `board`: how thick the top is."""
+    if device.kind != "strip":
+        return None
+    if parts(entry):
+        found = segments.lights(device, parts(entry), board, entry.get("length") if entry.get("screen") else None)
+        return [(part.get("aim", segments.AIMS[part["on"]]), where) for part, where in found]
+    run = entry.get("run") or {}
+    if not run.get("faces") or run["at"] != _where(entry):  # moved by hand it lies free
+        return None
+    made, found = strip(device, entry)[0], []
+    length = entry.get("laid", entry.get("length", device.width))
+    starts = [0, *map(abs, tidy_bends(entry.get("bends", ()), length))]
+    first = round(entry["angle"] / 90) + (0 if run["clockwise"] else 2)  # its direction says which side of the desk it begins on
+    for old, led in zip(device.leds, made.leds):
+        points = []
+        for (x, _), (a, b) in zip(old.points, led.points):
+            passed = sum(start <= min(x * (length + hanging(entry)) / device.width, length) for start in starts) - 1
+            side = segments.SIDES[(first + (passed if run["clockwise"] else -passed)) % 4]
+            on = side if side in run["faces"] else "under"
+            points.append((a - made.width / 2, b - made.height / 2, segments.height(on, board)))
+        found.append((segments.AIMS[on], tuple(points)))
+    return found
+
+
 def shaped(device, entry):
     """The device with the size that its user measured: "length" and "bends" of a strip, "size" of anything else."""
     if device.kind == "strip":
-        return strip(device, entry)[0] if "length" in entry or "laid" in entry or entry.get("bends") else device
+        return strip(device, entry)[0] if "length" in entry or "laid" in entry or entry.get("bends") or parts(entry) else device
     if "size" not in entry:
         return device
     (width, height), x, y = entry["size"], entry["size"][0] / device.width, entry["size"][1] / device.height
@@ -301,6 +396,7 @@ def along(now, device, length, what):
 
 # The two ends of a strip. One on an edge has "run" in its entry, and its place follows from that:
 #   {"edge": one of EDGES, "clockwise": bool, "start": [one of CORNERS, mm], "end": the same, only if the user set it, "at": ...}
+# With "under" there may be "faces": the sides of the desk, of segments.SIDES, where it is not below the desk but on the upright edge of its top.
 # and maybe "about": the length that locate.py measured, which says how many times it goes around if none was typed since.
 # The mm are what a tape along the edge of the desk or the wall shows, clockwise from that corner, negative the other way.
 # "length" is what the user typed and is only changed by typing. "laid" is there if both ends are set: the way from one to the
@@ -309,25 +405,26 @@ def along(now, device, length, what):
 
 class Edge:
     """The line that the middle of a strip follows around the desk or the room, in mm from the back left corner, clockwise."""
-    def __init__(self, now, device, what):
+    def __init__(self, now, device, what, faces=()):
         x, y = now["width"] / 2, now["depth"] / 2
         self.walls = walls_of(now) if what == "room" else (-x, -y, x, y)
         self.turn = now.get("turn", 0) if what == "room" else 0
         left, back, right, front = self.walls
-        self.inside = {"desk": 0, "under": UNDER + device.height, "room": device.height}[what] - device.height / 2
+        usual = {"desk": 0, "under": UNDER + device.height, "room": device.height}[what] - device.height / 2
+        self.inside = [-device.height / 2 if side in faces else usual for side in segments.SIDES]  # how far the line is inside each edge
         self.middle = (left + right) / 2, (back + front) / 2
         self.edges = (right - left, front - back) * 2
-        self.sides = tuple(edge - 2 * self.inside for edge in self.edges)
+        self.sides = tuple(edge - self.inside[i - 1] - self.inside[(i + 1) % 4] for i, edge in enumerate(self.edges))
         self.around = sum(self.sides)
 
     def at(self, spot):
         """Where on the line [corner, mm] is. Outside the desk it reaches a little beyond each corner, and so may the mm."""
         ahead, left = spot[1] >= 0, abs(spot[1]) % (2 * sum(self.edges))
         side = (CORNERS.index(spot[0]) + ahead - 1) % 4
-        while left > self.edges[side] + max(0, -self.inside):
+        while left > self.edges[side] + max(0, -self.inside[(side + (1 if ahead else -1)) % 4]):
             left, side = left - self.edges[side], (side + (1 if ahead else -1)) % 4
         at = left if ahead else self.edges[side] - left
-        return sum(self.sides[:side]) + min(max(at - self.inside, 0), self.sides[side])
+        return sum(self.sides[:side]) + min(max(at - self.inside[side - 1], 0), self.sides[side])
 
     def side(self, at):
         """The number of the side and how far along it."""
@@ -340,7 +437,7 @@ class Edge:
         """[corner, mm] of a place on the line, from the nearer corner. Beyond a corner from the other one: mm before a corner
         would be on the side before it."""
         side, at = self.side(at)
-        at += self.inside
+        at += self.inside[side - 1]
         far = at < 0 or self.edges[side] / 2 < at <= self.edges[side]
         return [CORNERS[(side + far) % 4], round(at - far * self.edges[side], 2)]
 
@@ -349,8 +446,8 @@ class Edge:
 
     def _point(self, at):
         side, at = self.side(at)
-        (left, back, right, front), i = self.walls, self.inside
-        return ((left + i + at, back + i), (right - i, back + i + at), (right - i - at, front - i), (left + i, front - i - at))[side]
+        (left, back, right, front), (b, r, f, l) = self.walls, self.inside
+        return ((left + l + at, back + b), (right - r, back + b + at), (right - r - at, front - f), (left + l, front - f - at))[side]
 
     def nearest(self, x, y):
         """The place on the line that is nearest to a point."""
@@ -361,6 +458,10 @@ class Edge:
             at = min(max((x - from_x) * a + (y - from_y) * b, 0), self.sides[side])
             found.append((math.dist((x, y), (from_x + a * at, from_y + b * at)), start + at))
         return min(found)[1] % self.around
+
+
+def _edge(now, device, run):
+    return Edge(now, device, run["edge"], run.get("faces", ()))
 
 
 def _turned(x, y, angle):
@@ -392,7 +493,7 @@ def _hold(device, entry, point, tip=0):
 
 def _lay(now, device, entry):
     """Put a strip where its "run" says."""
-    run, line = entry["run"], Edge(now, device, entry["run"]["edge"])
+    run, line = entry["run"], _edge(now, device, entry["run"])
     start, way, laid = line.at(run["start"]), 1 if run["clockwise"] else -1, entry.get("length", device.width)
     entry.pop("laid", None)
     if "end" in run:  # it may go around more than once: as often as comes nearest to its length
@@ -424,6 +525,8 @@ def _run(now, device, entry):
     """What an entry says about its edge, also of one that along() laid before that was saved. None if it lies free."""
     if "run" in entry:
         return entry["run"] if entry["run"]["at"] == _where(entry) else None
+    if parts(entry):
+        return None
     for what in EDGES:
         laid = along(now, device, entry.get("length", device.width), what)
         if len(_where(laid)) == len(_where(entry)) and max(abs(a - b) for a, b in zip(_where(laid), _where(entry))) < .05:
@@ -437,10 +540,18 @@ def lay(now, device, entry, run):
     _lay(now, device, entry)
 
 
+def set_faces(now, device, entry, faces):
+    """Which sides of a strip along the desk are on the upright edge of its top. The others are below it."""
+    run = {**_run(now, device, entry), "edge": "under", "faces": [side for side in segments.SIDES if side in faces]}
+    entry["run"] = run if run["faces"] else {key: value for key, value in run.items() if key != "faces"}
+    _lay(now, device, entry)
+
+
 def ends(now, device, entry):
     """All about the ends of a strip, for the window. `now` is the arrangement, `entry` one of its devices after fill().
 
     "edge"            one of EDGES, or "" if it lies free. Then "clockwise" is None and the ends have no "corner" and "mm"
+    "faces"           the sides where it is on the upright edge of the desk
     "start", "end"    {"x", "y"} on the desk, {"corner", "mm"} as above, and "set": whether the user fixed it. An end that
                       is not set lies where the length says
     "length"          as typed, or None. "laid" is the way from start to end that the LEDs are spread over
@@ -449,12 +560,12 @@ def ends(now, device, entry):
     "overlap"         mm that lie on top of its own beginning, because it is longer than the way around"""
     run, tips = _run(now, device, entry), _tips(device, entry)
     typed, laid = entry.get("length"), entry.get("laid", entry.get("length", device.width))
-    found = {"edge": "", "clockwise": None, "length": typed, "laid": laid, "off": round(laid - typed, 2) if typed and not hanging(entry) else 0, "hangs": round(hanging(entry), 2), "overlap": 0,
+    found = {"edge": "", "faces": [], "clockwise": None, "length": typed, "laid": laid, "off": round(laid - typed, 2) if typed and not hanging(entry) else 0, "hangs": round(hanging(entry), 2), "overlap": 0,
              "start": {"set": True}, "end": {"set": "laid" in entry}}
     if run:
-        line = Edge(now, device, run["edge"])
+        line = _edge(now, device, run)
         end = line.at(run["start"]) + laid * (1 if run["clockwise"] else -1)
-        found.update(edge=run["edge"], clockwise=run["clockwise"], overlap=round(max(0, laid - line.around), 2))
+        found.update(edge=run["edge"], faces=list(run.get("faces", ())), clockwise=run["clockwise"], overlap=round(max(0, laid - line.around), 2))
         for key, spot in (("start", run["start"]), ("end", run.get("end") or line.name(end))):
             found[key].update(corner=spot[0], mm=spot[1])
     for key, (x, y) in zip(("start", "end"), tips):
@@ -466,7 +577,7 @@ def _set(now, device, entry, key, at):
     """Bring one end somewhere: [corner, mm], or a point (x, y), of which a strip on an edge takes the nearest place there."""
     run = _run(now, device, entry)
     if run:
-        line = Edge(now, device, run["edge"])
+        line = _edge(now, device, run)
         entry["run"] = {**run, key: [at[0], round(at[1], 2)] if isinstance(at[0], str) else line.name(line.nearest(*at))}
         return _lay(now, device, entry)
     if isinstance(at[0], str):
@@ -553,7 +664,7 @@ def way(now, device, entry):
     """The corners in the order the strip passes them: {"corner": one of CORNERS, "" for a free strip, "mm": how far from its
     start, "right": whether it turns right there, "x", "y"}. A strip that goes around more than once passes some again."""
     run, bends = _run(now, device, entry), _corners(device, entry)
-    line = Edge(now, device, run["edge"]) if run else None
+    line = _edge(now, device, run) if run else None
     places = {corner: line.point(sum(line.sides[:i])) for i, corner in enumerate(CORNERS)} if run else {"": (0, 0)}
     return [{"corner": min(places, key=lambda name: math.dist(places[name], (x, y))), "mm": abs(bend), "right": bend > 0, "x": round(x, 2), "y": round(y, 2)}
             for bend, (x, y) in zip(bends, _points(device, entry)[1:])]
@@ -624,6 +735,74 @@ def reorder(now, device, entry, row, to):
     entry["run"] = {**run, "clockwise": clockwise, "start": [order[0], 0]}
     _lay(now, device, entry)
     return True
+
+
+# In several segments or behind a screen, see segments.py
+
+def parted(now, device, entry):
+    """The segments of a strip, with their points as seen from the middle of the desk. One in one piece is divided at its corners,
+    and its lights stay where they are: each side of the desk that it runs along is another surface."""
+    if parts(entry):
+        return [{**part, "points": [[*_out(entry, point), *point[2:]] for point in part["points"]]} for part in parts(entry)]
+    run, found = _run(now, device, entry) or {"edge": ""}, []
+    points = _points(device, entry)
+    for a, b in zip(points, points[1:]):
+        line = _edge(now, device, run) if run["edge"] in ("desk", "under") else None
+        side = line and segments.SIDES[line.side(line.nearest((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))[0]]
+        found.append({"points": [list(a), list(b)], "on": side if run["edge"] == "desk" or side in run.get("faces", ()) else {"under": "under", "room": "free"}.get(run["edge"], "top")})
+    return found
+
+
+def _out(entry, point):
+    x, y = _turned(*point[:2], entry["angle"])
+    return entry["x"] + x, entry["y"] + y
+
+
+def part(entry, laid):
+    """Lay a strip in these segments, with points as parted() gives them. Its angle stays, its place is the middle of the box around them, and its
+    length is that of all of them together. None: it is in one piece again, straight and as long, and still has to be laid somewhere."""
+    for key in ("run", "bends", "laid", "hangs", "segments", "screen"):
+        entry.pop(key, None)
+    if not laid:
+        return
+    turned = [[_turned(*point[:2], -entry["angle"]) for point in one["points"]] for one in laid]
+    x, y = ((min(axis) + max(axis)) / 2 for axis in zip(*(point for one in turned for point in one)))
+    entry["x"], entry["y"] = (round(at, 2) for at in _turned(x, y, entry["angle"]))
+    entry["segments"] = [{**one, "points": [[round(a - x, 2), round(b - y, 2), *(round(z, 2) for z in point[2:])] for (a, b), point in zip(own, one["points"])]}
+                         for own, one in zip(turned, laid)]
+    entry["length"] = bounded(sum(map(segments.long, entry["segments"])), LENGTHS)
+
+
+def behind_screen(now, device, inches=27, shape=(16, 9), size=None, x=0, y=None, z=110, angle=0, inset=20, corner="bottom right", clockwise=False, sides=4, length=None, on=None):
+    """The entry values that lay a strip behind a monitor, along its edges, shining to the wall: put them in place of what the entry said
+    about its way with take_way(). Left, right and clockwise are as seen by who sits in front of it.
+
+    inches, shape    the diagonal of the picture and its shape, or `size`: its width and height in mm
+    x, y, angle      where the back of the monitor is, as for any device. Without y 100 mm from the back of the desk
+    z                mm from the top of the desk to the lower edge of the picture
+    inset            mm from the edges of the picture to the middle of the strip
+    corner           where it starts, one of segments.CORNERS. From there it goes along so many `sides`, 1 to 4: bottom right,
+                     not clockwise and 4 is up, left, down and right, back to where it began
+    length           as typed. Without one the lights are spread over the whole way, else what is longer than the way is at its end
+    on               the id of a monitor in the room that it belongs to: then it goes where that one goes, see room.follow()"""
+    screen = {"size": list(size or segments.screen(inches, *shape)), "z": z, "inset": inset, "corner": corner, "clockwise": clockwise, "sides": sides, **({"on": on} if on else {})}
+    return {"x": x, "y": round(-now["depth"] / 2 + 100, 2) if y is None else y, "angle": angle, "screen": _screen(screen)[0], **({"length": bounded(length, LENGTHS)} if length else {})}
+
+
+def around_screen(entry):
+    """How a strip behind a screen fits there: {"way": mm along its edges, "off": how many mm the way is longer than the typed length, "end": where
+    its last mm is, (mm right of the middle of the screen, mm above the desk)}. A strip that is longer has the rest at its end."""
+    path = segments.behind(entry["screen"])["points"]
+    way = sum(math.dist(a, b) for a, b in zip(path, path[1:]))
+    x, _, z = segments.along(path, entry.get("length", way) / way)
+    return {"way": round(way, 2), "off": round(way - entry.get("length", way), 2), "end": (round(x, 2), round(z, 2))}
+
+
+def take_way(entry, values):
+    """Give an entry another way, as behind_screen() and along() give it. What it said about the old one goes; its typed length stays."""
+    for key in ("run", "bends", "laid", "hangs", "segments", "screen"):
+        entry.pop(key, None)
+    entry.update(values)
 
 
 # Places

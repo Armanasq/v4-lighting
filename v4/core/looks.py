@@ -1,6 +1,6 @@
 """Looks: what the lights show, as plain data. This is the format of looks.json.
 
-{"version": 1, "revision": 12,
+{"version": 1, "revision": 12,                       2 if a strip has "segments", "screen" or "faces", see desk.py: version 0.1.0 shows such a file and never saves it
  "looks": [{"name": "Ember", "category": "Classic", "favorite": false, "tempo": 1.0, "original": "ember",
             "layers": [layer, ...],                                from the bottom to the top
             "when": {...}}],                                       may be missing: when it comes by itself, see switching.py
@@ -44,7 +44,7 @@ from . import desk, regions, room, scene, switching, timelines
 from .layout import GROUPS
 from .settings import DEFAULTS, NAME_LENGTH, STEPS, _merge
 
-VERSION, LAYERS, MODES = 1, 16, ("flow", "mirror", "own")
+VERSION, LAYERS, MODES = 2, 16, ("flow", "mirror", "own")
 IDLE = 60  # seconds until an idle layer shows, if it doesn't say
 RESERVED = {"next", "off", *STEPS}  # what --select takes besides names
 BLENDS = ("normal", "add", "lighten", "multiply", "screen")
@@ -265,7 +265,7 @@ def clean(raw, known=None):
     if not isinstance(raw, dict) or not isinstance(raw.get("looks"), list):
         raise ValueError("This is not a file of V4 Lighting looks.")
     problems = []
-    data = {"version": VERSION, "revision": 1, **raw}
+    data = {"version": 1, "revision": 1, **raw}
     for key in ("version", "revision"):
         if type(data[key]) is not int or data[key] < 1:
             data[key] = 1
@@ -288,6 +288,9 @@ def clean(raw, known=None):
     data["rooms"], damaged = room.clean(raw.get("rooms"), data["desk"])
     problems += damaged
     room.walled(data)
+    room.follow(data)
+    if data["version"] <= VERSION:  # version 0.1.0 drops these ways of a strip, so it must not save a file that has one. See store.NEWER
+        data["version"] = 2 if any(entry.keys() & {"segments", "screen"} or "faces" in entry.get("run", {}) for now in data["desk"]["arrangements"].values() for entry in now["devices"]) else 1
     showing = raw.get("showing", {})
     if not isinstance(showing, dict) or not _finite(showing):
         problems.append("showing")
@@ -673,7 +676,7 @@ def exported(data, names):
                     del entry["lights"]
                 else:
                     entry["lights"] = [part for one in rest for part in _spelled(data, one, {})]
-    return {"version": VERSION, "looks": looks}
+    return {"version": 1, "looks": looks}
 
 
 def bring_in(data, looks):

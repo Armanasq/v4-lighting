@@ -1,0 +1,141 @@
+"""A strip in several segments: where each of them runs, on which side of the desk, and which lights are on it.
+
+"segments" of a strip in desk.py is a list in the order of the data line. Without it a strip is one line, as "run", "bends" and
+"length" say. A segment:
+
+{"points": [[x, y], ...],     mm from the strip's place, turned with it, x right, y toward the user, in the order that the data takes. Any
+                              angle and any way. A third number is the height of the lights there above the top of the desk
+ "on": one of SURFACES,       says the height of points without one, and where the lights shine
+ "aim": one of SHINES,        only if they shine another way
+ "lights": 22,                how many of the controller's lights are on it, or
+ "density": 20}               how many there are on each metre. Without either the strip goes on from the segments before and after with
+                              the lights just as far apart, so what is left is shared by length
+
+Between two segments there is only cable, so no light, however far apart they are.
+"""
+import math
+from itertools import accumulate, pairwise
+
+from .furniture import HANGS, KINDS, TALL, screen
+
+AIMS = {"top": "up", "under": "down", "back": "back", "right": "right", "front": "front", "left": "left", "free": "up"}
+SURFACES, SHINES = tuple(AIMS), ("up", "down", "front", "back", "left", "right", "all")
+SIDES = "back", "right", "front", "left"  # clockwise
+BOARD = KINDS["desk"].details["top"].usual  # mm: how thick the top of a desk is, where no room says
+MOST = {"segments": 40, "points": 60, "lights": 5000, "density": 1000}
+
+
+CORNERS = "bottom left", "top left", "top right", "bottom right"  # of a screen, clockwise for who sits in front of it
+SCREEN = tuple(round(side, 1) for side in screen(27))  # mm: the usual one, 27 inches and 16:9
+SCREENS = 50, 5000
+
+
+def height(on, board=BOARD):
+    """mm above the top of the desk of what is on this surface: a strip on an upright edge is in the middle of it."""
+    return {"top": TALL["strip"], "free": TALL["strip"], "under": -board - HANGS}.get(on, -board / 2)
+
+
+def line(segment, board=BOARD):
+    """Its points with their heights, [(x, y, z), ...]."""
+    return [(*point[:2], point[2] if len(point) > 2 else height(segment["on"], board)) for point in segment["points"]]
+
+
+def behind(screen):
+    """The way behind a screen as a segment, from "screen" of an entry: see desk.behind_screen(). Its place is the middle of the screen's back."""
+    (wide, high), inset, z = screen["size"], screen["inset"], screen["z"]
+    x, low, up = wide / 2 - inset, z + inset, z + high - inset
+    corners = [[-x, 0., low], [-x, 0., up], [x, 0., up], [x, 0., low]]
+    first, way = CORNERS.index(screen["corner"]), 1 if screen["clockwise"] else -1
+    return {"points": [corners[(first + way * i) % 4] for i in range(screen["sides"] + 1)], "on": "free", "aim": "back"}
+
+
+def long(segment):
+    """How many mm of strip it is."""
+    return sum(math.dist(a, b) for a, b in pairwise(line(segment)))
+
+
+def flat(segment):
+    """Whether it lies on the desk like everything did before there were heights."""
+    return AIMS[segment["on"]] == "up" and all(len(point) == 2 for point in segment["points"])
+
+
+def along(path, share):
+    """The point at this share of the length of a path."""
+    left = min(max(share, 0), 1) * sum(math.dist(a, b) for a, b in pairwise(path))
+    for a, b in pairwise(path):
+        length = math.dist(a, b)
+        if left <= length and length:
+            return tuple(p + (q - p) * left / length for p, q in zip(a, b))
+        left -= length
+    return tuple(path[-1])
+
+
+def cut(points, share):
+    """The points before this share of the way and those from there on. The one where it is cut is in both."""
+    left, whole = [tuple(points[0])], sum(math.dist(a, b) for a, b in pairwise(points))
+    here, at = along(points, share), 0.
+    for i, (a, b) in enumerate(pairwise(points)):
+        at += math.dist(a, b)
+        if at >= share * whole - 1e-6:
+            return [*left, here], [here, *(tuple(p) for p in points[i + 1:] if math.dist(p, here) > 1e-6 or p is points[-1])]
+        left.append(tuple(b))
+    return left, [here, here]
+
+
+def said(segment):
+    """How many lights its user says there are on it, or None."""
+    return round(long(segment) * segment["density"] / 1000) if "density" in segment else segment.get("lights")
+
+
+def bounds(device, parts):
+    """Where each segment begins on the data line, counted in lights of the device, and where the last one ends: 22 lights, then 20 are
+    [0, 22, 42]. A light is on the one where its middle is. If the last is not the number of lights, what the user said does not fit them."""
+    count, own, longs = len(device.leds), [said(part) for part in parts], [long(part) for part in parts]
+    if count == 1 or device.together:  # one color for all: the numbers of the user are those of the chips, which nobody else counts
+        weights = longs if None in own or not sum(own) else own
+        return [0, *(at * count / (sum(weights) or 1) for at in accumulate(weights))]
+    left, rest = max(0, count - sum(n for n in own if n is not None)), sum(l for l, n in zip(longs, own) if n is None)
+    return [0, *accumulate(n if n is not None else left * l / rest if rest else 0 for l, n in zip(longs, own))]
+
+
+def numbers(device, parts):
+    """[(first light, the one after the last)] of each segment."""
+    return [tuple(min(len(device.leds), math.ceil(round(at - .5, 6))) for at in ends) for ends in pairwise(bounds(device, parts))]
+
+
+def lights(device, parts, board=BOARD, length=None):
+    """[(its segment, ((x, y, z), ...)) for each light of the device], as the points of the segments are. What the segments leave over is at
+    the end of the last one, like what hangs off the end of a strip in one piece. `length`: that of the strip, where it is not that of its way."""
+    ends, ways, count = [round(at, 6) for at in bounds(device, parts)], [line(part, board) for part in parts], len(device.leds)
+    stretch = length / (sum(map(long, parts)) or 1) if length else 1
+
+    def place(point):
+        at = point[0] / device.width * count * stretch  # on the data line. Several points of one light are beside each other
+        k = next((k for k, end in enumerate(ends[1:]) if at < end), None)
+        if k is None:
+            return parts[-1], ways[-1][-1]
+        return parts[k], along(ways[k], (at - ends[k]) / (ends[k + 1] - ends[k]))
+    found = [[place(point) for point in led.points] for led in device.leds]
+    return [(places[0][0], tuple(at for _, at in places)) for places in found]
+
+
+def lay(width, depth, tape, part, on):
+    """Put a segment, with its points as seen from the middle of the desk, on another surface. On a side it is straight and as long as before,
+    beside where it was, and its data goes the way that it went. Below and on the desk it stays, but not beyond the edges."""
+    part, length = {key: value for key, value in part.items() if key != "aim"} | {"on": on}, long(part)
+    points = [point[:2] for point in part["points"]]
+    x, y = width / 2, depth / 2
+    if on in SIDES:
+        side = SIDES.index(on)
+        across, sign = side % 2, 1 if side < 2 else -1  # which axis runs along it, and whether clockwise is up that axis
+        way = points[-1][across] - points[0][across]
+        middle = (min(p[across] for p in points) + max(p[across] for p in points)) / 2
+        room = max(0, (x, y)[across] - length / 2)
+        middle, way = min(max(middle, -room), room), math.copysign(length / 2, way if abs(way) > 1 else sign)
+        beside = (-y - tape / 2, x + tape / 2, y + tape / 2, -x - tape / 2)[side]
+        points = [[at, beside] if across == 0 else [beside, at] for at in (middle - way, middle + way)]
+    elif on != "free":
+        inside = 0 if on == "top" else 30
+        x, y = x - inside - tape / 2, y - inside - tape / 2
+        points = [[min(max(a, -x), x), min(max(b, -y), y)] for a, b in points]
+    return {**part, "points": points}
