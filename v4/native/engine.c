@@ -153,6 +153,8 @@ struct v4e {
     struct v4e_place place[V4E_POINTS];       /* mm, where they are */
     struct led led[V4E_POINTS];
     int32_t overlay[V4E_POINTS];
+    struct v4e_path route[V4E_DEVICES];
+    double way[V4E_POINTS];                   /* mm along it, below 0 for a point that is not on one */
     float picture[V4E_POINTS][4];             /* see v4e_picture() */
     int pictured;
     struct scene *scene;                      /* see scenes.h */
@@ -164,6 +166,8 @@ struct v4e {
     struct watch watch[V4E_POINTS];
 };
 
+struct plane { double x, y, z, low, high; };  /* see strips.h */
+struct sweeping { int lines, color[2]; double at[2]; };
 struct frame {
     const struct v4e *e;
     const struct box *stage;        /* what the picture is laid out on: the desk, or this device */
@@ -182,6 +186,10 @@ struct frame {
     const struct box *laid;
     int places;
     double since;                   /* seconds from the frame before to this one */
+    struct plane plane;             /* the flat plane that moves through the room, and where its lines are for this device */
+    struct sweeping lines;
+    double middle[3];               /* mm, about what the turning one turns, and whether like a wheel */
+    int wheel;
     float *mark, *tone;
 };
 
@@ -1858,6 +1866,7 @@ static struct rgb notes(const struct frame *f, const struct spot *k)
 
 #include "games.h"
 #include "scenes.h"
+#include "strips.h"
 #define MUSICAL_PATTERNS
 #include "music.h"
 
@@ -1898,7 +1907,7 @@ static const struct v4e_parameter PARAMETERS[V4E_PARAMETERS] = {
     [V4E_SPREAD] = {"spread", "Lay out on", "The whole desk|Each device", V4E_CHOICE},
     [V4E_ORIGIN_X] = {"origin_x", "Center, left to right", "", V4E_NUMBER},
     [V4E_ORIGIN_Y] = {"origin_y", "Center, back to front", "", V4E_NUMBER},
-    [V4E_SPEED] = {"speed", "Wave speed", "mm/s", V4E_NUMBER},
+    [V4E_SPEED] = {"speed", "Speed", "mm/s", V4E_NUMBER},
     [V4E_THICKNESS] = {"thickness", "Wave thickness", "mm", V4E_NUMBER},
     [V4E_CRESTS] = {"crests", "Crests per drop", "", V4E_WHOLE},
     [V4E_SHARPNESS] = {"sharpness", "Crest sharpness", "", V4E_NUMBER},
@@ -1939,6 +1948,12 @@ static const struct v4e_parameter PARAMETERS[V4E_PARAMETERS] = {
     [V4E_SMOOTH] = {"smooth", "Calm", "", V4E_NUMBER},
     [V4E_VIVID] = {"vivid", "Strength of the colors", "", V4E_NUMBER},
     [V4E_GLOW] = {"glow", "Light when the screen is black", "", V4E_NUMBER},
+    [V4E_HEADING] = {"heading", "Moves", "Left to right|Bottom to top|Back to front|Turned", V4E_CHOICE},  /* the last one by direction and tilt */
+    [V4E_TILT] = {"tilt", "Tilt upward", "°", V4E_WHOLE},
+    [V4E_TRAVEL] = {"travel", "Way", "One way|There and back|Two that meet|Two in a row", V4E_CHOICE},
+    [V4E_COUNT] = {"count", "How many", "", V4E_WHOLE},
+    [V4E_AXIS] = {"axis", "Turns", "Flat over the desk|Upright, like a wheel", V4E_CHOICE},
+    [V4E_MINUTES] = {"minutes", "Time", "min", V4E_WHOLE},
 };
 
 /* Order is the pattern's number while running. Save names, not numbers. */
@@ -1948,7 +1963,9 @@ enum { ENDLESS = 1,  /* goes on beyond the desk; others show there what they sho
        PLAYED = 8,  /* a game: it has a course that goes on from frame to frame, see games.h */
        MUSICAL = 16,  /* shows what v4e_music() tells, see music.h */
        TILED = 32,    /* a picture made for a keyboard. Over the whole desk it stands side by side, from the first keyboard on: larger, it would fall between the devices */
-       SCENE = 64 };   /* see scenes.h: SCENE + 128 times which world */
+       SCENE = 64,     /* see scenes.h: SCENE + 128 times which world */
+       ALONG = 1 << 16, /* goes by mm, those that its plane or its lights have moved, see strips.h. Reversed it goes the other way and not back in time */
+       SWEPT = 1 << 17 };
 static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATTERNS[] = {
     {{"sync", "Together", "Every light moves through the colors together.", 0, V4E_LOOP, RAINBOW,
       {SECONDS(.5, 60, 11)}}, sync, 0},
@@ -2129,6 +2146,33 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
       {R(SHOWS, 0, 4, 0), R(DEPTH, .02, 1, .05), PART(SMOOTH, .3), R(VIVID, 0, 2, 1), PART(GLOW, 0)}}, picture, ENDLESS},
     {{"day", "One Day", "The sun rises at the left end of the desk, passes over the monitor and sets at the right. Then the stars come out.", 0, V4E_UNUSED, COLORS(0xFFFFFF),
       {SECONDS(60, 14400, 3000)}}, one_day, ENDLESS},
+
+    {{"line", "Moving Line", "A flat line moves through the room. All that it touches lights up at the same moment.", 0, V4E_ANY,
+      COLORS(0x00D2FF, 0xFF3C96), {R(HEADING, 0, 3, 0), DIRECTION(0), R(TILT, -90, 90, 45), R(TRAVEL, 0, 3, 0), R(SPEED, 50, 3000, 500), SCALE(30, 800, 150),
+      PART(REVERSE, 0), ROOM(0), BACKGROUND(0)}}, line_, ENDLESS | MOVING | ALONG | SWEPT},
+    {{"turning", "Turning Line", "A line turns about the middle, over the desk or like a wheel behind the monitor.", 0, V4E_ANY,
+      COLORS(0xFFB428, 0x2864FF), {R(AXIS, 0, 1, 0), SECONDS(2, 60, 6), SCALE(30, 800, 150), PART(REVERSE, 0), ROOM(0), BACKGROUND(0)}}, turning, ENDLESS | MOVING | SWEPT},
+    {{"level", "Rising Level", "Light rises through the room like water, with a bright edge, and sinks again.", 0, V4E_RAMP,
+      COLORS(0x0032B4, 0x64F0FF), {R(HEADING, 0, 3, 1), DIRECTION(0), R(TILT, -90, 90, 45), SECONDS(3, 120, 12), SCALE(20, 400, 60), PART(REVERSE, 0), ROOM(0),
+      BACKGROUND(0)}}, level, ENDLESS | ALONG | SWEPT},
+    {{"runners", "Running Lights", "Lights run around a strip, one behind the other, with or without a tail.", 0, V4E_ANY,
+      COLORS(0xDCFAFF, 0x00AAFF, 0x3200C8), {R(COUNT, 1, 6, 1), R(SPEED, 50, 3000, 500), SCALE(30, 1000, 150), R(TRAIL, 0, 3, 1.2), PART(REVERSE, 0), BACKGROUND(0)}},
+      runners, ENDLESS | MOVING | ALONG},
+    {{"meet", "Meeting Lights", "Two lights go opposite ways around the strip, meet, glow up and bounce back.", 0, V4E_ANY,
+      COLORS(0xFF5A14, 0x1478FF, 0xFFF0DC), {R(SPEED, 50, 3000, 450), SCALE(30, 600, 150), PART(REVERSE, 0), BACKGROUND(0)}}, meet_, ENDLESS | MOVING | ALONG},
+    {{"fill", "Fill and Empty", "The strip fills from its start and empties the same way, each time in the next color.", 0, V4E_ANY,
+      COLORS(0xFF2A6D, 0x05D9E8, 0xFFB400), {SECONDS(2, 60, 7), PART(MIRROR, 0), PART(REVERSE, 0), BACKGROUND(0)}}, fill_, ENDLESS | ALONG},
+    {{"stack", "Stacking Blocks", "Blocks fall in and pile up until the strip is full. Then it clears and starts again.", 0, V4E_ANY,
+      COLORS(0x00D2FF, 0xFFC800, 0xB43CFF, 0x28E650, 0xFF3228, 0x2850FF, 0xFF7800), {SECONDS(6, 60, 10), PART(MIRROR, 1), PART(REVERSE, 0), BACKGROUND(0), SEED}},
+      stack, ENDLESS | ALONG},
+    {{"grower", "Growing Snake", "A snake runs around the strip and grows with every bite, until it is short again.", 0, V4E_ANY,
+      COLORS(0x1EC846, 0xC8FF78, 0xFF321E), {R(SPEED, 50, 2000, 320), SCALE(20, 200, 60), PART(REVERSE, 0), BACKGROUND(0), SEED}}, grower, ENDLESS | ALONG},
+    {{"parts", "Breathing Parts", "The strip is divided into equal parts that breathe one after the other.", 0, V4E_ANY,
+      COLORS(0xFF5082, 0xFFB43C, 0x32D2A0, 0x3C8CFF, 0xA05AFF, 0xFF78D2), {SECONDS(2, 60, 8), R(COUNT, 2, 8, 6), PART(REVERSE, 0), BACKGROUND(0)}}, parts, ENDLESS | ALONG},
+    {{"crossing", "Crossing Waves", "Two long waves go opposite ways. Where they cross, their light adds up.", 0, V4E_ANY,
+      COLORS(0x0064FF, 0xFF2850), {R(SPEED, 30, 1500, 220), BACKGROUND(0)}}, crossing, ENDLESS | ALONG},
+    {{"timer", "Timer", "A full strip runs empty in the time you set. At the end it breathes for half a minute.", 0, V4E_RAMP,
+      COLORS(0x1EC878, 0xFFB41E, 0xFF321E), {R(MINUTES, 1, 120, 25), PART(REVERSE, 0), BACKGROUND(0)}}, timer, ENDLESS | ALONG},
 };
 enum { PATTERN_COUNT = sizeof PATTERNS / sizeof *PATTERNS };
 
@@ -2215,6 +2259,13 @@ static void set_layout(struct v4e *e, const struct v4e_layout *l)
     e->led_count = l->led_count;
     e->pictured = 0;  /* it was worked out for the lights where they were */
     e->point_count = l->point_count;
+    for (int i = 0; i < l->device_count; i++) {
+        const struct v4e_path *p = l->paths ? &l->paths[i] : NULL;
+        const int good = p && l->ways && p->length >= 1 && p->length <= 1e6 && p->grain > 0 && p->grain <= 1e6 && isfinite(p->again);
+        e->route[i] = good ? (struct v4e_path){p->length, p->grain, clamp(p->again, 0, p->length), p->closed != 0, p->strip != 0} : (struct v4e_path){0};
+    }
+    for (int i = 0; i < l->point_count; i++)
+        e->way[i] = l->paths && l->ways && fabs(l->ways[i]) <= 1e6 ? l->ways[i] : -1;
     memcpy(e->point, l->points, (size_t)l->point_count * sizeof *e->point);
     for (int i = 0; i < l->point_count; i++)
         e->place[i] = l->places ? l->places[i] : (struct v4e_place){l->points[i].x, l->points[i].y, 0};
@@ -2739,10 +2790,12 @@ static struct rgb touched(const struct frame *f, draw *paint, const struct led *
 
 static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double passed)
 {
-    const double *v = e->look.value, seconds = v[V4E_SECONDS] > 0 ? v[V4E_SECONDS] : 1, before = e->previous, step = passed * e->tempo;
+    const double *v = e->look.value, before = e->previous, step = passed * e->tempo;
     const struct v4e_pattern *info = &PATTERNS[e->look.pattern].info;
     draw *const paint = PATTERNS[e->look.pattern].draw;
     const int how = PATTERNS[e->look.pattern].how;
+    const double seconds = v[V4E_SECONDS] > 0 ? v[V4E_SECONDS] : v[V4E_MINUTES] > 0 ? 60 * v[V4E_MINUTES] * e->tempo  /* by the clock on the wall */
+                                                             : how & ALONG ? 1 / v[V4E_SPEED] : 1;  /* so that the phase is in mm */
     if (e->follows)  /* and goes on from there, if it ends */
         e->phase = v[V4E_REVERSE] > 0 ? -e->turn[0] : e->turn[0];
     else
@@ -2813,11 +2866,13 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
 
     if (how & SCENE)
         run_scene(e, how / 128, step);
+    if (how & SWEPT)
+        set_plane(e, &f, paint);
 
     /* What the pattern is drawn on: its own background, what is below, or a color its blend mode leaves out. */
     const int through = !bottom && !e->look.solid, normal = bottom || e->look.blend == V4E_NORMAL;
     const int source = !bottom && e->look.from >= 0 && e->look.from < e->led_count ? e->look.from : -1;
-    const double way = v[V4E_REVERSE] > 0 ? -1 : 1, empty = e->look.blend == V4E_MULTIPLY;
+    const double way = v[V4E_REVERSE] > 0 && !(how & ALONG) ? -1 : 1, empty = e->look.blend == V4E_MULTIPLY;
     e->background = through ? (struct rgb){empty, empty, empty} : unpack((uint32_t)v[V4E_BACKGROUND]);
     const struct rgb followed = source >= 0 ? canvas[source] : (struct rgb){0};
     for (int i = 0; i < e->led_count; i++) {
@@ -2840,6 +2895,8 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
         if (tiled)
             f.stage = &tile;
         f.t = e->follows ? e->turn[k->device] : way * (e->phase + clamp(e->device[k->device].early, -10, 10) * e->tempo / seconds);
+        if (paint == line_ && (!i || k[-1].device != k->device))
+            set_lines(&f);
         if (paint == fireflies && (f.flown != f.stage || (i && k[-1].device != k->device)))
             place_flies(&f);
         if (info->reacts == V4E_TO_POINTER && (f.laid != f.stage || (i && k[-1].device != k->device)))

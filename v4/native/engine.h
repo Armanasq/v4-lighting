@@ -45,6 +45,9 @@
  * moment as bright as where the wave is strongest. `around` is for such a light of which a part is covered, as a mousepad's by
  * a keyboard: everything else shows only the part in `points`.
  *
+ * Patterns for strips (strips.h) are another matter: a plane that moves through the room sees only `places`, and what runs along a device sees
+ * only how far each point is along its way.
+ *
  * A device can be smoothed over time, for lights that take few updates per second: they get the
  * recent average instead of whatever the moment happens to show.
  *
@@ -96,7 +99,9 @@ enum v4e_parameter_id {
     V4E_BACKGROUND, V4E_SEED, V4E_ROOM, V4E_WEIGHT, V4E_SWELL, V4E_GAPS, V4E_SLOW,
     V4E_KIND, V4E_EVERY, V4E_BRANCHES, V4E_BOLT, V4E_STRIKES, V4E_VIEW,
     V4E_PACE, V4E_HOUR, V4E_WEATHER, V4E_PAINT, V4E_TRAIL, V4E_REST,
-    V4E_SHOWS, V4E_DEPTH, V4E_SMOOTH, V4E_VIVID, V4E_GLOW, V4E_PARAMETERS
+    V4E_SHOWS, V4E_DEPTH, V4E_SMOOTH, V4E_VIVID, V4E_GLOW,
+    V4E_HEADING, V4E_TILT, V4E_TRAVEL, V4E_COUNT, V4E_AXIS, V4E_MINUTES,
+    V4E_PARAMETERS
 };
 enum v4e_kind { V4E_NUMBER, V4E_SWITCH, V4E_CHOICE, V4E_COLOR, V4E_WHOLE };
 enum v4e_reacts { V4E_TO_NOTHING, V4E_TO_KEYS, V4E_TO_SOUND, V4E_TO_POINTER, V4E_TO_SCREEN };
@@ -125,6 +130,12 @@ struct v4e_led {
     int32_t first, points;              /* its sample points; the LED shows their average, see above */
     int32_t around;                     /* this many more points come after those: all that a wave can touch, if not the same */
 };
+struct v4e_path {                      /* the way along a device, for patterns that run around it: core/paths.py works it out */
+    double length;                      /* mm, once around if it is closed. 0: it has none, and such patterns show nothing there */
+    double grain;                       /* mm of it that one light covers */
+    double again;                       /* mm of a closed one that have a second light on them */
+    int32_t closed, strip;              /* strip: it may show only few runs of color at a time */
+};
 struct v4e_layout {
     const struct v4e_device *devices;
     const struct v4e_led *leds;
@@ -133,6 +144,8 @@ struct v4e_layout {
     double left, top, right, bottom;    /* the desk; if empty, 20 mm around the first device
                                          * and those centered within 1 m of it */
     const struct v4e_place *places;     /* where each of the points really is, or NULL if all lie flat, where they are drawn */
+    const struct v4e_path *paths;       /* one for each device, or NULL if none has one */
+    const double *ways;                 /* with `paths`: mm from the start of its device's way to each of the points. Below 0: it is not on it */
 };
 
 struct v4e_look {

@@ -32,7 +32,9 @@ places on the desk, never from the engine:
   same      the place decides, not the device: a second device whose lights are exactly where the keys of the keyboard are, but in another order and
             with other rows and columns, shows in every pattern what the key at that place shows (at most 1 of 255 beside), also after
             it was dragged there from the other side of the desk, and the keyboard goes on as if nothing had moved. A strip around the desk is
-            there too. Only "zones" is left out: its colors belong to numbered parts of a device
+            there too. Only "zones" is left out: its colors belong to numbered parts of a device. (Since 31 Dec 2026 also ON_THEIR_WAY below, in "same",
+            "net" and "pixels": they run along each device, by the mm that its lights are from its start, so two devices at one place are two ways, and a
+            node lies on none and stays dark. tests/strips_check.py says what they have to show. The planes of native/strips.h are not left out)
   net       the nodes of the mesh shown live, which Arman asked for ("see what is happening on our own mesh and nodes while see on the devices"):
             switching that on and off again in the middle leaves every byte of every real light as it is without, in all patterns, with
             presses, sound and a layer that covers only some lights. A node exactly where a key is shows what that key shows (at most 1
@@ -119,6 +121,9 @@ KEYBOARD_X, KEYBOARD_Y = -140, 140  # the middle of the keyboard on the default 
 OPEN = -140 + 466 / 2 + 60  # the middle of the 120 mm beside the keyboard: 153
 ESC, H, L, NUM5, PLUS, A = (0, 1), (3, 7), (3, 10), (3, 19), (2, 21), (3, 2)
 failed = []
+
+
+ON_THEIR_WAY = "runners", "meet", "fill", "stack", "grower", "parts", "crossing", "timer"  # see "same" above
 
 
 def check(name, ok, detail):
@@ -616,7 +621,7 @@ def same():
             frames.append(engine.render(look, now))
         return frames
     for name in native.patterns():
-        if name in ("zones", "map", "follow"):
+        if name in ("zones", "map", "follow", *ON_THEIR_WAY):
             continue
         still, moved = play(name, False), play(name, True)
         far = 0
@@ -628,7 +633,7 @@ def same():
         beside = max(abs(a - b) for one, two in zip(still, moved) for a, b in zip(one[keys.id], two[keys.id]))
         if far > 1 or beside > 1:
             wrong[name] = far, beside
-    check("same", not wrong, f"{len(native.patterns()) - 3} patterns; wrong (apart at one place, changed by the move): {wrong}")
+    check("same", not wrong, f"{len(native.patterns()) - 3 - len(ON_THEIR_WAY)} patterns; wrong (apart at one place, changed by the move): {wrong}")
 
 
 def net():
@@ -658,7 +663,7 @@ def net():
         far = max(abs(a - b) for first, second in zip(alone, seen) for id in (keys.id, rim.id) for a, b in zip(first[id], second[id]))
         if far:
             changed[name] = far
-        if name not in ("zones", "map", "heat"):
+        if name not in ("zones", "map", "heat", *ON_THEIR_WAY):
             far = 0
             for frame in play([one], 40)[80:]:
                 for i, (row, column, _) in enumerate(known):
@@ -741,7 +746,7 @@ def pixels():
         return frame[id][3 * i:3 * i + 3]
     apart, counts, wave = {}, [], {"pattern": "wave", "scale": 700}
     for name in native.patterns():
-        if name not in ("zones", "map", "heat"):
+        if name not in ("zones", "map", "heat", *ON_THEIR_WAY):
             frames, places, _ = play({"pattern": name}, 100, ["desk"])
             far = max(abs(a - b) for frame in frames[20:] for (r, c), at in places.items() for a, b in zip(color(frame, keys.id, r * 23 + c), color(frame, scene.NET, near(at, 100))))
             if far > 1:

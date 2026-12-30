@@ -46,17 +46,17 @@ from pathlib import Path
 
 import numpy as np
 
-from ..core import ambient, pictures, scene
+from ..core import ambient, paths, pictures, scene
 from ..core.layout import GROUPS, NAMES
 from ..core.waves import Front
 
 NATIVE = Path(__file__).resolve().parent.parent / "native"
-SOURCES = [NATIVE / "engine.c", NATIVE / "engine.h", NATIVE / "storm.h", NATIVE / "games.h", NATIVE / "scenes.h", NATIVE / "music.h", NATIVE / "pointer.h"]
+SOURCES = [NATIVE / "engine.c", NATIVE / "engine.h", NATIVE / "storm.h", NATIVE / "games.h", NATIVE / "scenes.h", NATIVE / "music.h", NATIVE / "pointer.h", NATIVE / "strips.h"]
 FLAGS = ["-std=c11", "-O3", "-Wall", "-Wextra", "-Werror", "-ffp-contract=off", "-fstack-protector-strong",
          "-fvisibility=hidden", "-shared"]
 PREBUILT = NATIVE / "prebuilt"  # for Windows, which seldom has a C compiler
 SHIPPED = "-target", "x86_64-windows-gnu", "-mcpu=x86_64_v2", "-s"  # for 64-bit processors since 2009, and no path of who built it inside
-COLORS, PARAMETERS, LAYERS, DEVICES, POINTS = 64, 54, 16, 32, 4096
+COLORS, PARAMETERS, LAYERS, DEVICES, POINTS = 64, 60, 16, 32, 4096
 FARTHEST = 30000  # mm from the middle of the desk. A light farther away counts as there
 BLENDS = "normal", "add", "lighten", "multiply", "screen"
 SHOWN, BELOW = -1, -2  # on a light: the pattern, or what is below
@@ -175,10 +175,14 @@ class _Led(Structure):
     _fields_ = [(n, c_int32) for n in ("device", "row", "column", "zone", "first", "points", "around")]
 
 
+class _Path(Structure):
+    _fields_ = [*((n, c_double) for n in ("length", "grain", "again")), ("closed", c_int32), ("strip", c_int32)]
+
+
 class _Layout(Structure):
     _fields_ = [("devices", POINTER(_Device)), ("leds", POINTER(_Led)), ("points", POINTER(c_double)),
                 *((n, c_int32) for n in ("device_count", "led_count", "point_count", "reserved")),
-                *((n, c_double) for n in ("left", "top", "right", "bottom")), ("places", POINTER(c_double))]
+                *((n, c_double) for n in ("left", "top", "right", "bottom")), ("places", POINTER(c_double)), ("paths", POINTER(_Path)), ("ways", POINTER(c_double))]
 
 
 class _Look(Structure):
@@ -339,7 +343,7 @@ class Engine:
         """
         places, early, smooth, brightness, room, around = places or {}, early or {}, smooth or {}, brightness or {}, room or {}, around or {}
         self._early = [early.get(device.id, 0.) for device in devices]
-        boxes, leds, points, real = [], [], [], []
+        boxes, leds, points, real, ways, ways_of, self._paths = [], [], [], [], [], getattr(self, "_paths", {}), {}
         left, top, right, bottom = desk or (0, 0, 0, 0)
         self._desk = {"x": (left + right) / 2, "y": (top + bottom) / 2, "width": right - left, "height": bottom - top} if right > left else {}
         self._watching = {}
@@ -357,6 +361,12 @@ class Engine:
             if device.id in room:  # in the air it has no edge that water could meet
                 lights, size = list(zip(device.leds, room[device.id])), (0, 0)
                 place = scene.Place(*lights[0][1][0][:2])
+            known, really = ways_of.get(device.id), [where for _, where in lights]
+            if known and known[:2] == (device, really):  # nothing of it moved
+                path = known[2]
+            else:
+                path = None if device.id == scene.NET else paths.path(device, really)  # a node is a place and lies on no way
+            self._paths[device.id] = device, really, path
             if at and device.id in at:
                 lights = list(zip(device.leds, at[device.id]))
             self.points[device.id] = [[(*point[:2], point[2] if len(point) > 2 else 0.) for point in where] for _, where in lights]
@@ -369,9 +379,11 @@ class Engine:
                 self.ways[device.id] = [(*point, 0.) for point in around.get(device.id, ())] or self.points[device.id][0]
             boxes.append(_Device(*near((place.x, place.y, *size)), place.angle,
                                  early.get(device.id, 0.), smooth.get(device.id, 0.), brightness.get(device.id, 1.)))
+            way = iter(path.ways if path else ())
             for led, where in lights:
                 zone = NODE if device.id == scene.NET else zones.get((led.row, led.column), 2 if zones and led.row == 0 else -5 if zones else 6 + numbers.get(device.id.removesuffix(scene.ONE), number))
                 more = around.get(device.id, ())
+                ways += [*(next(way, -1.) for _ in where), *[-1.] * len(more)]  # below 0: on no way
                 leds.append(_Led(number, led.row, led.column, zone, len(points) // 2, len(where), len(more)))
                 for point in (*where, *more):
                     points.extend(point[-2:])
@@ -380,7 +392,9 @@ class Engine:
         points, real = near(points, FARTHEST * (4 if room else 1)), near(real)  # the walls of a room lie in a row in the picture
         layout = _Layout((_Device * len(boxes))(*boxes), (_Led * len(leds))(*leds), (c_double * len(points))(*points),
                          len(boxes), len(leds), len(points) // 2, 0, *(desk or (0, 0, 0, 0)),
-                         (c_double * len(real))(*real) if room else None)
+                         (c_double * len(real))(*real) if room else None,
+                         (_Path * len(boxes))(*(_Path(p.length, p.grain, p.again, p.closed, device.kind == "strip") if p else _Path() for device, _, p in self._paths.values())),
+                         (c_double * len(ways))(*ways))
         if self._lib.v4e_layout(self._engine, byref(layout)):
             raise ValueError(f"The engine takes 1 to {DEVICES} devices with up to {POINTS} light points")
         count = iter(range(len(leds)))
