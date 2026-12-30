@@ -213,7 +213,8 @@ SAMPLES = [
     _told("The pointer is a brush whose color changes along the way. What you painted dries and fades within half a minute.",
           _sample("Pointer", "Finger Paint", "paint", spread=1)),
 ]
-SAMPLES += [{"name": name, "category": category, "about": about, "look": {"layers": make()}} for category, name, about, make in scenes.OTHERS]
+SAMPLES += [{"name": name, "category": category, "about": about, "look": {"layers": make()}, **({"whole_desk": True} if make is scenes.session else {})}
+            for category, name, about, make in scenes.OTHERS]
 SAMPLES += [{"name": name, "category": "Scenes", "about": about, "look": {"layers": make()}} for name, about, make in scenes.SCENES]
 
 SAMPLES += [

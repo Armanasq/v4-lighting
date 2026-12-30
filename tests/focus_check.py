@@ -7,13 +7,17 @@ The room, in mm from the middle of the desk's top (x right, y toward the user, z
 other three, strip B with a light every 16.7 mm behind a picture of 597 x 336 that stands 110 above the desk, its back 70 mm from the wall, and a keyboard. What each part
 must show, written before its first run:
 
-sun     a session of 50 minutes goes from the left end, x = -600, to the right end, 600: at 10, 25, 50, 75 and 90 % of the time its sun is at -480, -300, 0, 300 and 480 by
-        hand. The middle of the light on the rear edge is there within one light of the strip (50). At the half it is also behind the monitor: the strip there is brighter
-        below x = 0 than at its sides. With a tempo of 200 % the half comes after 12.5 minutes
-calm    in no second of a session of 25 minutes, so at a tempo of 200 %, any light changes by more than 6 of 255, which is 2.4 %; it begins and ends with dusk, 0x120C07 = (18, 12, 7), and stays so
-film    a window fills the screen: a picture that is red left and blue right gives strip B pure red and blue at half strength, 128 of 255 by hand, and nothing is left of the
+sun     a day of 50 minutes. The sun is up from 7 % to 91 % of it, its x goes evenly from the left end of the desk, -600, to the right end, 600, and its height as a half sine to
+        1.05 of the highest light, 426 mm, so 447. By hand: 5 % and 95 % of its way are x = -540 and 540, both low, and the light that has most red and green on the rear edge is
+        within one and a half pieces of the strip (75). At a quarter it is at (-300, 316) and at the half at (0, 447): the light of strip B with the most of it is within 60 of the one
+        that is nearest to that. (Before noon that is what a light has more than the one opposite, which has the same sky: without that the sky moved the answer by 99.) With a tempo of 200 % the half comes after 12.5 minutes. Just before it is gone the right end of the rear edge is more green than red, and at
+        the same height in the morning the left end is not
+calm    in no second of a day of 25 minutes any light of the strips changes by more than 6 of 255, which is 2.4 %, and none on the keyboard, where the sun glitters, by more than 25,
+        10 %, from which on a change can count as a flash. It begins in the dark, no light over 40, and ends with a night that stays, to the byte: blue on the strips, and stars
+        on 10 to 30 % of the keys
+film    a window fills the screen: a picture that is red left and blue right gives strip B pure red and blue at .73, 186 of 255 by hand, half of the light, and nothing is left of the
         session; a black picture gives 0 everywhere. The screen is asked for only then. Afterwards the session is where it would have been without
-again   chosen while it shows, the session goes on; chosen after another profile it begins anew: 600 s later its clock says 600
+again   chosen while it shows, the session goes on; chosen after another profile it begins anew, and is after 10 minutes where the first one was
 keys    a wave of 700 mm/s from the key J: it is at each light of A and B after its straight way through the air / 700, within .03 s. (At the strength
         of the profile one light came .0304 late: the wave is 15 bytes high there, and half of that is a matter of one byte. So the time is taken at full strength.) It adds at least 6 of 255 to every light
         of B, and ten keys a second for 10 s make no light of B swing by 10 % of full light (25 of 255), from which on a change counts as a flash
@@ -76,6 +80,7 @@ def playing(layers, tempo=1., wall=WALL):
         show = base.playing(layers, (KB, 0, 0), *((row, 0, 0) for row in rows))
         data = show.data
         next(look for look in data["looks"] if look["name"] == "Tried")["tempo"] = tempo
+        data["desk"]["arrangements"]["My desk"].update(width=1200, depth=600)
         show.arrange(data, [KB, *rows], {})
     show.standing = lambda *_: [(stand, 0)]
     return show
@@ -98,30 +103,44 @@ def colors(show, now, full=None, image=None):
     return [np.frombuffer(found[name], np.uint8).reshape(-1, 3).astype(int) for name in "AB"]
 
 
+def passing(show, to, start=1000., steps=60):
+    for part in range(steps + 1):
+        found = colors(show, start + to * part / steps)
+    return found
+
+
 def sun():
-    def middle(show, start, at):
-        """x of what the sun adds on the rear edge."""
-        colors(show, start)
-        for part in range(1, 41):
-            a, b = colors(show, start + at * part / 40)
-        light = a[:24].sum(1) - np.median(a[:24].sum(1))
-        light = np.clip(light, 0, None)
-        return (light * A[:24, 0]).sum() / light.sum(), b.sum(1)
-    found = {share: middle(playing(LAYERS), 1000, 3000 * share)[0] for share in (.1, .25, .5, .75, .9)}
-    check("sun", all(abs(x - (1200 * share - 600)) <= 50 for share, x in found.items()), {share: round(float(x)) for share, x in found.items()})
-    x, b = middle(playing(LAYERS, 2.), 1000, 750)
-    below, sides = b[(abs(B[:, 0]) < 60)].mean(), b[abs(B[:, 0]) > 270].mean()
-    check("noon", abs(x) <= 50 and below > sides * 1.2, f"at 200 % after 12.5 minutes at {x:.0f}; the monitor's strip {below:.0f} at its middle, {sides:.0f} at its sides (sums of three)")
+    found = {}
+    for way in (.05, .95):
+        a, _ = passing(playing(LAYERS), 30 * (7 + 84 * way))
+        found[way] = A[:24][a[:24, :2].sum(1).argmax(), 0]
+    check("low", all(abs(x - (1200 * way - 600)) <= 75 for way, x in found.items()), {way: float(x) for way, x in found.items()})
+    away = []
+    for way, tempo in ((.25, 1), (.5, 1), (.5, 2)):
+        _, b = passing(playing(LAYERS, tempo), 30 * (7 + 84 * way) / tempo)
+        there = np.array([1200 * way - 600, 447 * math.sin(math.pi * way)])
+        nearest = np.linalg.norm(B[:, ::2] - there, axis=1).argmin()
+        opposite = [np.linalg.norm(B - place * (-1, 1, 1), axis=1).argmin() for place in B]
+        more = b.sum(1) - (b[opposite].sum(1) if way < .5 else 0)
+        away.append(float(np.linalg.norm(B[more.argmax()] - B[nearest])))
+    check("high", max(away) <= 60, f"mm from the light by hand, at a quarter, the half, and the half at 200 %: {[round(d) for d in away]}")
+    last, first = (passing(playing(LAYERS), 30 * (7 + 84 * way))[0][:24] for way in (.97, .03))
+    check("green", last[-2][1] > last[-2][0] and first[1][1] < first[1][0], f"at the right end {last[-2]} at last, at the left end {first[1]} at first")
 
 
 def calm():
-    show, found = playing(LAYERS, 2.), []
-    for second in range(1525):
-        found.append(np.concatenate(colors(show, 1000. + second)))
+    show, found, keys = playing(LAYERS, 2.), [], [led.row * KB.columns + led.column for led in KB.leds]
+    for second in range(1560):
+        frames = show.frames(1000. + second, 0.)
+        found.append(np.concatenate([np.frombuffer(frames[name], np.uint8).reshape(-1, 3)[some].astype(int) for name, some in (("A", slice(None)), ("B", slice(None)), (KB.id, keys))]))
     found = np.array(found)
-    step, dusk = abs(np.diff(found[1:], axis=0)), (18, 12, 7)
-    check("calm", step.max() <= 6, f"largest change in a second {step.max()} of 255, most of it after {step.max((1, 2)).argmax()} s; the brightest light {found.max()}")
-    check("dusk", (found[0] - dusk == 0).all() and (found[-20:] == dusk).all(), f"begins {found[0][0]}, ends {found[-1][0]}")
+    step, strips = abs(np.diff(found, axis=0)).max(2), len(A) + len(B)
+    check("calm", step[:, :strips].max() <= 6 and step[:, strips:].max() <= 25,
+          f"largest change in a second {step[:, :strips].max()} of 255 on the strips, after {step[:, :strips].max(1).argmax()} s, and {step[:, strips:].max()} on the keys; brightest {found.max()}")
+    night = found[-1]
+    stars = (night[strips:].max(1) > 60).mean()
+    check("night", found[0].max() <= 40 and (found[-50:] == night).all() and (night[:strips].argmax(1) == 2).all() and .1 <= stars <= .3,
+          f"begins with {found[0].max()} at most, ends {night[0]}, stars on {stars:.0%} of the keys")
 
 
 def film():
@@ -136,7 +155,7 @@ def film():
         asked.append(bool(show.watching))
         if name == "film":
             left, right = b[B[:, 0] < -60], b[B[:, 0] > 60]
-            good = (abs(left - (128, 0, 0)) <= 1).all() and (abs(right - (0, 0, 128)) <= 1).all()
+            good = (abs(left - (186, 0, 0)) <= 1).all() and (abs(right - (0, 0, 186)) <= 1).all()
             check("film", good and a.sum() and not a[:, 1].any(), f"left {left[0]}, right {right[0]}, the desk's strip {a[0]} to {a[23]}")
         elif name == "black":
             check("black", not a.any() and not b.any(), f"brightest {max(a.max(), b.max())}")
@@ -156,9 +175,8 @@ def again():
         first = colors(show, now := now + 1)[1]
         for _ in range(600):
             last = colors(show, now := now + 1)[1]
-        found.append((first.max(), last.max()))
-    ran = [run.plays[0][1] for run in show.runs.values()]
-    check("again", found[1][0] >= found[0][1] - 1 and all(abs(at - 600) < 2 for at in ran), f"brightest light of the monitor's strip at first and after 10 minutes: {found}, seconds since the start {ran}")
+        found.append((int(first.sum()), int(last.sum())))
+    check("again", abs(found[3][1] - found[0][1]) <= .01 * found[0][1] < abs(found[1][1] - found[0][1]) and abs(found[1][0] - found[0][1]) <= .01 * found[0][1], f"sum of the monitor's strip at first and after 10 minutes: {found}")
 
 
 def keys():

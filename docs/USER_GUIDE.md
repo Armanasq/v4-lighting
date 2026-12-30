@@ -304,17 +304,18 @@ It needs an X11 session or Windows. [Wayland](FAQ.md#wayland) shows no app the s
 
 ### Ambient Focus
 
-The ready-made profile **Ambient Focus** makes one light of the strip behind the monitor, the strip around the desk and the keyboard.
+The ready-made profile **Ambient Focus** makes one stage of the strip behind the monitor, the strip around the desk and the keyboard: your working time is one day.
 
-- *While you work*: a quiet warm light, and a small sun that rises at the left end of the desk, passes behind the monitor and sets at the right. That takes 50 minutes. When only a dim dusk is
-  left, the time is over. Nothing flashes and there is no sound. To start the next session choose another profile and
-  then this one again. It also starts again when the computer or the app does.
-- *Another length*: change **Tempo** on the Profiles page. 200 % makes 50 minutes 25, and 50 % makes them 100. The wave of the keys gets faster or slower too.
+- The sky dawns at the left end of the desk. The sun rises there, goes over the monitor in an arc and sets at the right end. The desk is the sea: a low sun glitters on the keys.
+- Just before the sun is gone it turns green, as people see it over a real sea now and then. Then the wall gets dark blue, and stars come out on the keys: your time is over. Nothing flashes and there
+  is no sound.
+- *How long it takes*: the *Duration* of the effect **One Day**, in seconds. 3000 are 50 minutes, 1500 are 25. The night stays until you choose another profile and then this one again, or until the
+  computer or the app starts anew.
 - *A film or a game* that fills the screen takes over: the wall and the room get the light of the picture, at half strength. To change that, choose the effect **Screen** and set its *Strength*. The
-  session goes on unseen, and is back when you leave the full screen. A film in a window changes nothing.
+  day goes on unseen, and is back when you leave the full screen. A film in a window changes nothing.
 - *Your keys* send a soft wave over the desk and up the wall. Switch off the effect **Water** if you want no wave.
 
-It needs the places of your lights, see [Desk](#desk). On Wayland no app sees whether a window fills the screen, so the light to work in stays there; take **Beyond the Screen** for films.
+It needs the places of your lights, see [Desk](#desk). On Wayland no app sees whether a window fills the screen, so the day stays there; take **Beyond the Screen** for films.
 
 ### Effects that follow the computer
 

@@ -48,7 +48,7 @@ WHITE, LAMP = [0xFFFFFF], 0xFFDF9E
 GROUPS = {
     "Colors": (STILL, "sync", "gradient", "picture", "screen", "drift", "cycle", "steps", "fixed", "zones", "map"),
     "Movement": ("wave", "radial", "spiral", "plasma", "wipe", "checker", "breathe", "heartbeat", "scanner", "comets", "snake", "radar", "helix", "traffic", "matrix"),
-    "Nature": ("storm", "lightning", "fire", "lava", "ocean", "borealis", "rain", "pond", "stars", "fireflies"),
+    "Nature": ("storm", "lightning", "fire", "lava", "ocean", "borealis", "rain", "pond", "stars", "fireflies", "day"),
     "Simulated": ("swell", "chemical", "marbles"),
     "Scenes": ("car", "city", "street", "jungle"),
     "Games that play themselves": ("blocks", "football", "hungry_snake", "wall", "rally"),
