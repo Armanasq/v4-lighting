@@ -300,7 +300,7 @@ Item {
             required property int index
             property var thing: K.things[index] || thing
             readonly property bool named: thing.chosen && K.ids.length === 1 && !marks.active || root.pointed === thing.id || root.held === thing.id
-            visible: (named || root.next === thing.id || !thing.on) && root.layout && hand.what !== "view"
+            visible: (named || root.next === thing.id && !marks.active || !thing.on) && root.layout && hand.what !== "view"
             width: inner.implicitWidth + 20; height: 28
             x: Math.max(root.stage.x + 6, Math.min(root.px(thing.x) - width / 2, root.stage.x + root.stage.width - width - 6))
             y: Math.max(root.stage.y + 60, Math.min(root.py(thing.y + thing.down) + (turner.thing && turner.thing.id === thing.id && turner.down * turner.facing > .5 ? 46 : 9), root.height - 90)); z: named ? 1 : 0

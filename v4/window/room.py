@@ -18,7 +18,7 @@ from ..core import desk, furniture, looks, room
 from ..engine.room_light import RoomLight
 from . import mesh, wishes
 from .bridge import hexed
-from .desk import measure, plain, read
+from .desk import measure, outside, plain, read
 
 try:
     from .space import Mesh, Picture
@@ -358,7 +358,8 @@ class Room(QObject):
             board = next((t for t in now["things"] if t["kind"] == "desk" and t["id"] != one["id"]), None)
             if kind in ON_TOP and one["size"][2] < 700 and one["z"] == 0 and board:
                 x, y, z, angle = at[board["id"]]
-                a, b = room.turned(0, min(0, deep / 2 + 20 - board["size"][1] / 2), angle)
+                back = min(0, deep / 2 + 20 - board["size"][1] / 2)
+                a, b = room.turned(self._beside(now, board, one, back), back, angle)
                 room.put(now, one["id"], x + a, y + b, z + board["size"][2], angle, board["id"])
                 return
             taken = [(*at[t["id"]][:2], max(t["size"][:2]) / 2) for t in now["things"] if t["id"] != one["id"] and "on" not in t]
@@ -371,6 +372,14 @@ class Room(QObject):
             room.put(now, one["id"], float(x), float(y), one["z"], 0)
         if self._change(f"New {furniture.KINDS[kind].label.lower()}", change):
             self.select(found[0])
+
+    @staticmethod
+    def _beside(now, board, one, back):
+        """How far right of the middle of a table a new thing goes so that it hides none that stands there: as little as it can."""
+        half, others = one["size"][0] / 2, [t for t in now["things"] if t.get("on") == board["id"] and abs(t["y"] - back) < (t["size"][1] + one["size"][1]) / 2]
+        ways = [0., *(desk.bounded(t["x"] + side * (t["size"][0] / 2 + half + 20), (-board["size"][0] / 2, board["size"][0] / 2)) for t in others for side in (1, -1))]
+        free = {x: min([abs(t["x"] - x) - t["size"][0] / 2 - half for t in others] or [0]) for x in ways}
+        return min([x for x in ways if free[x] >= 0] or [max(ways, key=free.get)], key=abs)
 
     @Slot()
     def remove(self):
@@ -574,16 +583,25 @@ class Room(QObject):
         long = round(long / 10) * 10 if self.data["desk"]["snap"] else round(long)
         self._resize(axis, max(10, long), held["drag"], (x, y, z, angle), size)
 
+    def _limits(self, axis):
+        """The least and the most mm of the chosen thing that make sense: a tenth to ten times its usual size, and no more than the room has."""
+        kind = self._find(self.now)["kind"]
+        if kind == "desk" and axis < 2:
+            return (desk.WIDTHS, desk.DEPTHS)[axis]
+        usual = furniture.KINDS[kind].size[axis]
+        return usual / 10, max(usual, min(10 * usual, self.now["height"] if axis == 2 else max(self.now["width"], self.now["depth"])))
+
     def _resize(self, axis, long, drag=None, start=None, was=None):
-        long = desk.bounded(float(long), (1, 20000))
+        limits = self._limits(axis)
+        long = desk.bounded(float(long), limits)
 
         def change(now, data):
             one = self._find(now)
             x, y, z, angle = start or room.world(now)[one["id"]]
             if one["kind"] == "desk" and axis < 2:
                 board = data["desk"]["arrangements"][one["desk"]]
-                key, limits = (("width", desk.WIDTHS), ("depth", desk.DEPTHS))[axis]
-                board[key] = desk.bounded(long, limits)
+                key = ("width", "depth")[axis]
+                board[key] = long
                 for t in now["things"]:
                     if t.get("desk") == one["desk"]:
                         t["size"][axis] = board[key]
@@ -630,6 +648,7 @@ class Room(QObject):
             self.changed.emit()
         elif key in SIDES:
             self._room(SIDES[key], {key: value})
+            outside(self.bridge, self.unit, value, SIDES[key], furniture.ROOM[key][:2])
         elif key in ("x", "y", "z"):
             x, y, z, _ = room.world(self.now)[self.chosen]
             self._shift(*((value - at) * (key == name) for name, at in (("x", x), ("y", y), ("z", z))), f"Move {self._name()}")
@@ -637,12 +656,15 @@ class Room(QObject):
             self._put_turned(value)
         elif key in SIZES:
             self._resize(SIZES.index(key), value)
+            outside(self.bridge, self.unit, value, self._name(), self._limits(SIZES.index(key)), {"wide": "wide", "deep": "deep", "tall": "high"}[key])
         elif key == "length":
-            half = desk.bounded(value, (10, 20000)) / 2
+            half = desk.bounded(value, desk.LENGTHS) / 2
             self._change(f"Length of {self._name()}", lambda now, _: self._find(now).update(path=[[-half, 0, 0], [half, 0, 0]], size=[2 * half, *self._find(now)["size"][1:]]))
+            outside(self.bridge, self.unit, value, self._name(), desk.LENGTHS, "long")
         else:
             detail = furniture.KINDS[self._find(self.now)["kind"]].details[key]
             self._change(f"{detail.label} of {self._name()}", lambda now, _: self._find(now)["details"].update({key: desk.bounded(value, (detail.least, detail.most))}))
+            outside(self.bridge, self.unit, value, detail.label, (detail.least, detail.most))
 
     def _room(self, text, sizes):
         def change(now, _):

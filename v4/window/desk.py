@@ -45,6 +45,13 @@ def read(text, unit):
     return value * desk.UNITS.get(ending or unit, 1) if desk.number(value) else None
 
 
+def outside(bridge, unit, value, what, limits, how=""):
+    """Says so if a typed size will be another one than what was typed."""
+    if measure(value, unit) != measure(desk.bounded(value, limits), unit) and not bridge.message:  # else why nothing changed
+        low, high = (measure(end, unit) for end in limits)
+        bridge.say(f"{what} can be {low} to {high} {'inch' if unit == 'in' else unit}{how and ' ' + how}.")
+
+
 class Desk(QObject):
     changed, guided = Signal(), Signal()
 
@@ -518,10 +525,7 @@ class Desk(QObject):
         return value
 
     def _outside(self, value, what, limits, how):
-        """Says so if a typed size will be another one than what was typed."""
-        if measure(value, self.unit) != measure(desk.bounded(value, limits), self.unit) and not self.bridge.message:  # else why nothing changed
-            low, high = (measure(end, self.unit) for end in limits)
-            self.bridge.say(f"{what} can be {low} to {high} {'inch' if self.unit == 'in' else self.unit} {how}.")
+        outside(self.bridge, self.unit, value, what, limits, how)
 
     @Slot(str, str)
     def setNumber(self, key, text):
@@ -532,6 +536,9 @@ class Desk(QObject):
         if key in ("x", "y"):
             x, y, _ = spots[self.chosen[-1]]
             self._move(spots, *((value - x, 0) if key == "x" else (0, value - y)))
+            now = self._spots().get(self.chosen[-1], spots[self.chosen[-1]])["xy".index(key)]
+            if abs(now - value) > 1 and not self.bridge.message:  # a wall, as nothing may get lost behind it
+                self.bridge.say(f"{self._name()} can go no further than {self._text(now)} {self.unit}: there is the wall.")
         elif key == "angle":
             self._turn(spots, value)
         elif key in ("wide", "deep", "tall"):

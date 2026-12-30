@@ -600,6 +600,7 @@ class Bridge(QObject):
                 entry.update(said)
             self._edit(f"What feeds {self.name(id)}", change)
         else:
+            self.quiet()
             self.lamps.feed(id, said)
 
     @staticmethod

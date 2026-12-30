@@ -10,6 +10,7 @@ from dataclasses import replace
 from . import places as spots, scene, segments
 
 GAP = 10     # mm left between a new device and its neighbors
+BESIDE = 40  # mm from a strip around the desk to the next one that nobody has placed
 ROOM = 1000  # mm around the desk where things may stand too, unless the arrangement has a room of its own
 FAR = 10000  # mm from the middle of the desk to the farthest wall
 WIDTHS, DEPTHS = (300, 5000), (200, 3000)  # smallest and largest desk, mm
@@ -920,7 +921,8 @@ def fill(now, devices):
     order = {"mousepad": 0, "keyboard": 1}
     for device in sorted(known.values(), key=lambda d: (order.get(d.kind, 2), d.id)):
         if device.id not in placed:
-            spot = around(now, device, device.width) if device.kind == "strip" and device.width > now["width"] else (
+            beside = 2 * BESIDE * sum(known[e["id"]].kind == "strip" and bool(e.get("bends")) for e in now["devices"] if e["id"] in known)  # each around those that are there, so that all can be seen
+            spot = around({**now, "width": now["width"] + beside, "depth": now["depth"] + beside}, device, device.width) if device.kind == "strip" and device.width > now["width"] else (
                 _free_spot(now, known, device))
             now["devices"].insert(0 if device.kind == "mousepad" else len(now["devices"]),
                                   {"id": device.id, **spot, "on": True})
