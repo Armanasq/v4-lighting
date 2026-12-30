@@ -83,6 +83,12 @@ def _value(chip, kind, number, scale, low, high):
     return value if low <= value <= high else None
 
 
+def hour():
+    """The time of day in hours, in steps of five minutes, so that whoever follows it can rest in between."""
+    now = time.localtime()
+    return now.tm_hour + now.tm_min // 5 / 12
+
+
 class Linux:
     """Each function gives a number or None. Load and rate are counted since the reading before, so the first gives None."""
     def __init__(self):
@@ -141,6 +147,7 @@ class Linux:
 
     battery = staticmethod(battery.level)
     fullscreen = fullscreen
+    hour = staticmethod(hour)
 
     def hardware(self, wanted=None):
         """[{"name", "device", "label", "unit", "value"}] of every temperature and every speed of a fan or pump. "name" is a signal, see
@@ -251,6 +258,7 @@ class Windows:
 
     battery = staticmethod(battery.level)
     fullscreen = fullscreen
+    hour = staticmethod(hour)
 
 
 def busiest(engines):
@@ -266,7 +274,7 @@ def reader():
     return Windows() if WINDOWS else Linux()
 
 
-NAMES = "cpu", "memory", "cpu_temperature", "gpu", "gpu_temperature", "network", "battery", "fullscreen"
+NAMES = "cpu", "memory", "cpu_temperature", "gpu", "gpu_temperature", "network", "battery", "hour", "fullscreen"
 
 
 def read(source, names, about=None):

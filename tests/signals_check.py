@@ -186,8 +186,8 @@ def files():
     4000000: 75 %. An Intel chip whose package says 71000 and a core 75000: 71 degrees; an AMD one with Tctl 80000 and Tdie 70000: 70; without either
     the thermal zone x86_pkg_temp, 55000: 55. Of two graphics cards the one that is awake: 63 % and 48000: 48 degrees; the other sleeps and is not
     read, 99. Of the network the card, which has a device, and not the bridge over it: 5000000 bytes more in and 2500000 out in a second is
-    60 Mbit/s. The battery 80 %, and not the 10 of a mouse. In empty folders nothing is there at all, and damaged files give nothing instead of
-    an error. Asked for 3 s the thread reads at most 7 times, and not once more when nobody wants it."""
+    60 Mbit/s. The battery 80 %, and not the 10 of a mouse. In empty folders nothing is there but the time of day, which
+    comes from no file, and damaged files give nothing instead of an error. Asked for 3 s the thread reads at most 7 times, and not once more when nobody wants it."""
     proc, system = linux()
     sensors.battery.SUPPLIES = system / "class/power_supply"
     empty = sensors.read(sensors.Linux(), sensors.NAMES)
@@ -231,7 +231,7 @@ def files():
     time.sleep(.7)
     count.clear()
     time.sleep(1.2)
-    good = (empty == {} and found == [75, 55, 71, 70, 63, 48, None, 60, 80] and damaged == {} and 5 <= asked <= 7 and said == {"memory": 5.}
+    good = (list(empty) == ["hour"] and 0 <= empty["hour"] < 24 and round(empty["hour"] * 12, 6) % 1 == 0 and found == [75, 55, 71, 70, 63, 48, None, 60, 80] and damaged == {} and 5 <= asked <= 7 and said == {"memory": 5.}
             and not count and both.values == {})
     return good, f"{found}, empty {empty}, damaged {damaged}, asked {asked} times in 3 s and {len(count)} after that"
 

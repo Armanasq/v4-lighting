@@ -48,7 +48,7 @@ class Player:
         self.net = self.nodes(data, net, sum(len(points) for lights in where.values() for _, _, points in lights))
         if self.net and self.net[0]:
             where[scene.NET] = [(0, i, [point]) for i, point in enumerate(self.net[2])]
-        self.regions, self.pixel = regions.lights(data, where), regions.followed(data)
+        self.regions, self.pixel = regions.lights(data, where, {device.id for device in devices if device.kind == "strip"}), regions.followed(data)
         self.main = min(devices, key=lambda d: (d.kind != "keyboard", (d.rows, d.columns) not in RAZER_GRIDS))
         self.shown = looks.shown(data, list(self.places), app, self.main.id, by)
         self.off = all(look is None for look, _, _ in self.shown.values())

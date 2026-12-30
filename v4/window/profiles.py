@@ -1,4 +1,6 @@
 """What the Profiles page shows and can do, under the name `P`: the user's profiles, and ready-made ones to take."""
+import functools
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -8,6 +10,7 @@ from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 from ..core import looks, pictures, settings, vendor_profiles
 from ..core.store import read_looks
 from ..engine import native, samples
+from . import keycaps, kinds
 
 NEW = [{"pattern": "sync", "colors": [0xFFDF9E]}]
 
@@ -28,7 +31,7 @@ def plain(layers):
     return result
 
 
-ORDER = "Screen", "Scenes", "Simulated", "Games", "Pointer", "Nature", "Strips", "Music", "Typing", "Gaming", "Vivid", "Calm", "Focus", "Seasonal", "Retro", "Classic"  # of the ready-made ones: what shows most comes first
+ORDER = looks.AMBIENT, "Screen", "Scenes", "Simulated", "Games", "Pointer", "Nature", "Strips", "Music", "Typing", "Gaming", "Vivid", "Calm", "Focus", "Seasonal", "Retro", "Classic"  # of the ready-made ones: what shows most comes first
 
 
 class Profiles(QObject):
@@ -36,7 +39,7 @@ class Profiles(QObject):
 
     def __init__(self, bridge):
         super().__init__(bridge)
-        self.bridge = bridge
+        self.bridge, self.small = bridge, {}  # small: {name of a picture: [what draws it, its time in seconds]}
         bridge.changed.connect(self.changed)
 
     data = property(lambda self: self.bridge.store.data)
@@ -62,6 +65,65 @@ class Profiles(QObject):
             found.append({"name": sample["name"], "what": f"sample/{sample['name']}", "category": sample["category"], "on": bool(look) and look["name"] == self.bridge.current,
                           "note": sample["category"] + (", already one of yours" if look else "") + (", uses all your lights" if sample.get("whole_desk") else ""), "about": sample.get("about", "")})
         return found
+
+    # Kinds of ambient light, see engine/kinds.py
+
+    @Property("QVariantList", notify=changed)
+    def ambient(self):
+        """The ready-made kinds, and after them those that the user made from one."""
+        mine, wanted, known = [(look, plain(look["layers"])) for look in self.data["looks"]], [s for s in samples.SAMPLES if s["category"] == looks.AMBIENT], []
+        found = []
+        for sample in wanted:
+            look = self._taken(sample, mine)
+            known.append(look["name"] if look else "")
+            found.append({"name": sample["name"], "picture": self._small(layers_of(sample)), "about": sample["about"], "own": False, "on": bool(look) and look["name"] == self.bridge.current})
+        found += [{"name": look["name"], "picture": self._small(look["layers"]), "about": "Yours. Change it in the Studio, or give it another name at the right.", "own": True, "on": look["name"] == self.bridge.current}
+                        for look, _ in mine if look["category"] == looks.AMBIENT and look["name"] not in known]
+        for name in self.small.keys() - {one["picture"] for one in found}:  # each has an engine of its own
+            del self.small[name], self.bridge.pictures.images[name]
+        return found
+
+    def _small(self, layers):
+        """The name under which QML gets the picture of these layers on a made-up desk. It is drawn when it is first looked at."""
+        name = "kind" + hashlib.sha1(json.dumps(plain(layers), sort_keys=True).encode()).hexdigest()[:12]
+        if name not in self.small:
+            self.small[name] = [functools.partial(kinds.Small, layers, True), 0.]
+            self.bridge.pictures.images[name] = functools.partial(self._draw, name)
+        return name
+
+    def _draw(self, name, steps=12):
+        """The first picture, some steps after the beginning: until then a slow light is not there yet."""
+        one = self.small[name]
+        if isinstance(one[0], functools.partial):
+            one[0] = one[0]()
+        for _ in range(steps):
+            one[1] += .08
+            colors = one[0].shown(one[1])
+        return keycaps.image(kinds.drawn(*colors))
+
+    @Slot(str)
+    def moveOn(self, name):
+        """The next picture of one that the pointer rests on."""
+        if name in self.small:
+            self.bridge.pictures.images[name] = self._draw(name, 1)
+
+    before = Property(str, lambda self: (looks.find(self.data, self.data["showing"].get("before")) or {"name": ""})["name"], notify=changed)
+    isAmbient = Property(bool, lambda self: (looks.find(self.data, self.bridge.current) or {}).get("category") == looks.AMBIENT, notify=changed)
+
+    @Slot()
+    def back(self):
+        """The profile that showed before the first kind of ambient light."""
+        if self.before:
+            self.bridge.show(self.before)
+
+    @Slot()
+    def own(self):
+        """A copy of the kind that shows, in the same list, to change."""
+        def change(data, look):
+            name = looks.duplicate(data, look["name"])
+            looks.find(data, name)["category"] = looks.AMBIENT
+            self._show_copy(data, looks.rename(data, name, looks.free_name([one["name"] for one in data["looks"] if one["name"] != name], f"My {look['name'].removeprefix('My ')}"[:settings.NAME_LENGTH])))
+        self._change(f"{self.bridge.current} as one of your own", change)
 
     categories = Property("QVariantList", lambda self: sorted(dict.fromkeys(s["category"] for s in samples.SAMPLES), key=lambda c: ORDER.index(c) if c in ORDER else len(ORDER)), constant=True)
 

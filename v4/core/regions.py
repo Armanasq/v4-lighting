@@ -20,7 +20,7 @@ to a region if at least half of it lies there.
 """
 import math
 
-from . import desk, room, scene
+from . import ambient, desk, room, scene
 
 SHAPES = "box", "ellipse", "polygon"
 MOST = 100, 1000        # regions, and points of one
@@ -94,9 +94,35 @@ def in_room(data, point):
     return x0 + x, y0 + y, z0 + point[2]
 
 
-def lights(data, where):
-    """{name of a region: [{"device", "cells"}, ...]} as "lights" of a layer. `where` is standing()."""
-    found = {}
+PLACES = {"behind": "Behind the monitor", "desk": "Round the desk", "gear": "Keyboard, mouse and the like", "room": "In the room", "facing": "In front of you"}
+AWAY, HIGH = 150, 900  # mm beside the desk or above it from which a light belongs to the room
+
+
+def places(data, where, strips):
+    """What stands where, for looks that give each place another part: {name in PLACES: [{"device", "cells"}, ...]}. Each light is in one of the first four, and
+    "facing" are those that shine at who sits there: behind the monitor, by way of the wall, and those of the room that are above the desk and before its
+    front edge. Without anything behind a monitor what is round the desk takes that part, and else all there is: a look for the monitor is never dark.
+    `strips`: the ids of those devices that are strips."""
+    stands, (width, depth), found = ambient.stands(data), desk.size(data["desk"]), {}
+    for device, leds in where.items():
+        for row, column, points in leds:
+            x, y, z = (sum(point[i] for point in points) / len(points) for i in range(3))
+            back = device != scene.NET and any(stand.light == device or stand.backs(points) for stand in stands)
+            far = abs(x) > width / 2 + AWAY or abs(y) > depth / 2 + AWAY or z > HIGH
+            place = "behind" if back else "room" if far else "desk" if device in strips else "gear"
+            for name in (place, *(["facing"] if back or far and z > 0 and y < depth / 2 else [])):
+                found.setdefault(name, {}).setdefault(device, []).append([row, column])
+    for other in () if "behind" in found else ("desk", "gear", "room"):
+        if other in found:
+            found["behind"] = found.pop(other)
+            found["facing"] = {**found.get("facing", {}), **found["behind"]}
+            break
+    return {name: [{"device": device, "cells": cells} for device, cells in devices.items()] for name, devices in found.items()}
+
+
+def lights(data, where, strips=()):
+    """{name of a region: [{"device", "cells"}, ...]} as "lights" of a layer, and for ("place", name) what places() gives. `where` is standing()."""
+    found = {("place", name): some for name, some in places(data, where, strips).items()} if "desk" in data else {}
     for name, region in data.get("regions", {}).items():
         found[name] = []
         for device, leds in where.items():

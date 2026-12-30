@@ -1064,7 +1064,7 @@ class Bridge(QObject):
             data, devices = self.store.data, now[1]
             self.lifted = room.lifted(data, devices)
             self.where = regions.standing(desk.places(data["desk"], devices, everything=True), self.lifted)
-            self.standing, self.inside = now, regions.lights(data, self.where)
+            self.standing, self.inside = now, regions.lights(data, self.where, {device.id for device in devices if device.kind == "strip"})
         return self.inside
 
     def _stage(self):

@@ -7,6 +7,10 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 
 ### Added
 
+- Kinds of ambient light, in a list of their own on the page Profiles: Cinema, Movie, Game, Competitive, Sport, Office, Ambient Focus, Coding at Night, Reading, Music and Picture, Party, Relax and
+  Video Call. Each has a picture and a sentence. One click puts it on, and another one brings back the profile from before. Make one your own to change it and give it a name.
+- The effect Screen has *Time for a sudden change*, so that a cut in a film does not flash.
+- An effect can follow the time of day, and a profile can come by itself at an hour.
 - A strip can run on the upright edge of the desk top on some sides and below the desk on the others.
 - A strip can lie behind a monitor: its size, how far the strip is from its edge, where it starts and which way it runs, all as seen from the front. The app works out the
   length and the place of every light. Say how far the wall is and which color it has. Behind a monitor of your room, the strip moves with it.

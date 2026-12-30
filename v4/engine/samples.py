@@ -5,8 +5,8 @@ listed. "about", where there is one, says what a look shows. "whole_desk": True 
 that is on its own, for as long as it shows, see core/looks.py shown(). Positions in "keys" are names from core/layout.py.
 """
 
-from ..core import palettes
-from . import scenes
+from ..core import looks, palettes
+from . import kinds, scenes
 
 PALETTES = {name: colors for name, (_, colors) in palettes.PALETTES.items()}
 
@@ -213,9 +213,9 @@ SAMPLES = [
     _told("The pointer is a brush whose color changes along the way. What you painted dries and fades within half a minute.",
           _sample("Pointer", "Finger Paint", "paint", spread=1)),
 ]
-SAMPLES += [{"name": name, "category": category, "about": about, "look": {"layers": make()}, **({"whole_desk": True} if make is scenes.session else {})}
-            for category, name, about, make in scenes.OTHERS]
+SAMPLES += [{"name": name, "category": category, "about": about, "look": {"layers": make()}} for category, name, about, make in scenes.OTHERS]
 SAMPLES += [{"name": name, "category": "Scenes", "about": about, "look": {"layers": make()}} for name, about, make in scenes.SCENES]
+SAMPLES += [{"name": name, "category": looks.AMBIENT, "about": about, "whole_desk": True, "look": {"layers": make()}} for name, about, make in kinds.KINDS]
 
 SAMPLES += [
     _game("Falling Blocks", "blocks", "Blocks fall along the keyboard and pile up at its left end; a full line lights up and goes. A game is lost when the "

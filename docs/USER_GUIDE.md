@@ -218,6 +218,34 @@ from scratch.
 Some ready-made profiles are made for the whole place, and the panel at the right says **Uses all your lights**. They also take a light that is on its own. Nothing of that light is lost: it has its own profile
 back as soon as you choose another one.
 
+### Ambient light for what you do
+
+**Ambient**, the second list on the page Profiles, has a light for each occasion. Point at a picture to see it move, and click to put it on. **Back to** and the name of your last profile brings that back.
+Each of them uses all your lights, also one that is on its own.
+
+| | What the lights do | Behind the monitor | Round the desk | Keyboard | In the room |
+|---|---|---|---|---|---|
+| **Cinema** | dim neutral white that never changes, about a tenth of what the lights can give | yes | dark | dark | dark |
+| **Movie** | follow the screen softly; a cut takes almost half a second; dark scenes stay dark | yes | less | dark | less |
+| **Game** | follow the screen at once, in stronger colors | yes | yes | yes | yes |
+| **Competitive** | follow the screen slowly, dim and pale; W A S D, Space, left Shift and Ctrl are white | yes | dark | those keys | dark |
+| **Sport** | follow the screen, wide and even; stay a little lit when it is black | yes | yes | less | less |
+| **Office** | white that follows the clock: 5000 K by day, warmer and dimmer in the evening | yes | less | less | yes |
+| **Ambient Focus** | your working time is one day, see [Ambient Focus](#ambient-focus) | yes | yes | yes | yes |
+| **Coding at Night** | a little warm white, 2200 K | yes | dark | yes | dark |
+| **Reading** | all the light there is, warm white, 3000 K | yes | yes | less | yes |
+| **Music and Picture** | the colors of the screen, and rings with the bass of what plays | yes | yes | yes | yes |
+| **Party** | strong colors, and rings with the bass | yes | yes | yes | yes |
+| **Relax** | the colors of a sunset, once round in a minute | yes | less | less | less |
+| **Video Call** | bright neutral white from the lights in front of you | yes | dark | less | lamps in front |
+
+- Tell the app where your lights are, on the pages **Desk** and **Room**. Without a strip behind a monitor, the one round the desk takes its part, and without any strip the keyboard does.
+- **Make it your own** makes a copy, such as "My Movie", in the same list and opens it in the Studio. The ready-made one stays as it is. There the layers called *Darker* say how much less light a
+  place gets: move their *Strength*. The name is changed at the right of the page Profiles.
+- **Show it with an app** opens **Settings → Apps**, where you can say that Game shows while a game is in front.
+- For films, set Cinema by eye: the app does not know how bright your screen and your lights are. White on the wall should be much dimmer than white on the screen, about a tenth of it.
+- Office knows the time and not when the sun sets where you live.
+
 ### Profiles that come by themselves
 
 At the end of the panel beside the profiles you say when the one that shows now comes by itself. Then choose the profile for all other times.
@@ -322,7 +350,7 @@ glow in the colors of the nearest part. To begin, take the ready-made profile **
 - Place your lights on the **Desk** page, and say there that a strip is behind a monitor. Without that the app takes the monitors to be side by side at the back of the desk.
 - To try it, open a picture that is red on the left and blue on the right: seen from the front, the wall must be red on the left too, and the colors must meet at the middle.
 - *Which screen*: with several monitors each light follows the one that it stands at, or all follow the one that you choose.
-- *Depth of the edge*: how far into the picture the lights look. *Calm*: small changes come softer; a cut still comes at once. *Strength of the colors*: 0 is gray, 2 is stronger than on the screen.
+- *Depth of the edge*: how far into the picture the lights look. *Calm*: small changes come softer; a cut still comes at once. *Time for a sudden change*: more than 0 makes a cut softer too. *Strength of the colors*: 0 is gray, 2 is stronger than on the screen.
 - *Light when the screen is black*: 0 keeps the lights dark, more gives a soft white glow.
 - The nearer the strip is to the wall, the clearer the picture goes on. That is about where it really is: the distance that you type only makes the light a little softer, and only above 80 mm.
   The color of the wall matters more, as the lights make up for it as far as they can.
@@ -363,6 +391,7 @@ value: a red layer over everything while the processor is hotter than 90 °C, fo
 | Signal | Linux | Windows |
 |---|---|---|
 | Processor load, memory use, network rate, battery level | yes | yes |
+| Time of day, in steps of five minutes | yes | yes |
 | Processor temperature | yes | no: Windows has no documented way to ask for it |
 | A window fills the screen: 1, else 0 | on X11 | yes |
 | Graphics load | cards with the `amdgpu` driver | yes |

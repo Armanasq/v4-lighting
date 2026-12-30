@@ -578,7 +578,7 @@ class Engine:
 def _shown():
     """[(number in a look's values, name), ...] of what Watching() is told."""
     names = [p.name.decode() for p in _parameters()]
-    return [(names.index(name), name) for name in ("shows", "depth", "smooth", "vivid", "glow")]
+    return [(names.index(name), name) for name in ("shows", "depth", "smooth", "vivid", "glow", "ease")]
 
 
 LIGHT = pictures.linear(np.arange(256) / 255).astype(np.float32)  # of each value of a byte
@@ -597,9 +597,9 @@ class Watching:
     """What the lights of an engine show of the screens, for one layer. The table of core/ambient.py is worked out anew when a light, a monitor or a black
     bar moved, and a picture that is the same as the last one is not looked at again."""
     def __init__(self, engine, said):
-        self.shows, self.depth, smooth, self.vivid, self.glow = said
+        self.shows, self.depth, smooth, self.vivid, self.glow, ease = said
         self.lights = [(device, engine.points[device.id]) for device in engine.devices]
-        self.calm, self.count = ambient.Calm(smooth), sum(len(points) for _, points in self.lights)
+        self.calm, self.count = ambient.Calm(smooth, ease), sum(len(points) for _, points in self.lights)
         self.seen = self.where = self.wanted = None
         self.parts, self.bars = [], {}  # parts: [(number of the monitor, the numbers of its lights, Table)]
 

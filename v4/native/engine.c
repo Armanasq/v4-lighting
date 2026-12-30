@@ -1957,6 +1957,7 @@ static const struct v4e_parameter PARAMETERS[V4E_PARAMETERS] = {
     [V4E_AXIS] = {"axis", "Turns", "Flat over the desk|Upright, like a wheel", V4E_CHOICE},
     [V4E_MINUTES] = {"minutes", "Time", "min", V4E_WHOLE},
     [V4E_PRESSES] = {"presses", "Keys until it is full", "", V4E_WHOLE},
+    [V4E_EASE] = {"ease", "Time for a sudden change", "s", V4E_NUMBER},
 };
 
 /* Order is the pattern's number while running. Save names, not numbers. */
@@ -2146,7 +2147,7 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
     {{"paint", "Paint", "The pointer is a brush. Its color changes along the way, and what it painted slowly fades.", V4E_TO_POINTER, V4E_LOOP,
       COLORS(0xFF0050, 0xFFB400, 0x00DC78, 0x0064FF, 0xC800FF), {DESK, SCALE(30, 600, 95), PART(SOFTNESS, .6), R(DECAY, 1, 120, 9), BACKGROUND(0)}}, paint_, 0},
     {{"screen", "Screen", "Your screen goes on over the lights: each shows what is on the edge next to it.", V4E_TO_SCREEN, V4E_UNUSED, COLORS(0xFFFFFF),
-      {R(SHOWS, 0, 4, 0), R(DEPTH, .02, 1, .05), PART(SMOOTH, .3), R(VIVID, 0, 2, 1), PART(GLOW, 0)}}, picture, ENDLESS},
+      {R(SHOWS, 0, 4, 0), R(DEPTH, .02, 1, .05), PART(SMOOTH, .3), R(VIVID, 0, 2, 1), PART(GLOW, 0), R(EASE, 0, 5, 0)}}, picture, ENDLESS},
     {{"day", "One Day", "The sun rises at the left end of the desk, passes over the monitor and sets at the right. Then the stars come out.", 0, V4E_UNUSED, COLORS(0xFFFFFF),
       {SECONDS(60, 14400, 3000)}}, one_day, ENDLESS},
 

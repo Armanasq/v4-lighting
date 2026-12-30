@@ -24,7 +24,7 @@ COMPUTER = {  # name: label, unit, and what an empty and a full bar mean if the 
     "cpu": ("Processor load", "%", 0, 100), "memory": ("Memory use", "%", 0, 100), "cpu_temperature": ("Processor temperature", "°C", 30, 100),
     "gpu": ("Graphics load", "%", 0, 100), "gpu_temperature": ("Graphics temperature", "°C", 30, 100),
     "network": ("Network rate", "Mbit/s", 0, 100), "battery": ("Battery level", "%", 0, 100),
-    "fullscreen": ("A window fills the screen", "", 0, 1)}
+    "hour": ("Time of day", "h", 0, 24), "fullscreen": ("A window fills the screen", "", 0, 1)}
 HARDWARE = "hw."
 ENDS = {"°C": (30, 100), "rpm": (0, 3000)}  # what an empty and a full bar mean for those, by unit; 0 and 100 for other units
 GAMES = {  # as COMPUTER. There is a reading only while the game sends it
@@ -36,6 +36,8 @@ KNOWN = {**COMPUTER, **GAMES}  # the signals whose names and ranges the app know
 NAME = re.compile(r"[a-z0-9][a-z0-9_.-]{0,39}")  # of a signal or an event of a program
 WAYS = "bar", "strength", "color"
 STEPS = {"bar": 200, "strength": 20, "color": 20, "value": 100}  # so many that a value that only trembles changes nothing
+
+FINE = {"hour": 288}  # one that does not tremble may have more: a day in parts of five minutes, so that nobody sees a light change its color
 
 
 def hardware(name):
@@ -74,6 +76,7 @@ def holds(only, readings):
 def share_of(signal, now, steps):
     """How full a signal is, 0 to 1, with its reading `now`."""
     low, high = signal.get("low", now["low"]), signal.get("high", now["high"])
+    steps = max(steps, FINE.get(signal["name"], 0))
     share = (now["value"] - low) / (high - low) if high != low else float(now["value"] >= high)  # high below low: it runs the other way
     return round(min(max(share, 0.), 1.) * steps) / steps
 

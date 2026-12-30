@@ -11,6 +11,7 @@ v4/
                      pictures.py: a picture on the desk, its file and what each light sees of it
   engine/            settings + time + keys + sound -> colors for every light. inputs.py: keys and what the computer plays.
                      music.py: the drums, beat, notes and sides in it, found by native/music.c
+                     samples.py: the ready-made profiles. kinds.py: those for ambient light, see KINDS.md
   devices/           base.py: the interface of every light. detect.py: finds hardware, sends nothing
                      products/: the list of lights and their drivers. catalog.py: names whatever is plugged in with it
                      untried.py: which of them stay dark until the user asks, or
@@ -29,7 +30,7 @@ v4/
                      strips.py: where the chosen strip runs, `Y` in QML. placing.py: the ready-made places as cards and fields, also for a strip that is not there yet:
                      PlaceCards.qml, PlaceForm.qml and StripFront.qml show them
                      inside.py: what a mouse keeps itself, `I` in QML
-                     keycaps.py: devices as pictures, from their list of lights. light.py: glow and previews
+                     keycaps.py: devices as pictures, from their list of lights. light.py: glow and previews. kinds.py: a small made-up desk for the list of ambient light
                      bodies.py: the outline, surface and shadow of each kind of device. models.py: the furniture of the room in detail
     qml/             what is seen, one file per part. T.qml: colors. textures and shaders draw the devices
     shaders/         after a change:  qsb --glsl "300 es,150" --hlsl 50 --msl 12 -o x.frag.qsb x.frag
@@ -64,6 +65,8 @@ tests/
   pointer_check.py   effects that follow the mouse, from a screen of their own to the bytes, their delay, and that nothing is read without need
   screen_check.py    light from the screen: from the pixels to a light, with colors worked out by hand, delay and cost. SCREEN.md says what was compared
   focus_check.py     the profile Ambient Focus: where its sun is, how slowly it changes, the wave of a key by true distances, and that a film that fills the screen covers it
+  kinds_check.py     the kinds of ambient light: how fast, how strong, how colorful, in which places, and how far one is from the next. KINDS.md says why
+  kinds_window_check.py  their list on the page Profiles, from the first press to one of the user's own
   power_check.py     no strip gets more than its supply can give, with numbers worked out by hand
   service_check.py   the running service: lights that come, go, hang or are two alike; start, stop and being killed
   sleep_check.py     sleep, shutdown and battery, with a bus and a logind of its own

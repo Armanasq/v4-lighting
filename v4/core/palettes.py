@@ -85,6 +85,13 @@ def glowing(kelvin, lightness):
     return lch(lightness, math.hypot(a, b), math.degrees(math.atan2(b, a)))
 
 
+def white(kelvin, light=1.):
+    """The white of a lamp of this temperature, in sRGB, as such colors are published. `light`: 1 is all that its strongest color part can give."""
+    linear = [max(0, v) for v in _seen(_planck(kelvin))]
+    red, green, blue = (light * v / max(linear) for v in linear)
+    return sum(round(255 * (12.92 * v if v <= .0031308 else 1.055 * v ** (1 / 2.4) - .055)) << n for v, n in ((red, 16), (green, 8), (blue, 0)))
+
+
 def film(nm, index=1.33):
     """What a film this thick reflects of white light: its two sides are in step or out of it, which depends on the wavelength. Newton's colors."""
     white, linear = (_seen(lambda x: 1.), _seen(lambda x: math.sin(2 * math.pi * index * nm / x) ** 2))

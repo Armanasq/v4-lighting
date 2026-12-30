@@ -6,7 +6,7 @@
             "when": {...}}],                                       may be missing: when it comes by itself, see switching.py
  "groups": {"Movement": [{"device": "1532:0287", "keys": ["W", "A", "S", "D"]}]},
  "regions": {"Keyboard zone": {...}}, "mesh": {"desk": 50, "room": 500},     see regions.py, with "effects": ["desk", "room"] where effects follow it
- "showing": {"look": "Ember", "off": false, "at": 1766570000.0},   "at" marks every choice made by hand
+ "showing": {"look": "Ember", "off": false, "at": 1766570000.0},   "at" marks every choice made by hand. "before": what showed before one of AMBIENT
  "devices": {"1532:0c02": {"mode": "own", "look": "Night", "brightness": 80}},
  "rules": {"firefox": {"look": "Night"}, "doom": {"devices": {"1532:0287": "Arena"}}},
  "app": {"brightness": 100, "idle_minutes": 0, "battery": 50, "battery_minutes": 10},     may be missing: on_battery() of the computer, in percent, and battery_minutes()
@@ -18,8 +18,8 @@ A layer: {"id": 1, "pattern": "wave", "colors": [255], "keys": {"W A S D": 16777
   id        stays with the layer when it moves or changes, so the engine can keep its waves going
   lights    where it shows. Missing: everywhere. []: nowhere. Otherwise any of {"device"}, {"group"}, {"region"},
             {"device", "keys"} and {"device", "cells": [[row, column]]} together. It masks, it doesn't squeeze. A group is a
-            block of keys, one of the user's, or all devices of a kind, scene.KINDS: version 0.1.0 does not know these and
-            shows such a layer nowhere
+            block of keys, one of the user's, or all devices of a kind, scene.KINDS, or what stands at a place, regions.PLACES: version
+            0.1.0 does not know these two and shows such a layer nowhere
   blend     normal, add, lighten, multiply or screen
   when      "typing" marks a layer that reacts to keys, for the window to list it so: its pattern does the reacting.
             "idle" shows the layer only after "after" seconds (60) without a key or the mouse. Missing: always
@@ -45,6 +45,7 @@ from .layout import GROUPS
 from .settings import DEFAULTS, NAME_LENGTH, STEPS, _merge
 
 VERSION, LAYERS, MODES = 2, 16, ("flow", "mirror", "own")
+AMBIENT = "Ambient"  # the category of the kinds of ambient light, engine/kinds.py, and of the user's own that were made from them
 IDLE = 60  # seconds until an idle layer shows, if it doesn't say
 RESERVED = {"next", "off", *STEPS}  # what --select takes besides names
 BLENDS = ("normal", "add", "lighten", "multiply", "screen")
@@ -304,6 +305,9 @@ def clean(raw, known=None):
     if type(data["showing"]["off"]) is not bool or not _number(data["showing"]["at"]):
         problems.append("showing")
         data["showing"].update(off=False, at=0.)
+    if type(data["showing"].get("before", "")) is not str:
+        problems.append("showing.before")
+        del data["showing"]["before"]
     look = find(data, data["showing"].get("look"))
     if not look and "look" in showing:
         problems.append("showing.look")
@@ -443,10 +447,11 @@ def wakes(look):
 
 
 def _spelled(data, part, found):
-    """An entry of "lights" without the user's groups and regions. Such a group or region on one device is its part there."""
-    if "region" not in part and (part.get("group", "main") in GROUPS or part["group"] in scene.KINDS and part["group"] not in data["groups"]):
+    """An entry of "lights" without places and the user's groups and regions. Such a group or region on one device is its part there."""
+    place = "region" not in part and part.get("group") in regions.PLACES and part["group"] not in data["groups"]
+    if place and found is None or "region" not in part and not place and (part.get("group", "main") in GROUPS or part["group"] in scene.KINDS and part["group"] not in data["groups"]):
         return [part]
-    lights = found.get(part["region"], []) if "region" in part else data["groups"].get(part["group"], [])
+    lights = found.get(part["region"], []) if "region" in part else found.get(("place", part["group"]), []) if place else data["groups"].get(part["group"], [])
     if "device" not in part:
         return lights
     return [{**one, "device": part["device"]} for one in lights if one.get("device", part["device"]) == part["device"]]
@@ -556,7 +561,7 @@ def rename(data, name, new):
     look = _required(data, name)
     old = look["name"]
     new = valid_name(new, {entry["name"].casefold() for entry in data["looks"] if entry is not look})
-    users = [(data["showing"], "look"), *((entry, "look") for entry in data["devices"].values())]
+    users = [(data["showing"], "look"), (data["showing"], "before"), *((entry, "look") for entry in data["devices"].values())]
     for rule in data["rules"].values():
         users += [(rule, "look"), *((rule.get("devices", {}), device) for device in rule.get("devices", {}))]
     for user, key in users:
@@ -598,7 +603,7 @@ def tidy(data, name):
     look = find(data, name)
     if not look or not look.get("tried") or look["favorite"] or "default" in look or "when" in look or len(data["looks"]) == 1:
         return
-    used = [data["showing"]["look"], *(entry["look"] for entry in data["devices"].values() if entry["mode"] == "own")]
+    used = [data["showing"]["look"], data["showing"].get("before"), *(entry["look"] for entry in data["devices"].values() if entry["mode"] == "own")]
     for rule in data["rules"].values():
         used += [rule.get("look"), *rule.get("devices", {}).values()]
     if look["name"].casefold() not in {str(one).casefold() for one in used}:
@@ -651,7 +656,12 @@ def paint(look, device, cells, color):
 
 
 def show(data, name):
-    name = _required(data, name)["name"]
+    look, now = _required(data, name), find(data, data["showing"]["look"])
+    name = look["name"]
+    if look["category"] != AMBIENT:
+        data["showing"].pop("before", None)
+    elif now and now["category"] != AMBIENT:  # from one kind of ambient light to the next it stays
+        data["showing"]["before"] = now["name"]
     if name != data["showing"]["look"] or not data["showing"]["off"]:  # not when the same one is only switched on again
         data["showing"].pop("apart", None)  # choosing a whole-desk look takes every device again
     data["showing"].update(look=name, off=False)
@@ -680,7 +690,7 @@ def exported(data, names):
                 if entry["lights"] and not rest:
                     del entry["lights"]
                 else:
-                    entry["lights"] = [part for one in rest for part in _spelled(data, one, {})]
+                    entry["lights"] = [part for one in rest for part in _spelled(data, one, None)]  # a place is one on any desk
     return {"version": 1, "looks": looks}
 
 

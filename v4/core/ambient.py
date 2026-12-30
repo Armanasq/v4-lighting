@@ -54,6 +54,11 @@ class Stand:
         c, s = math.cos(math.radians(self.angle)), math.sin(math.radians(self.angle))
         return points[:, 0] * c + points[:, 1] * s, points[:, 2], points[:, 1] * c - points[:, 0] * s
 
+    def backs(self, points):
+        """Whether a light with these points is behind this monitor."""
+        u, h, front = self.seen(points)
+        return bool(np.all((np.abs(u) <= self.width / 2 + AROUND) & (h >= -AROUND) & (h <= self.height + AROUND) & (front >= BEHIND[0]) & (front <= BEHIND[1])))
+
     def corners(self):
         """(x, y, z) of the picture's corners as seen from the front: lower left, lower right, upper right, upper left."""
         c, s = math.cos(math.radians(self.angle)), math.sin(math.radians(self.angle))
@@ -186,8 +191,9 @@ def _pair(one, other, count):
 class Calm:
     """Follows what the lights should show: a change that is seen at once is shown at once, and small ones, as from noise or a slow film, take up to a second.
     It never goes past its aim, and a light goes out as a whole and not one color after the other. In the square root of light, in which equal steps look about equal."""
-    def __init__(self, amount):
-        self.slow, self.shown, self.last = amount, None, None  # moves: which lights are on their way, and most: how far off they were of late
+    def __init__(self, amount, ease=0.):
+        """`ease`: seconds that also a cut takes."""
+        self.slow, self.ease, self.shown, self.last = amount, ease, None, None  # moves: which lights are on their way, and most: how far off they were of late
 
     def step(self, wanted, now):
         if self.shown is None or self.shown.shape != wanted.shape:
@@ -199,7 +205,7 @@ class Calm:
         off = np.abs(wanted - self.shown).max(axis=1, keepdims=True)
         gone = max(now - self.last, 0.) if self.last is not None else math.inf
         self.most = np.maximum(off, self.most * math.exp(-gone / .2))  # so that a cut goes on as fast as it began
-        part = 1 - np.exp(-gone * (1 + (self.most / .08) ** 2) / max(self.slow, 1e-6))
+        part = 1 - np.exp(-np.minimum(gone * (1 + (self.most / .08) ** 2) / max(self.slow, 1e-6), gone / max(self.ease, 1e-6)))
         self.moves = self.moves | (off >= STILL)
         self.shown = np.where(self.moves, np.where(off < THERE, wanted, self.shown + (wanted - self.shown) * part), self.shown)
         self.moves, self.last = self.moves & (off >= THERE), now  # it arrives and stays, so that the service can rest

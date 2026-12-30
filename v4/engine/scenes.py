@@ -523,9 +523,6 @@ OTHERS = [
     ("Music", "Drums and Notes", "The strip, the mousepad and the mouse beat with the drums, and the keys play the notes.", drums),
     ("Retro", "Code Rain", "Fast columns of code in front of slow ones. The far ones fill the screen twice a minute, then it clears. Keys that you press stay bright for some seconds.", code),
     ("Retro", "Amber Terminal", "An old amber screen prints five lines of text on the keyboard, one after the other, then clears it and starts again. The cursor blinks on the number pad.", terminal),
-    ("Focus", "Ambient Focus", "Your working time is one day. The sun rises at the left end of the desk, goes over the monitor and glitters on the keys when it is low. Just before it is gone at the "
-     "right end it turns green, and when the stars are on the keyboard, your 50 minutes are over. A film or game that fills the screen lights the whole place instead, and your keys send a "
-     "soft wave up the wall.", session),
     ("Focus", "Night Shift", "Very dim red, for a dark room. F, J, Esc, Enter and Space stand out a little, it gets warmer only where you type, and after two minutes alone nearly all goes out.", night),
     ("Seasonal", "Holiday Lights", "A fir tree with a star and colored bulbs stands on the keyboard. Snow falls on the laptop, and a string of bulbs goes around the desk.", fir),
     ("Seasonal", "Pumpkin Glow", "A carved face on the keyboard with a candle behind it. Now and then it closes its eyes. Fog and small lights drift over the rest of the desk.", pumpkin),

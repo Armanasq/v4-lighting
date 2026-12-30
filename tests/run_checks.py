@@ -37,7 +37,7 @@ SECONDS = {
     "native/room_light_check.py": 161, "razer_settings_check.py": 156, "music_check.py": 155, "bus_check.py": 147, "mouse_check.py": 143, "tester_check.py": 140,
     "original_check.py": 132, "scenes_check.py": 101, "games_check.py": 89, "network_govee_check.py": 86, "music_scenes_check.py": 80, "native/light_link_check.sh": 75,
     "network_twinkly_check.py": 74, "native/lamparray_check.sh": 70, "network_check.py": 64, "network_lifx_check.py": 62, "network_nanoleaf_check.py": 62,
-    "native/driver_check.sh": 60, "smoke_test.py": 59, "points_check.py": 59, "pointer_check.py": 58, "screen_check.py": 60, "timeline_check.py": 53, "outputs_check.py": 51, "following_check.py": 49,
+    "native/driver_check.sh": 60, "smoke_test.py": 59, "points_check.py": 59, "pointer_check.py": 58, "screen_check.py": 60, "kinds_check.py": 60, "timeline_check.py": 53, "outputs_check.py": 51, "following_check.py": 49,
     "looks_check.py": 45, "signals_check.py": 43, "pictures_check.py": 39, "mouse_storage_check.py": 38, "change_check.py": 36, "sleep_check.py": 32,
     "steelseries_check.py": 30, "serial_check.py": 29, "calm_check.py": 50, "turning_check.py": 45, "strip_fitted_check.py": 32, "laying_window_check.py": 55, "device_page_check.py": 240, "overview_check.py": 90, "strips_check.py": 90}
 PIECES = {"window_check.py": 6, "window_flows_check.py": 3, "families_check.py": 4}  # those that --part may take apart, and into how many
