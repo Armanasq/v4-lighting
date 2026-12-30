@@ -60,6 +60,9 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 ### Changed
 
 - The lighting service needs less of the processor: with a moving wave about 14 instead of 20 percent of one core, measured with made-up devices. The pictures are the same.
+- When nothing moves on the lights, the service rests and needs about 1 percent of one core instead of about 3. A key, a changed setting or another window wakes it at once.
+  With an LED strip over Bluetooth, a moving wave needs about a fifth less. Measured with made-up devices.
+- The window does almost nothing while it is minimized: about 1 percent of one core instead of about 20 on the Profiles page. Open on that page it needs about 13 instead of 23 percent.
 - Effects are sorted into groups wherever one is picked, and the arrow keys go through them; so do the ready-made profiles, with the most lively first. The search for
   profiles also reads what they are about.
 - All 34 palettes can be picked, not only nine.

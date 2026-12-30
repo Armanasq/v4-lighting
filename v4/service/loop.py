@@ -5,6 +5,7 @@ import functools
 import json
 import logging
 import math
+import os
 import signal
 import sys
 import threading
@@ -35,6 +36,10 @@ USUAL = [scene.BLACKWIDOW_V4, scene.GOLIATHUS]  # shown while no light is connec
 FAILING = 5   # so many steps that fail one after another, and the lights are opened anew
 HANGING = 60  # seconds without a finished step, and the service ends itself to be started again, see keeper.py
 STILL = 2     # seconds of the same picture after which it is drawn more seldom
+CALM = 10     # seconds of the same picture after which the service rests between two steps. No pattern pauses that long and then moves by itself
+REST = .2     # seconds between two steps then. A strip that stores what stays for 2 s is told again after 1 s and a step, so no longer
+LOOK, POST = .1, .05  # seconds between two looks at which lights are connected, and at what the window and other programs left
+TOLD = 1      # seconds after which the window's view is written anew, also while nobody reads it
 RESTING = 10  # seconds without a key or the mouse in which a light that follows the pointer is still drawn as often as can be
 QUIET = 60    # seconds of silence after which an effect that follows sound no longer keeps the lights on
 
@@ -100,6 +105,8 @@ class Service:
         self.elsewhere = False  # another user is at the computer: the lights are theirs
         self.heard = time.monotonic()  # when an effect that follows sound last heard any
         self.shown_last, self.changed_at = None, 0.  # the colors of the last step, and when they were other ones
+        self.looked = self.opened = -math.inf  # when the lights and the notes for this service were last looked at
+        self.told, self.left = -math.inf, 0.  # when the window's view was last written, and for how long nobody had used the computer at the last step
         self.hub, self.devices, self.connected = None, None, None  # connected: as the hub has them, devices: with the pieces of strips
         self.change, self.single = Change(), set()  # single: the lights that every change wears out
         self.presses = ipc.Presses()
@@ -183,6 +190,7 @@ class Service:
         if stamp != self.stamp:
             self.measured, self.stamp = calibration.load(), stamp
         if self.data is not before[0] or (self.app, self.by) != before[1:]:
+            self.changed_at = now  # so that the change begins at the usual pace
             options = self.lighting_options(self.data, self.app, self.by)
             if options != self.lighting_options(*before) and not (self.hub and self.hub.adopt(options)):
                 self.release()  # a new hub with the new options
@@ -201,9 +209,13 @@ class Service:
                 logging.warning("Shortcuts of profiles are off. %s", error)
         return self.switching.step(self.readings, self.held() if self.held else (), now)
 
+    def note(self, name):
+        """What the window left for this service under this name, or None. Not looked for in each step, as that takes a tenth of its time."""
+        return ipc.collect(name) if self.opens else None
+
     def listen(self, now):
         """What the calibration page asks for."""
-        text = ipc.collect(calibration.REQUEST)
+        text = self.note(calibration.REQUEST)
         if text:
             self.asked = calibration.tried(text), now
         if self.asked[0].get("start"):
@@ -213,7 +225,7 @@ class Service:
     def adjust(self):
         """Pass on what the page of a device asks for about the settings that it keeps itself, {"device": id, "read": true} or {"device", "set", "value"},
         see devices/controls.py. A change only if the user agreed for this device: "lights": {"stores": {"on": [its id]}} in looks.json."""
-        text = ipc.collect("adjust")
+        text = self.note("adjust")
         try:
             message = json.loads(text) if text else None
         except (ValueError, RecursionError):
@@ -326,6 +338,10 @@ class Service:
         if self.away and time.monotonic() > self.away + sleep.LONGEST:  # that clock stands still in a sleep
             logging.info("Nobody said that the computer woke")
             self.back()
+        now = time.monotonic()
+        if self.hub and self.ready and now < self.looked + LOOK:  # until one is found it looks in every step: the light is waited for
+            return
+        self.looked = now
         if not self.hub:
             with self.door:
                 self.hub = Hub(self.lighting_options(self.data, self.app, self.by), **({"resting": True} if self.away else {}))
@@ -398,7 +414,7 @@ class Service:
         """Dim each device as asked, and darken it where it is switched off on the Desk page. The one to identify blinks, or
         only one light of it: "id" or "id" and the number of the light on the next line.
         A light that changes wear out gets one color that depends only on the settings, whatever else goes on."""
-        name = ipc.collect("identify")
+        name = self.note("identify")
         if name:
             name, _, self.alone = name.partition("\n")
             self.identified = name, now
@@ -422,6 +438,9 @@ class Service:
 
     def step(self):
         now = time.monotonic()
+        self.opens = now >= self.opened + POST - .001
+        if self.opens:
+            self.opened = now
         self.refresh(now)
         if not self.engine:
             self.arrange(self.connected)
@@ -455,7 +474,7 @@ class Service:
             self.release()
             ipc.collect("identify"), ipc.collect(calibration.REQUEST), ipc.collect("adjust")  # nothing lights up now, and later it would come as a surprise
             self.live.publish({**frame, "status": "Released"})
-            return .05
+            return self.calm()
         self.connect()
         self.show_net(now)
         self.listen(now)
@@ -464,7 +483,7 @@ class Service:
         if not sound or sound.peak:
             self.heard = now
         playing = bool(sound) and now - self.heard < QUIET  # an effect that hears nothing is no reason to stay lit
-        idle = self.idle() if self.idle else 0.
+        idle = self.left = self.idle() if self.idle else 0.
         limit = self.data["app"]["idle_minutes"] * 60
         self.asleep = bool(limit and not playing and idle > limit and not testing)
         # For the Devices page. Serial numbers in "devices" are private: never log them.
@@ -516,6 +535,9 @@ class Service:
                 self.meant.pop(device.id, None)
         ones = {id.removesuffix(scene.ONE): frames.pop(id) for id in list(frames) if id.endswith(scene.ONE)}
         self.hub.draw({**frames, **ones}, self.meant)
+        if not (self.live.watched() or now - self.told >= TOLD or off):
+            return self.pace(now, frames, bool(keys or points or sound or pointed and idle < RESTING))
+        self.told = now
         frame.update(points=self.turn, touches=[(point, at) for point, at in self.engine.touches if now - at < 10])
         status, fix = self.status, self.fix or getattr(sound, "fix", None)
         if not fix and steelseries_gg.stopped():
@@ -545,7 +567,32 @@ class Service:
         is still answered in a twentieth of a second."""
         if awake or frames != self.shown_last:
             self.shown_last, self.changed_at = frames, now
-        return max(.05, 1 / self.hub.fps) if now - self.changed_at > STILL else 1 / self.hub.fps
+        still = now - self.changed_at
+        return self.calm() if still > CALM else max(.05, 1 / self.hub.fps) if still > STILL else 1 / self.hub.fps
+
+    def calm(self):
+        """Seconds until the next step when nothing moves. What is looked at in each step, and news() does not see, needs the usual pace."""
+        return .05 if self.live.watched() or self.held or self.programs.over or self.games.over else REST
+
+    def news(self):
+        """Something that is another one as soon as a step has something to do: a note or an edited file, a key, a window."""
+        def changed(path):
+            try:
+                return os.stat(path).st_mtime_ns
+            except OSError:
+                return 0
+        keys = self.engine and self.engine.sources.get("keys")
+        return changed(ipc.RUNTIME), changed(self.store.path), bool(keys and keys.pressed), self.live.watched()
+
+    def rest(self, seconds, before):
+        """Wait, but no longer than until there is other news than `before`, or somebody comes back to the computer. It looks 20 times a second,
+        which costs next to nothing."""
+        end = time.monotonic() + seconds
+        while (left := end - time.monotonic()) > 0:
+            time.sleep(min(.05, left))
+            if self.news() != before or self.left > RESTING and self.idle and self.idle() < self.left:
+                self.check, self.opened = 0., -math.inf  # the next step looks at it, however short ago that was done
+                return
 
     def who(self, now):
         """What every frame says about the service that made it, also to a window of another version or copy."""
@@ -588,6 +635,7 @@ class Service:
         try:
             while (why := ipc.collect("quit")) is None and not ENDED:
                 start = time.monotonic()
+                news = self.news() if start > self.changed_at + STILL else None  # before the step, so that nothing that comes during it waits
                 try:
                     pause = self.step()
                     failures = 0
@@ -604,7 +652,8 @@ class Service:
                 if dump and self.ready and start - watched > HANGING / 6:  # not before: the first start may have to build the engine
                     watched = start
                     faulthandler.dump_traceback_later(HANGING, exit=True, file=dump)
-                time.sleep(max(.001, pause - (time.monotonic() - start)))
+                pause = max(.001, pause - (time.monotonic() - start))
+                self.rest(pause, news) if .05 < pause <= REST else time.sleep(pause)
             logging.info("Asked to end: %s", why or ("by the system" if ENDED else "no reason given"))
         finally:
             faulthandler.cancel_dump_traceback_later()

@@ -1,6 +1,6 @@
 """Opens every page of the window off screen, at its usual size and at a small one, and what the window says when the lights
 don't start, when another copy runs them and when SteelSeries GG is closed. Fails on any QML error. No service is started and
-no device is touched.
+no device is touched. Minimized, the window looks once in 1.5 s and draws nothing, does not keep the service busy, and shown again it draws at once.
 
     python tests/pages_check.py
 """
@@ -66,6 +66,33 @@ live.memory[:80] = (b'{"version":%d,"stamp":0}' % (ipc.VERSION + 1)).ljust(80, b
 bridge.frame, bridge.waited = None, 0.
 spin(2.5)
 assert "updated" in bridge.status["text"], bridge.status
+
+view.rootObject().setProperty("place", "profiles")  # the page with the most pictures that move
+calls, tick, last = [], bridge.tick, 0.
+bridge.tick = lambda seen=True: (calls.append(seen), tick(seen))
+
+
+def beats(seconds):
+    """How often the bridge has its turn, the pictures drawn, and whether the service would go on for this window."""
+    global last
+    end, count = time.monotonic() + seconds, bridge.count
+    calls.clear()
+    while time.monotonic() < end:
+        pause, last = app.beat(view, bridge, last)
+        application.processEvents()
+        time.sleep(pause / 1000)
+    return len(calls), bridge.count - count, live.watched()
+
+
+shown = beats(1.5)
+view.showMinimized()
+hidden = beats(4.5)
+view.showNormal()
+application.processEvents()
+again = beats(.1)
+assert shown[0] >= 25 and shown[1] == shown[0] and shown[2], shown
+assert 2 <= hidden[0] <= 4 and hidden[1:] == (0, False), hidden
+assert again[0] >= 1 and again[1] == again[0] and again[2], again
 assert not problems, problems[:3]
 view.setSource(QtCore.QUrl())
 print("PASS pages")

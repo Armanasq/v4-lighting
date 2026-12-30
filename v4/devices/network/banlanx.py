@@ -12,13 +12,18 @@ It stores a color in its memory only when that stays: when its plug was pulled a
 back with the one before them, which had stayed for 30 s (tests/hardware/strip_storage.py, 24 December 2026). message() is the only way out and lets nothing pass that changes how the controller is set up: number and kind
 of LEDs, order of colors, what happens at power-on, names, Wi-Fi, firmware.
 """
+import ctypes
+import functools
 import itertools
+import logging
 import math
+import operator
 import time
 from collections import deque
 
 from . import bluetooth, net, store
 from .. import wear
+from ...system import setup
 from ..base import TESTED
 from .light import LINEAR, NetworkLight, hsv
 
@@ -110,7 +115,32 @@ def state(parts):
             "brightness": now[7], "color": list(now[9:12]), "speed": now[14], "pieces": list(table)}
 
 
+@functools.lru_cache(maxsize=None)
+def _native():
+    """strip_fitted() of native/strip.c, or None where it can't be built."""
+    try:
+        native = ctypes.CDLL(str(setup.build_driver("strip"))).strip_fitted
+    except (OSError, setup.SetupError) as error:
+        logging.info("The colors of the strip are fitted without its C part: %s", error)
+        return None
+    borders = ctypes.POINTER(ctypes.c_int)
+    native.argtypes = [ctypes.c_char_p, ctypes.c_int, ctypes.c_int, ctypes.c_double, ctypes.c_double, borders, borders, ctypes.c_char_p]
+    return native
+
+
 def fitted(colors, most=SLOTS, last=None):
+    """What _fitted() gives, faster where that is possible."""
+    before, count = last or [], len(colors)
+    if sum(map(operator.ne, colors, colors[1:])) >= most and len(before) <= count + 1 and (native := _native()):  # else there is next to nothing to do
+        borders, known, out = (ctypes.c_int * (count + 1))(*before), ctypes.c_int(len(before)), ctypes.create_string_buffer(3 * count)
+        if not native(bytes(itertools.chain.from_iterable(colors)), count, most, CLOSE, STAY, borders, known, out):
+            if last is not None:
+                last[:] = borders[:known.value]
+            return list(zip(*[iter(out.raw)] * 3))
+    return _fitted(colors, most, last)
+
+
+def _fitted(colors, most=SLOTS, last=None):
     """The same colors with at most `most` runs of equal ones, near the ones that change the picture least: first the two neighbors
     join that lose least by it, again and again, then every border moves while that helps.
     A border that moves makes a chip jump from one color to the next, however slowly the picture changes. So the borders of the

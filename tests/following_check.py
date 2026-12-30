@@ -220,6 +220,7 @@ class Stage:
         self.service, self.published, self.leader = loop.Service(), [], Leader()
         publish = self.service.live.publish
         self.service.live.publish = lambda frame: (self.published.append(frame), publish(frame))
+        self.service.live.watched = lambda: True  # as while a window is open: else it is told once a second
 
     def run(self, seconds, session=None):
         end, told = time.monotonic() + seconds, 0.

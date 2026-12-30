@@ -21,7 +21,7 @@ v4/
     backends/        USB lights and other programs: one module per family. lamparray.py: every maker that follows the
                      HID LampArray standard. serial.py: strips that the user has named on a serial port. kernel.py: lights that Linux drives itself
     network/         lights on the local network and over Bluetooth: one module per family
-  service/           the background process. loop.py: what it does all the time. sleep.py: the lights are given back before the computer sleeps
+  service/           the background process. loop.py: what it does all the time, see Resting. sleep.py: the lights are given back before the computer sleeps
                      programs.py: the interface for other programs
   window/            app.py: opens the window. bridge.py: the only part that knows the data, `D` in QML
                      testing.py: the key test, from the presses that this window gets
@@ -71,6 +71,8 @@ tests/
   network_lamps_check.py  WiZ, Magic Home, BanlanX SP63xE and ELK-BLEDOM: lamps that get few colors, simulated in a network of their own
   music_check.py     drums, tempo, notes and sides in sounds made by the check, how late and at what cost
   twins_check.py     two strips with the same controller, each with its own name, profile and colors
+  strip_fitted_check.py  the pieces of a strip from C are those from Python, for thousands of pictures
+  calm_check.py      the service rests when nothing moves, wakes at once, and no light is told too late
   strip_same_check.py  a BanlanX SP548E gets the same messages at the same moments as before
   strip_day_check.py   and stores at most 40 colors, effects and hand-backs a day
   light_link_check.py  the Bluetooth connection to a light that is made faster: once for each connection, and never again if it broke off
@@ -148,6 +150,20 @@ proves nothing but consistency, so it counts as the last. In the same way `map` 
 products, what OpenRGB and OpenRazer list, and which other programs light what. Its README says how to add one. `catalog.py` matches what is plugged in against it.
 `others.json` is written by `tests/support/make_catalog.py` from the sources of both projects; run that again when they
 have a new version, then `catalog_check.py`.
+
+## Resting
+
+What nobody needs is not done, and nobody may notice that it is not:
+
+- The service draws a picture as often as the lights take one. After 2 s of the same picture it looks 20 times a second, and after 10 s it rests for 0.2 s between two
+  steps. While it rests it only asks 20 times a second whether there is news (`Service.news()`: a file left for it, an edited `looks.json`, a key, a window). What a step
+  has to look at by itself, as held keys and the interfaces for programs and games, keeps it at 20 steps a second (`Service.calm()`).
+- A light is told again what it shows before it would forget it or store it. So `REST` and the once a second of the strip stay well below its 2 s.
+- The view for the window is written once a second, unless a window has read it within the last second (`ipc.Live.watched()`).
+- A window that is minimized or hidden looks once in 1.5 s, draws nothing and does not count as watching (`app.beat()`).
+- `native/strip.c` finds the few pieces that a strip gets instead of its picture. `banlanx._fitted()` is the same in Python: the reference, and used without a compiler.
+
+`calm_check.py`, `pages_check.py` and `strip_fitted_check.py` hold all of this to numbers.
 
 ## Safety of devices
 

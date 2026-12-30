@@ -147,8 +147,9 @@ class Bridge(QObject):
 
     # Time
 
-    def tick(self):
-        """Called about 30 times a second: take over what other processes changed, and show the newest frame."""
+    def tick(self, seen=True):
+        """Called about 30 times a second: take over what other processes changed, and show the newest frame. Not `seen`, as while the
+        window is minimized: nothing is drawn, and it is called more seldom, see app.beat()."""
         now = time.monotonic()
         if ipc.receive("close"):
             self.closing = True
@@ -163,7 +164,7 @@ class Bridge(QObject):
             self.scene_now, self.live_devices = message["devices"], [scene.device_from(d) for d in message["devices"]]
             self.lamps.ask(do="lights")
             self._scene()
-        frame = self.live.read() or self.frame  # nothing: read while it was written, so the last one still counts
+        frame = self.live.read(seen) or self.frame  # nothing: read while it was written, so the last one still counts
         if frame and not -.1 <= time.monotonic() - frame["stamp"] < FRESH:  # not `now`: what came before in here may have taken longer
             frame = None
         before, self.frame = self._status(), frame
@@ -178,7 +179,8 @@ class Bridge(QObject):
         if before != self._status():
             self.gear.emit()
             self.changed.emit()
-        self._draw(now)
+        if seen:
+            self._draw(now)
         self.ticked.emit()
 
     def _watch(self, now):
@@ -230,16 +232,20 @@ class Bridge(QObject):
                     self.fresh.add(row)
                 if time.perf_counter() - begin > PREVIEWS:
                     break
-        if self.drawn is None:
+        anew = self.drawn is None
+        if anew:
             self.drawn, self.fresh = np.zeros(self.colors.shape, np.uint8), set(range(ROWS))
         rows, self.fresh = sorted(self.fresh), set()  # only these: all of them would cost most of the time that a picture may take
         drawn = (np.clip(self.colors[rows], 0, 1) * 255 + .5).astype(np.uint8)
         if np.array_equal(drawn, self.drawn[rows]) and len(rows) < ROWS:
             return  # nothing moves, so nothing is drawn: a new picture costs the graphics card the whole window
+        others = (drawn[0] != self.drawn[0]).any(1)  # row 0, the lights themselves, is always among them
         self.drawn[rows] = drawn
         for number, id in enumerate(self.devices):
-            at = self.first[id]
-            own = self.colors[0, at:at + len(self.devices[id].leds)].copy()
+            own = slice(self.first[id], self.first[id] + len(self.devices[id].leds))
+            if not (anew or others[own].any()):
+                continue  # its glow costs more than all the rest of the picture, also while only previews move
+            own = self.colors[0, own].copy()
             self.pictures.images[f"glow{number}"] = lambda glow=self.glows[id], own=own: keycaps.image((glow.picture(own) * 255 + .5).astype(np.uint8))
         self.pictures.images["colors"] = keycaps.image(self.drawn)
         self.framed.emit()

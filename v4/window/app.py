@@ -37,6 +37,7 @@ from .testing import Testing
 HERE = Path(__file__).parent
 FAMILY = "Barlow Semi Condensed"
 SMALLEST = 820, 520  # of the window
+UNSEEN = 1.5  # seconds between two turns of a window that nobody sees. A test that runs in it has to be kept every 3, see loop.TRYING
 BAR = 32  # about the height of the title bar, above what Qt calls the window
 
 
@@ -150,6 +151,16 @@ class Place:
                 settings.write(self.path, json.dumps(self.now))
 
 
+def beat(view, bridge, last):
+    """One turn of the window's clock: (milliseconds until the next, when the bridge last had its turn). `last`: what this said before.
+    A window that nobody sees works 45 times less, and only looks as often as before whether it is wanted again."""
+    now, seen = time.monotonic(), view.isExposed() and not view.windowStates() & Qt.WindowMinimized
+    if seen or now >= last + UNSEEN:
+        bridge.tick(seen)
+        last = now
+    return 33 if seen else 200, last
+
+
 def front(view):
     """Bring the window before the others, also one that was minimized: the user started the app again."""
     if view.windowStates() & Qt.WindowMinimized:
@@ -195,8 +206,13 @@ def run():
     place = Place(view, bridge.store.folder)
     gc.collect(), gc.freeze()  # else the collector goes through all of this again and stops a drag for 8 to 20 ms every second
 
+    last = 0.
+
     def tick():
-        bridge.tick()
+        nonlocal last
+        pause, last = beat(view, bridge, last)
+        if pause != clock.interval():  # setting it begins the wait anew
+            clock.setInterval(pause)
         asked = ipc.collect("raise")  # the code of the window that was opened just now
         if bridge.closing or asked and asked != mine:
             app.quit()
@@ -206,7 +222,8 @@ def run():
     clock = QTimer(interval=33)
     clock.timeout.connect(tick)
     clock.start()
-    tick()
+    view.visibilityChanged.connect(lambda *_: clock.start(0))  # seen again: at once
+    bridge.tick()
     place.show()
     app.exec()
     place.save()
