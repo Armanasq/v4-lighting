@@ -9,7 +9,7 @@ Item {
     Column {
         visible: how.shown.id < 0; width: parent.width; spacing: 8
         Txt { text: "Nothing here yet"; size: 21; strong: true }
-        Txt { width: parent.width; wrapMode: Text.WordWrap; color: T.muted; size: 15; text: "Pick an effect below. Its settings appear here." }
+        Txt { width: parent.width; wrapMode: Text.WordWrap; color: T.muted; size: 15; text: "Pick an effect, and its settings appear here." }
     }
     Txt { text: how.shown.label; size: 23; strong: true; height: 28; width: parent.width }
     Txt { y: 30; width: parent.width; height: 38; wrapMode: Text.WordWrap; maximumLineCount: 2; verticalAlignment: Text.AlignTop; text: how.shown.about; size: 14; color: T.muted }

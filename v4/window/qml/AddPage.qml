@@ -16,7 +16,7 @@ Item {
         Txt { height: parent.height; text: "Add lights"; size: 25; strong: true }
         Txt { height: parent.height; size: 14; color: D.message && D.messageIsTrouble ? T.warn : T.muted; width: root.width - x - 200; text: D.message || "What is connected but not lit, and lights that have to be looked for" }
     }
-    Btn { visible: A.at !== "network" && A.at !== "serial"; anchors.right: parent.right; anchors.rightMargin: 24; y: 76; sign: "refresh-cw"; text: D.searchBusy ? "Searching" : "Search again"; enabled: !D.searchBusy; onClicked: D.search() }
+    Btn { visible: A.at !== "network" && A.at !== "serial" && D.devicesFound.length > 0; anchors.right: parent.right; anchors.rightMargin: 24; y: 76; sign: "refresh-cw"; text: D.searchBusy ? "Searching" : "Search again"; enabled: !D.searchBusy; onClicked: D.search() }
     Scroll {
         x: 24; y: 128; width: 298; height: root.height - y - 16; contentHeight: list.height
         Column {
@@ -25,9 +25,10 @@ Item {
             Txt { size: 13; color: T.muted; height: 24; text: "Connected, not lit" }
             Repeater { model: root.all.length
                 AddEntry { required property int index; property var d: root.all[index] || d; width: 288; name: d.name; line: d.line; sign: d.sign; warn: d.try || d.trying; on: d.id === root.one.id; onClicked: A.open(d.id) } }
-            Txt { visible: !root.all.length; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: D.searchBusy ? "Searching" : !D.devicesFound.length ? "Nothing with lights was found. Plug it in, then “Search again”." : root.again ? "Everything else that is known to have lights is lit." : "Everything that is known to have lights is lit." }
+            Txt { visible: !root.all.length; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: D.searchBusy ? "Searching" : !D.devicesFound.length ? "Nothing with lights was found. Plug it in, then search again." : root.again ? "Everything else that is known to have lights is lit." : "Everything that is known to have lights is lit." }
+            Btn { visible: !root.all.length && !D.devicesFound.length; sign: "refresh-cw"; text: D.searchBusy ? "Searching" : "Search again"; enabled: !D.searchBusy; onClicked: D.search() }
             Item { width: 1; height: 8 }
-            Txt { size: 13; color: T.muted; height: 24; text: "Not found by itself" }
+            Txt { size: 13; color: T.muted; height: 24; text: "Look for more" }
             AddEntry { width: 288; name: "Network and Bluetooth"; line: "WLED, Hue, Home Assistant, SP548E"; sign: "search"; on: A.at === "network"; onClicked: A.open("network") }
             AddEntry { visible: A.canSerial; width: 288; name: "Strip on a serial port"; line: root.again ? root.again.name + ": choose its port again" : "Arduino, ESP32, Pico, Skydimo"; warn: !!root.again; sign: "usb"; on: A.at === "serial"; onClicked: A.open("serial") }
         }

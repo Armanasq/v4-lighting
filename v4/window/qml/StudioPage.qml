@@ -77,7 +77,7 @@ Item {
     // All devices as they are lit now, and whether the chosen effect is on them
     Row {
         id: gear
-        x: root.before; y: 76; spacing: 12; height: Math.max(120, Math.min(210, root.height * .24))
+        x: root.before; y: 76; spacing: 12; height: root.lit.length ? Math.max(120, Math.min(210, root.height * .24)) : -14   // no room without a device
         readonly property var entry: root.layers.find(l => l.id === D.chosen.id) || null
         Repeater {
             model: root.lit.length

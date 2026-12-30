@@ -9,7 +9,7 @@ Item {
         x: 24; y: 74; spacing: 14; height: 40
         Btn { anchors.verticalCenter: parent.verticalCenter; sign: "chevron-left"; hint: "All gear"; onClicked: window.go("gear") }
         Txt { height: parent.height; text: "Calibration"; size: 25; strong: true }
-        Txt { height: parent.height; size: 15; color: T.muted; text: M.due ? "Something is due" : "Nothing is due" }
+        Txt { height: parent.height; size: 15; color: T.muted; text: !M.groups.length ? "" : M.due ? "Something is due" : "Nothing is due" }
     }
     Row {
         y: 76; anchors.right: parent.right; anchors.rightMargin: 24; spacing: 8
@@ -17,7 +17,7 @@ Item {
         Btn { sign: "copy"; text: "Copy all as text"; hint: "The names and what was measured, without serial numbers"; onClicked: M.copy() }
     }
     Scroll {
-        x: 24; y: 128; width: root.width - 64 - root.side; height: root.height - y - 24; contentHeight: list.height
+        x: 24; y: 128; width: root.width - (test.visible ? 64 + root.side : 48); height: root.height - y - 24; contentHeight: list.height
         Column {
             id: list
             width: parent.width - 10; spacing: 16
@@ -40,6 +40,6 @@ Item {
             }
         }
     }
-    CalibrationTest { x: root.width - 24 - root.side; y: 128; width: root.side; height: root.height - y - 24 }
+    CalibrationTest { id: test; visible: M.groups.length > 0 || !!M.session.id; x: root.width - 24 - root.side; y: 128; width: root.side; height: M.session.id ? root.height - y - 24 : Math.min(needs, root.height - y - 24) }
     Txt { x: 24; y: root.height - 24; height: 22; size: 14; color: D.messageIsTrouble ? T.warn : T.muted; text: D.message; Accessible.role: Accessible.StaticText; Accessible.name: text }
 }

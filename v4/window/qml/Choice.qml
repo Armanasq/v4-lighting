@@ -8,6 +8,7 @@ C.AbstractButton {
     property var options: []         // names
     signal picked(string name)
     function pick(name) { list.close(); root.picked(name) }   // not in the entry itself, which is gone once the list is closed
+    enabled: options.length > 0   // an empty list has no way on
     implicitHeight: 36
     Accessible.name: say + ": " + value; Accessible.description: "Opens a list"
     onClicked: list.visible ? list.close() : list.open()
@@ -17,7 +18,7 @@ C.AbstractButton {
     background: Rectangle { radius: 8; color: T.well; border.width: root.visualFocus ? 2 : 1; border.color: over.hovered || root.visualFocus || list.visible ? T.lamp : T.line }
     contentItem: Item {
         Txt { x: 12; width: parent.width - 42; height: parent.height; text: root.value; strong: true }
-        Icon { name: "chevron-down"; size: 16; ink: T.muted; anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter }
+        Icon { visible: root.options.length > 0; name: "chevron-down"; size: 16; ink: T.muted; anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter }
     }
     C.Popup {
         id: list
