@@ -71,6 +71,9 @@ for path in sorted((ROOT / "v4/window/qml").rglob("*.qml")):
     text = path.read_text(encoding="utf-8")
     if path.name == "Txt.qml" and "textFormat: Text.PlainText" not in text or path.name != "Txt.qml" and re.search(r"textFormat|\b(Text|Label|TextEdit|TextArea)\s*\{", text):
         wrong.append(f"{path.relative_to(ROOT)}: only Txt.qml shows text, and as Text.PlainText")
+    for word in re.findall(r'"([a-z0-9-]+)"', " ".join(re.findall(r"\b(?:sign|icon): ([^;\n]*)", text))):  # one that is missing was an error only where the button was seen
+        if "-" in word and not (ROOT / f"v4/window/icons/{word}.svg").exists():
+            wrong.append(f"{path.relative_to(ROOT)}: there is no icon {word}")
     wrong += [f"{path.relative_to(ROOT)}: hold the list first, see AGAIN, in {line[0].strip()[:120]}" for line in AGAIN.finditer(re.sub(r"//.*", "", text))]
 for path in sorted((ROOT / "v4/devices/products/families").glob("*.json")):  # "keeps" does nothing if the driver does not hand it on
     driver = json.loads(path.read_text(encoding="utf-8"))["driver"]
