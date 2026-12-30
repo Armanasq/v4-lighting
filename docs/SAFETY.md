@@ -121,6 +121,9 @@ On Windows the app needs no administrator rights, and it refuses to run as admin
   device. It never writes them to a file or a log and never sends them anywhere.
 - Effects that follow the mouse pointer read one thing: its place on the screen. No clicks, no wheel, and not which window is under it. It is read
   only while such an effect shows, and never kept, logged or sent. A device gets colors, as always.
+- The effect **Screen** and others that follow the screen read what is on it, many times a second: as a small picture of at most 240 x 240 dots for each monitor, in which small text can't be
+  read. It is read only while such an effect shows, not while the lights are off or the system says that the screen is locked. It stays in the memory of the computer until the next one, and is never
+  kept, logged or sent. The lights get their colors, so somebody who sees them sees those.
 - Serial numbers and network keys are never logged or exported.
 - Other programs can set lights and signals only while you allow it in **Settings → Apps**. It is off at first, open to your own user only, and never
   reachable from the network.

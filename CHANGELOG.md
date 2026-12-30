@@ -12,6 +12,8 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
   length and the place of every light. Say how far the wall is and which color it has. Behind a monitor of your room, the strip moves with it.
 - A strip can be in several segments with cable between them, each on its own side of the desk, at any angle, with its own length, number of lights and direction. Drag their corners,
   or type the numbers, and let one segment blink. Version 0.1.0 shows a file with such strips but can't change it.
+- The effect Screen, and the profile "Beyond the Screen": the lights go on where the picture on your monitor ends. A strip behind a monitor shows on the wall what is at the edge next to it. It
+  needs X11 or Windows, where it has not been tried on a real computer yet. The screen is read only while such an effect shows, and never saved or sent.
 - Linux: "Its light without this app", on the page of the Razer BlackWidow V4 and Goliathus Extended Chroma. The device keeps an effect with its colors in its own memory and shows it when
   the app is closed or the computer starts. Try it first, which stores nothing. It is stored only when you press the button. Checked against simulated devices, not yet on a real one.
 - Pictures on the lights: choose a PNG, JPEG, SVG or animated GIF, lay it on the desk, and each light shows the part that lies under it. It can be moved, sized

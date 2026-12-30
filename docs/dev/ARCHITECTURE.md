@@ -36,6 +36,7 @@ v4/
                      sensors.py: load, temperatures and the like, read twice a second while an effect that shows follows them, and every
                      temperature, fan and pump of hwmon, also for the page Cooling
                      pointer.py: where the mouse pointer is, and nothing else, read before each picture while an effect that shows follows it
+                     screen.py: a small picture of each monitor, only while an effect that shows needs it. One for all: how to use it is said there
   tools/             what looks at the whole program: the self-test of a copy and the report for a problem
   native/            C: device drivers and the rendering engine: engine.c, with pointer.h for what follows the mouse
   assets/
@@ -56,6 +57,7 @@ tests/
   signals_check.py   effects that follow the computer and other programs, from /proc down to the bytes, and programs that misbehave
   timeline_check.py  timelines, conditions, events and profiles that switch on by themselves, with colors at moments worked out by hand, down to the bytes
   pointer_check.py   effects that follow the mouse, from a screen of their own to the bytes, their delay, and that nothing is read without need
+  screen_check.py    light from the screen: from the pixels to a light, with colors worked out by hand, delay and cost. SCREEN.md says what was compared
   power_check.py     no strip gets more than its supply can give, with numbers worked out by hand
   service_check.py   the running service: lights that come, go, hang or are two alike; start, stop and being killed
   sleep_check.py     sleep, shutdown and battery, with a bus and a logind of its own
@@ -159,7 +161,7 @@ have a new version, then `catalog_check.py`.
 What nobody needs is not done, and nobody may notice that it is not:
 
 - The service draws a picture as often as the lights take one. After 2 s of the same picture it looks 20 times a second, and after 10 s it rests for 0.2 s between two
-  steps. While it rests it only asks 20 times a second whether there is news (`Service.news()`: a file left for it, an edited `looks.json`, a key, a window). What a step
+  steps. While it rests it only asks 20 times a second whether there is news (`Service.news()`: a file left for it, an edited `looks.json`, a key, a window, another picture on the screen while an effect follows it). What a step
   has to look at by itself, as held keys and the interfaces for programs and games, keeps it at 20 steps a second (`Service.calm()`).
 - A light is told again what it shows before it would forget it or store it. So `REST` and the once a second of the strip stay well below its 2 s.
 - The view for the window is written once a second, unless a window has read it within the last second (`ipc.Live.watched()`).

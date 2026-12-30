@@ -179,25 +179,27 @@ class Bars:
 
 
 def _pair(one, other, count):
-    """Two bars if they are about as wide as each other, else none."""
-    return (int(one), int(other)) if abs(one - other) <= 1 and BARS[0] * count <= min(one, other) and max(one, other) <= BARS[1] * count else (0, 0)
+    """Two bars if they are about as wide as each other, else none. One more cell each, as the one where a bar ends has a part of it."""
+    return (int(one) + 1, int(other) + 1) if abs(one - other) <= 1 and BARS[0] * count <= min(one, other) and max(one, other) <= BARS[1] * count else (0, 0)
 
 
 class Calm:
     """Follows what the lights should show: a change that is seen at once is shown at once, and small ones, as from noise or a slow film, take up to a second.
     It never goes past its aim, and a light goes out as a whole and not one color after the other. In the square root of light, in which equal steps look about equal."""
     def __init__(self, amount):
-        self.slow, self.shown, self.last = amount, None, None
+        self.slow, self.shown, self.last = amount, None, None  # moves: which lights are on their way, and most: how far off they were of late
 
     def step(self, wanted, now):
         if self.shown is None or self.shown.shape != wanted.shape:
             self.shown, self.last = np.zeros_like(wanted), None
             self.out = self.moves = np.ones((len(wanted), 1), bool)
+            self.most = np.zeros((len(wanted), 1))
         self.out = wanted.sum(axis=1, keepdims=True) < np.where(self.out, DARK[1], DARK[0])
         wanted = np.where(self.out, 0, np.sqrt(np.clip(wanted, 0, 1)))
         off = np.abs(wanted - self.shown).max(axis=1, keepdims=True)
-        takes = self.slow / (1 + (off / .08) ** 2)  # seconds
-        part = 1 - np.exp(-max(now - self.last, 0.) / np.maximum(takes, 1e-6)) if self.last is not None else np.ones_like(off)
+        gone = max(now - self.last, 0.) if self.last is not None else math.inf
+        self.most = np.maximum(off, self.most * math.exp(-gone / .2))  # so that a cut goes on as fast as it began
+        part = 1 - np.exp(-gone * (1 + (self.most / .08) ** 2) / max(self.slow, 1e-6))
         self.moves = self.moves | (off >= STILL)
         self.shown = np.where(self.moves, np.where(off < THERE, wanted, self.shown + (wanted - self.shown) * part), self.shown)
         self.moves, self.last = self.moves & (off >= THERE), now  # it arrives and stays, so that the service can rest

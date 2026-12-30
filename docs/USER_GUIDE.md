@@ -192,7 +192,7 @@ Drag the empty room to look around; the right button shifts the view. The page n
 ![The Profiles page: profiles with a strip of their colors.](images/screenshot-looks.jpg)
 
 **Yours** are the profiles on this computer, **Ready-made** are more to choose from, with a search and groups such as
-Calm, Nature, Typing, Music and Pointer.
+Calm, Nature, Typing, Music, Pointer and Screen.
 
 For each you can change its effects in the Studio, mark it as a favorite, reorder it, set its tempo (25 to 400 %), copy it, reset or delete
 it, and save it to a `.json` file. **Load from a file** reads such a file, or a Razer `.ChromaEffects` export. **New, with one color** starts
@@ -273,6 +273,21 @@ another effect it uncovers that. **Paint** leaves a line whose color changes alo
 Keyboards and strips show them best. A mousepad of one light only says that the pointer is there, and lights that can't take moving pictures don't follow it. A
 keyboard can take about 30 pictures a second, so the light is a little behind the pointer. Only the place of the pointer is read, and only while such an effect
 shows: see [Privacy](SAFETY.md#privacy).
+
+### Lights that go on where the screen ends
+
+**Screen** lets your lights show what is at the edge of your screen. A strip behind the monitor lights the wall in the colors of the picture next to it, and lights farther away
+glow in the colors of the nearest part. To begin, take the ready-made profile **Beyond the Screen**.
+
+- Place your lights on the **Desk** page, and say there that a strip is behind a monitor. Without that the app takes the monitors to be side by side at the back of the desk.
+- To try it, open a picture that is red on the left and blue on the right: seen from the front, the wall must be red on the left too, and the colors must meet at the middle.
+- *Which screen*: with several monitors each light follows the one that it stands at, or all follow the one that you choose.
+- *Depth of the edge*: how far into the picture the lights look. *Calm*: small changes come softer; a cut still comes at once. *Strength of the colors*: 0 is gray, 2 is stronger than on the screen.
+- *Light when the screen is black*: 0 keeps the lights dark, more gives a soft white glow.
+- The nearer the strip is to the wall, the clearer the picture goes on. Black bars of a film are left out after a second.
+
+It needs an X11 session or Windows; [Wayland](FAQ.md#wayland) shows no app the screen. Your screen is read only while such an effect shows, and never saved or sent: see
+[Privacy](SAFETY.md#privacy). Some protected films are black for other apps, and so for the lights.
 
 ### Effects that follow the computer
 

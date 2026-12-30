@@ -353,16 +353,15 @@ def _reading(x):
         ready, looked, monitors, found = select.poll(), -1e9, (), None
         ready.register(x.x["get_file_descriptor"](x.c), select.POLLIN)
         while True:
-            now = time.monotonic()
-            if x.changes:
-                if found and not x.changed():
-                    x.x["flush"](x.c)
-                    ready.poll(500)  # ms, and look whether to stop
-                    if not x.changed():
-                        yield found
-                        continue
-            elif found:
+            if x.changes and found and not x.changed():
+                x.x["flush"](x.c)
+                ready.poll(500)  # ms, and look whether to stop
+                if not x.changed() and time.monotonic() - looked <= MONITORS:
+                    yield found
+                    continue
+            elif found and not x.changes:
                 time.sleep(ASKING)
+            now = time.monotonic()
             if now - looked > MONITORS:
                 looked, monitors = now, x.monitors()
                 x.forget(monitors)

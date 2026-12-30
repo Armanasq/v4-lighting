@@ -1898,7 +1898,7 @@ static const struct v4e_parameter PARAMETERS[V4E_PARAMETERS] = {
     [V4E_DEPTH] = {"depth", "Depth of the edge", "", V4E_NUMBER},  /* how far into the picture the lights look, as a share of its height */
     [V4E_SMOOTH] = {"smooth", "Calm", "", V4E_NUMBER},
     [V4E_VIVID] = {"vivid", "Strength of the colors", "", V4E_NUMBER},
-    [V4E_GLOW] = {"glow", "Light when the screen is black", "part"},
+    [V4E_GLOW] = {"glow", "Light when the screen is black", "", V4E_NUMBER},
 };
 
 /* Order is the pattern's number while running. Save names, not numbers. */

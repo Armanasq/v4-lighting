@@ -1,0 +1,92 @@
+# Light from the screen
+
+The effect Screen goes on where the picture of a monitor ends. This says what was compared and measured, and what is not done. `tests/screen_check.py` holds the
+app to it, and `python3 tests/support/screen_wall.py [folder with photographs]` works out the numbers for the wall again.
+
+## Reading it
+
+One reader for all effects, `system/screen.py`, on a thread of its own. The effect takes the newest picture and never waits for one. Measured on a real X11 session, 3840 x 2160, 30 changes a
+second, while other work ran. The limits were set before: at most 5 % of a core, 8 ms for 95 of 100 pictures, and in 24 x 8 regions a mean error of .01 and a worst of .04 (OKLab).
+
+| Way | One core | Graphics | Time, median and 95 of 100 | |
+| --- | --- | --- | --- | --- |
+| the whole screen through shared memory | 26.6 % | +27 % | 20 and 24 ms | too dear |
+| 36 or 90 rows of it | 18 to 39 % | +30 % | up to 28 ms | too dear |
+| **made small by the X server (RENDER), 240 x 135** | 2.5 to 5.4 % | +0 to 3.5 % | 1 and 5 to 9 ms | used |
+| the same in several halvings | a little more | +5 to 7 % | | worse with text: it takes means of coded values |
+
+The server says when something changed (DAMAGE), so a still screen costs nothing. A made-up photograph is off by .003 on the mean and .006 at most, two real screens by .001 to .010 on the mean.
+**The limits do not hold for text:** a made-up page of small letters is off by .019 on the mean and .073 at most, and the worst region of a real screen by .052. One small pixel is the mean
+of 4 real ones, not of all 256.
+
+## From the picture to the lights
+
+`core/ambient.py`: each light takes a weighted mean, in linear light, of 80 x 45 cells. The weights are worked out once for a layout. Behind a monitor a light looks at the
+edge next to it, 5 % deep. Elsewhere it takes the nearest part, wider by a quarter of its distance.
+
+**What the wall should show** was tried on 13 photographs that were cut to their middle, so that the part around it is known. The color of the edge held outward, from the outermost 2 to 5 %, comes
+nearest to what was cut off (.049 to .052 at 150 mm from the wall). A deeper edge (30 %: .062 to .064), the picture mirrored (.058 to .074), or more blur farther out (.054 to .085) are worse.
+
+**What the LEDs should show for that**, 112 of them, OKLab distance on the wall, the light of each LED spread as the distance to the wall says. That spread agrees with `native/room_light.c`
+within .11 %. A difference of .02 is about what one just notices; that was the least gain for which a dearer way would be taken.
+
+| LEDs to the wall | plain mean of the edge | weighted (used) | solved, least squares with limits | weighted, 13 runs | 13 even runs |
+| --- | --- | --- | --- | --- | --- |
+| 30 mm | .045 | .045 | .038 | .051 | .060 |
+| 50 mm | .054 | .054 | .046 | .057 | .064 |
+| **70 mm** | .061 | .061 | .052 | .063 | .068 |
+| 90 mm | .067 | .067 | .058 | .068 | .073 |
+| 150 mm | .081 | .081 | .070 | .082 | .084 |
+
+- **The plain mean is as good as the weighted one** behind a monitor. The weights are there for the lights elsewhere, and for strips that are turned or lie at any place.
+- Solving gains at most .011, less than one notices, so it is not used.
+- The nearer the LEDs are to the wall, the better: 70 mm is 23 % nearer to the aim than 150 mm, 30 mm another 19 %. 50 or 90 mm instead of 70 changes 9 %. Against what was really cut off the
+  steps are smaller: .066, .080 and .096 at 30, 70 and 150 mm with 13 runs. All this is for LEDs that shine straight at a flat, white wall.
+- The number set for the distance changes nearly nothing in what the LEDs show (less than .0015): it only makes them look a little wider. The real distance is what counts.
+- A strip with an SP548E takes about 13 runs of one color. At 70 mm the steps between them show more than at 150 mm: 6.5 % of the lit wall is off by more than .02, and 4.5 % at 150 mm. The driver
+  already puts the borders at the picture's own edges, which halves that (12 % with even runs), and a search through all divisions is not nearer by more than .0004.
+- Dimmed for its power supply, all colors stay as they are to each other, so the pattern on the wall is the same, only darker.
+
+**Moving pictures**, 70 mm, a cut each second, against the same light without delay:
+
+| | still | 150 mm a second | 600 mm a second |
+| --- | --- | --- | --- |
+| SP548E: 41 ms a picture, 20 ms on the way, 13 runs | .016 | .022 | .036 |
+| the same with a color for every LED | .011 | .019 | .036 |
+| 60 pictures a second, 12 ms on the way, a color for every LED | .003 | .004 | .007 |
+
+So its delay costs more than its runs. A controller that takes every LED 60 times a second is ahead by more than one notices only in fast pictures.
+
+## Over time
+
+- A cut has 90 % of its way behind it after two pictures at 60 a second, also at the calmest setting. Nothing goes past its aim. Film grain moves an LED by one step at most, .3 times a second.
+- A light goes out as a whole color and comes back at twice that light, so gray never turns blue or green in the dark. What is darker than about 20 of 255 on the screen may therefore show as black.
+- Black bars count after 1 s. Another picture in between for .2 s changes nothing.
+- The flash limiter of the engine comes after all this and is as strict as for every other effect.
+- A light always gets the newest picture. One that takes 5 times too long is not later after 10 minutes than at the start.
+
+## End to end
+
+From a change on a private screen (Xvfb) to the frame of a light: 14 ms, 9 of 10 under 31 ms, 49 ms at worst. A light adds its own time, about 40 to 60 ms with an SP548E. After 10 s of a still
+screen the service rests and looks 20 times a second, so the first change can be 50 ms later. The whole service, 112 LEDs a light, 30 changes a second:
+
+| | 1 light | 5 lights | 10 lights |
+| --- | --- | --- | --- |
+| one color | 4 % of a core | 7 % | 9 % |
+| Screen | 10 % | 15 % | 22 % |
+
+## Not done, not tried
+
+- Wayland: no app may read the screen without the portal and PipeWire. The effect says so and stays dark.
+- Windows: read with GDI, tried only against a stand-in and never on a real Windows. Desktop Duplication would cost less and say when something changed.
+- Compute shaders and the capture of the graphics driver: the X server already makes the picture small on the graphics card, for less than 4 % of it.
+- HDR, and protected films, which some players keep black.
+- All numbers for the wall are calculated, none is measured with a camera.
+
+## Read
+
+- [IllumiRoom](https://www.microsoft.com/en-us/research/wp-content/uploads/2013/04/illumiroom-illumiroom_chi2013_bjones.pdf), CHI 2013: the edge of the eye sees motion well, but color and shape poorly;
+  light that nearly fits but not quite was feared to spoil the effect.
+- [180-degree Outpainting from a Single Image](https://arxiv.org/abs/2001.04568): what is far out may be coarse.
+- [US 7932953](https://patents.google.com/patent/US7932953B2/en), [EP 2103146](https://patents.google.com/patent/EP2103146B1/en) and
+  [WO 2010/061334](https://patents.google.com/patent/WO2010061334A1/en): light behind a television from the mean of a part near the edge, and spots that overlap much.
