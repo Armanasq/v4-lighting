@@ -19,6 +19,7 @@ RISE = 4            # steps of 255 that a strip may get brighter with each frame
 HOLD = 10           # seconds that a strip counts as dimmed after the last frame that was
 PLAIN = bytes(range(256))
 _DIM = [bytes(value * step // 255 for value in range(256)) for step in range(256)]
+CROWD = 500         # lights a metre that no strip has. More follow only from a wrong length, such as 5 cm for 5 m, which would make it look harmless
 VOLTS = 5, 12, 24
 CROWD = 500         # lights a metre that no strip has. More follow only from a wrong length, such as 5 cm for 5 m, which would make it look harmless
 ASKS = {"volts": VOLTS, "amps": (.1, 100), "watts": (.5, 100)}  # what each answer can be: one of these, or from one to the other
@@ -54,7 +55,8 @@ class Supply:
         self.may = min(self.may, PLUG) if self.plugged else self.may
         self.dark = count * (1 if (volts or (12 if "zone" in entry else 5)) == 5 else 2)
         self.count = count
-        self.white = max(self.dark, 1000 * self.said["watts"] * entry["length"] / 1000 / volts) if volts and "watts" in self.said and "length" in entry else None
+        long = entry.get("length", 0) / 1000
+        self.white = max(self.dark, 1000 * self.said["watts"] * long / volts) if volts and "watts" in self.said and long and count / long <= CROWD else None
         self.asks = ("tell which power supply it has" if "amps" not in self.said or "watts" in self.said and not volts else
                      "tell whether its current goes through the small plug" if self.plugged and "plug" not in self.said else
                      "tell how long it is" if "watts" in self.said and self.white is None else "")
