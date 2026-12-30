@@ -61,6 +61,7 @@ tests/
   timeline_check.py  timelines, conditions, events and profiles that switch on by themselves, with colors at moments worked out by hand, down to the bytes
   pointer_check.py   effects that follow the mouse, from a screen of their own to the bytes, their delay, and that nothing is read without need
   screen_check.py    light from the screen: from the pixels to a light, with colors worked out by hand, delay and cost. SCREEN.md says what was compared
+  focus_check.py     the profile Ambient Focus: where its sun is, how slowly it changes, the wave of a key by true distances, and that a film that fills the screen covers it
   power_check.py     no strip gets more than its supply can give, with numbers worked out by hand
   service_check.py   the running service: lights that come, go, hang or are two alike; start, stop and being killed
   sleep_check.py     sleep, shutdown and battery, with a bus and a logind of its own

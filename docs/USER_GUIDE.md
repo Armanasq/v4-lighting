@@ -302,6 +302,20 @@ glow in the colors of the nearest part. To begin, take the ready-made profile **
 It needs an X11 session or Windows. [Wayland](FAQ.md#wayland) shows no app the screen: the lights stay dark, and the window says why. Your screen is read only while such an effect shows, and never saved or sent: see
 [Privacy](SAFETY.md#privacy). Some protected films are black for other apps, and so for the lights.
 
+### Ambient Focus
+
+The ready-made profile **Ambient Focus** makes one light of the strip behind the monitor, the strip around the desk and the keyboard.
+
+- *While you work*: a quiet warm light, and a small sun that rises at the left end of the desk, passes behind the monitor and sets at the right. That takes 50 minutes. When only a dim dusk is
+  left, the time is over. Nothing flashes and there is no sound. To start the next session choose another profile and
+  then this one again. It also starts again when the computer or the app does.
+- *Another length*: change **Tempo** on the Profiles page. 200 % makes 50 minutes 25, and 50 % makes them 100. The wave of the keys gets faster or slower too.
+- *A film or a game* that fills the screen takes over: the wall and the room get the light of the picture, at half strength. To change that, choose the effect **Screen** and set its *Strength*. The
+  session goes on unseen, and is back when you leave the full screen. A film in a window changes nothing.
+- *Your keys* send a soft wave over the desk and up the wall. Switch off the effect **Water** if you want no wave.
+
+It needs the places of your lights, see [Desk](#desk). On Wayland no app sees whether a window fills the screen, so the light to work in stays there; take **Beyond the Screen** for films.
+
 ### Effects that follow the computer
 
 At the end of an effect's settings, **Follows** ties it to a number that changes, a signal:
@@ -320,6 +334,7 @@ value: a red layer over everything while the processor is hotter than 90 °C, fo
 |---|---|---|
 | Processor load, memory use, network rate, battery level | yes | yes |
 | Processor temperature | yes | no: Windows has no documented way to ask for it |
+| A window fills the screen: 1, else 0 | on X11 | yes |
 | Graphics load | cards with the `amdgpu` driver | yes |
 | Graphics temperature | cards whose driver tells Linux, such as `amdgpu`; not NVIDIA's own driver | no |
 | Each temperature, fan and pump on the [Cooling](#cooling) page | yes | no |

@@ -7,6 +7,9 @@ Nothing here is simulated but what says so: the water is a wave equation (engine
 Layers for a kind of device show nowhere if there is none, and those for named keys only on a keyboard with that layout, so each scene has something
 for every light at the bottom.
 """
+from math import exp
+
+from ..core.color import gradient
 from ..core.layout import KEYS, key_name
 from ..core.palettes import PALETTES, glowing, lch
 
@@ -42,6 +45,12 @@ def sky(points, end=60, count=MOST, **more):
     """A layer of one color that changes: (time, color)."""
     parts = [curve([(at, (color >> n & 255) / 255) for at, color in points], end, count) for n in (16, 8, 0)]
     return layer("sync", [round(r * 255) << 16 | round(g * 255) << 8 | round(b * 255) for r, g, b in zip(*parts)], seconds=end, **more)
+
+
+def between(points, now):
+    """The color on the straight way between (time, color)."""
+    (a, low), (b, high) = next((p, q) for p, q in zip(points, points[1:]) if p[0] <= now <= q[0])
+    return int.from_bytes(bytes(gradient([low, high], (now - a) / (b - a))), "big")
 
 
 def dots(count, marks, ground=BLACK):
@@ -474,6 +483,34 @@ def snakes():
 
 
 # (name, what it is and does, for the window, and the function that makes it). "simulated" and "computed" stand only where that is true, see the top
+# A session of work or of a film, for lights in one room: see session(). The colors of a day, by the share of it that is over
+DAY = [(0, 0xFF5A1E), (.12, 0xFF9646), (.35, 0xFFD2A0), (.5, 0xFFE6C8), (.65, 0xFFD2A0), (.88, 0xFF8232), (1, 0xE63C14)]
+DUSK, LAMP, NOON = 0x120C07, 0x4A443C, .6  # what is always there, the light to work in, and how strong the sun is
+STOPS, WIDE = 16, .09  # the sun wanders over so many places, each a bell in time that is so wide. 1 is from the left end of the desk to the right
+
+
+def session():
+    """A sun that goes over the desk once in 50 minutes, over a quiet light to work in. A film or game that fills the screen covers both with the light of the
+    screen, and the session goes on below. Keys send a wave through the room, by the true way to each light."""
+    length, slow, frames = 3000., 120., {}  # slow: a dawn of two minutes, and a dusk of four
+    for n in range(STOPS):
+        x = n / (STOPS - 1)
+        moments = sorted({min(max(x + k * WIDE / 2, 0.), 1.) for k in range(-6, 7)})  # three widths to each side: 1 % is left there
+        colors = [(at, between(DAY, at)) for at in moments]
+        frames[f"color {n + 1}"] = [{"at": round(at * length, 2), "value": scaled(color, NOON * exp(-.5 * ((at - x) / WIDE) ** 2) if abs(at - x) < 2.9 * WIDE else 0)} for at, color in colors]
+    frames["opacity"] = [{"at": 0, "value": 0}, {"at": slow, "value": 1}, {"at": length - 2 * slow, "value": 1, "curve": "soft"}, {"at": length, "value": 0}]
+
+    def once(**some):
+        return {"begin": length, "once": True, "frames": some}
+    film = {"only": {"name": "fullscreen", "above": .5}}
+    return [layer("sync", [DUSK]),
+            layer("sync", [LAMP], timeline=once(opacity=frames["opacity"])),
+            layer("gradient", [BLACK] * STOPS, blend="screen", timeline=once(**frames)),
+            layer("sync", [BLACK], **film),
+            layer("screen", opacity=.5, **film),
+            layer("water", [0xFFB46E, 0xFFE6C8], speed=700, thickness=180, decay=3, strength=2, damping=0, background=0, blend="screen", opacity=.14)]
+
+
 SCENES = [
     ("Total Eclipse", "The moon's shadow crosses the desk from left to right in a minute. In the dark the stars come out, the corona stands on the keyboard and the strip shows sunset "
      "all around, then the light breaks out on the left.", eclipse),
@@ -513,6 +550,9 @@ OTHERS = [
     ("Music", "Drums and Notes", "The strip, the mousepad and the mouse beat with the drums, and the keys play the notes.", drums),
     ("Retro", "Code Rain", "Fast columns of code in front of slow ones. The far ones fill the screen twice a minute, then it clears. Keys that you press stay bright for some seconds.", code),
     ("Retro", "Amber Terminal", "An old amber screen prints five lines of text on the keyboard, one after the other, then clears it and starts again. The cursor blinks on the number pad.", terminal),
+    ("Focus", "Ambient Focus", "A session of 50 minutes for the strip behind the monitor and the lights around the desk together. A small sun rises at the left end, passes behind the "
+       "monitor and sets at the right, over a quiet light to work in; when only dusk is left, the time is over. A film or game that fills the screen lights the wall and the room instead. "
+       "Your keys send a soft wave over the desk and up the wall. With a tempo of 200 % it lasts 25 minutes.", session),
     ("Focus", "Night Shift", "Very dim red, for a dark room. F, J, Esc, Enter and Space stand out a little, it gets warmer only where you type, and after two minutes alone nearly all goes out.", night),
     ("Seasonal", "Holiday Lights", "A fir tree with a star and colored bulbs stands on the keyboard. Snow falls on the laptop, and a string of bulbs goes around the desk.", fir),
     ("Seasonal", "Pumpkin Glow", "A carved face on the keyboard with a candle behind it. Now and then it closes its eyes. Fog and small lights drift over the rest of the desk.", pumpkin),

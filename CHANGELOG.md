@@ -19,6 +19,10 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 - A ready-made profile that is made for the whole place uses all your lights, also one that is on its own. That one has its own profile back as soon as you choose another.
 - The effect Screen, and the profile "Beyond the Screen": the lights go on where the picture on your monitor ends. A strip behind a monitor shows on the wall what is at the edge next to it. It
   needs X11 or Windows, where it has not been tried on a real computer yet. The screen is read only while such an effect shows, and never saved or sent.
+- The profile "Ambient Focus": the strip behind the monitor, the strip around the desk and the keyboard as one light. While you work, a small sun goes slowly
+  from the left end of the desk to the right and shows how much of the session is over. A film or game that fills the screen lights the wall and the room instead, and your keys send a soft wave up
+  the wall.
+- Effects and profiles can follow whether a window fills the screen, on X11 and Windows, where it has not been tried on a real computer yet.
 - Linux: "Its light without this app", on the page of the Razer BlackWidow V4 and Goliathus Extended Chroma. The device keeps an effect with its colors in its own memory and shows it when
   the app is closed or the computer starts. Try it first, which stores nothing. It is stored only when you press the button. Checked against simulated devices, not yet on a real one.
 - Pictures on the lights: choose a PNG, JPEG, SVG or animated GIF, lay it on the desk, and each light shows the part that lies under it. It can be moved, sized
