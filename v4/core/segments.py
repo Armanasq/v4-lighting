@@ -28,6 +28,7 @@ MOST = {"segments": 40, "points": 60, "lights": 5000, "density": 1000}
 CORNERS = "bottom left", "top left", "top right", "bottom right"  # of a screen, clockwise for who sits in front of it
 SCREEN = tuple(round(side, 1) for side in screen(27))  # mm: the usual one, 27 inches and 16:9
 SCREENS = 50, 5000
+WALL, WALLS, WHITE = 150, (10, 3000), 0xFFFFFF  # mm from a strip behind a screen to the wall that it lights, where nobody said, its limits, and the color of that wall
 
 
 def height(on, board=BOARD):
@@ -119,23 +120,26 @@ def lights(device, parts, board=BOARD, length=None):
     return [(places[0][0], tuple(at for _, at in places)) for places in found]
 
 
-def lay(width, depth, tape, part, on):
-    """Put a segment, with its points as seen from the middle of the desk, on another surface. On a side it is straight and as long as before,
-    beside where it was, and its data goes the way that it went. Below and on the desk it stays, but not beyond the edges."""
+def upright(width, depth, tape, on):
+    """The line of a strip on this upright edge of the desk: which coordinate it fixes, 0 for x and 1 for y, and where."""
+    side = SIDES.index(on)
+    return 1 - side % 2, (-depth / 2 - tape / 2, width / 2 + tape / 2, depth / 2 + tape / 2, -width / 2 - tape / 2)[side]
+
+
+def lay(width, depth, tape, part, on, under=30):
+    """Put a segment, with its points as seen from the middle of the desk, on another surface. On an upright edge it is straight and as long
+    as before, beside where it was, and its data goes the way that it went. Below and on the desk it stays, but not beyond the edges."""
     part, length = {key: value for key, value in part.items() if key != "aim"} | {"on": on}, long(part)
-    points = [point[:2] for point in part["points"]]
-    x, y = width / 2, depth / 2
+    points = [list(point[:2]) for point in part["points"]]
     if on in SIDES:
-        side = SIDES.index(on)
-        across, sign = side % 2, 1 if side < 2 else -1  # which axis runs along it, and whether clockwise is up that axis
-        way = points[-1][across] - points[0][across]
-        middle = (min(p[across] for p in points) + max(p[across] for p in points)) / 2
-        room = max(0, (x, y)[across] - length / 2)
-        middle, way = min(max(middle, -room), room), math.copysign(length / 2, way if abs(way) > 1 else sign)
-        beside = (-y - tape / 2, x + tape / 2, y + tape / 2, -x - tape / 2)[side]
-        points = [[at, beside] if across == 0 else [beside, at] for at in (middle - way, middle + way)]
+        fixed, at = upright(width, depth, tape, on)
+        along_ = 1 - fixed
+        way = points[-1][along_] - points[0][along_]
+        way = math.copysign(length / 2, way if abs(way) > 1 else 1 if on in SIDES[:2] else -1)  # clockwise, if it did not go along here
+        middle, room = (min(p[along_] for p in points) + max(p[along_] for p in points)) / 2, max(0, ((width, depth)[along_] - length) / 2)
+        middle = min(max(middle, -room), room)
+        points = [[end, at] if fixed else [at, end] for end in (middle - way, middle + way)]
     elif on != "free":
-        inside = 0 if on == "top" else 30
-        x, y = x - inside - tape / 2, y - inside - tape / 2
+        x, y = (side / 2 - (under if on == "under" else 0) - tape / 2 for side in (width, depth))
         points = [[min(max(a, -x), x), min(max(b, -y), y)] for a, b in points]
     return {**part, "points": points}

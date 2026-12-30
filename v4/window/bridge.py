@@ -529,7 +529,7 @@ class Bridge(QObject):
         if said is None:
             return {}
         desk_ = self.store.data["desk"]
-        typed = next((e.get("length") for e in desk_["arrangements"][desk_["current"]]["devices"] if e["id"] == id), None)
+        typed = next((desk.measured(e) for e in desk_["arrangements"][desk_["current"]]["devices"] if e["id"] == id), None)
         length = typed or (strip.get("length") if strip else lamp["length"] if lamp["measured"] else None) or 0
         return {**{key: f"{said[key]:g}" if key in said else "" for key in power.ASKS}, "plug": {True: "yes", False: "no"}.get(said.get("plug"), ""), "length": length,
                 "strip": bool(strip) or lamp.get("kind") == "strip"}

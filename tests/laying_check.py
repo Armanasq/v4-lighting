@@ -40,6 +40,9 @@ from its start. z is measured from the top of the desk.
             and of the segments changes first in the picture that its distance says, with 200 a second: from one before to .013 s and two pictures after,
             as points_check.py has it. With and without a room
   light     in the room no emitter has lights that shine different ways, each light is in exactly one, and the lumens add up to those of the strip
+  wall      150 mm to a white wall, 0xFFFFFF, where nobody said, also in a file without the two. 80 mm and 0xC8B496 are kept. A distance of 0, below it, over
+            3000, None, text or NaN is 150 again, and a color of -1, 0x1000000, text, a list or True is white, and both are told as a problem. Of a strip that
+            had a typed length of 5000 only the way counts behind a monitor: 1706
   damaged   what is saved passes through JSON and cleaning unchanged. 300 kinds of damage never raise, what comes out is clean, and the good strip beside it stays. A
             file with such a strip has version 2, which version 0.1.0 shows and refuses to save, and version 1 again without it
 """
@@ -358,6 +361,27 @@ def light():
     check("light", wrong, f"{len(emitters)} emitters for 231 lights")
 
 
+def wall():
+    entry, wrong = {"id": "t:screen", "x": 0, "y": 0, "angle": 0, "on": True, "length": 5000}, {}
+    desk.take_way(entry, desk.behind_screen(NOW, USER, size=(597, 336), wall=80, wall_color=0xC8B496))
+
+    def read(**values):
+        data = looks_with(copy.deepcopy(entry))
+        screen = data["desk"]["arrangements"]["A"]["devices"][0]["screen"]
+        screen.update(values)
+        for key in [key for key, value in values.items() if value == "missing"]:
+            del screen[key]
+        cleaned, problems = looks.clean(data)
+        found = cleaned["desk"]["arrangements"]["A"]["devices"][0]
+        return found["screen"]["wall"], found["screen"]["wall_color"], bool(problems)
+    wrong.update({} if desk.measured(entry) == 1706 and "length" not in entry else {"length": entry})
+    wrong.update({} if read() == (80, 0xC8B496, False) else {"kept": read()})
+    wrong.update({} if read(wall="missing", wall_color="missing") == (150, 0xFFFFFF, False) else {"old file": read(wall="missing", wall_color="missing")})
+    wrong.update({repr(value): read(wall=value) for value in (0, -5, 3001, None, "80", float("nan")) if read(wall=value) != (150, 0xC8B496, True)})
+    wrong.update({repr(value): read(wall_color=value) for value in (-1, 0x1000000, "white", [1, 2, 3], True) if read(wall_color=value) != (80, 0xFFFFFF, True)})
+    check("wall", wrong, "150 mm and white where nobody said it right")
+
+
 def damaged():
     one, wrong = strip(42, 2100), {}
     good = [behind(), {**screen(STRIP), "id": "b"}, {**in_segments(one, UNDER, RIGHT, {**LEFT, "aim": "all", "density": 20.5}), "id": "c"}]
@@ -389,7 +413,7 @@ def damaged():
 
 
 CHECKS = {"same": same, "desk": desk_, "ends": ends, "user": user, "monitor": monitor, "room": room_, "segments": segments_, "angle": angle, "gap": gap, "counts": counts,
-          "split": split, "wave": wave, "light": light, "damaged": damaged}
+          "split": split, "wave": wave, "light": light, "wall": wall, "damaged": damaged}
 if __name__ == "__main__":
     for name, run in CHECKS.items():
         if not ONLY or name in ONLY:

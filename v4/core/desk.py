@@ -66,10 +66,12 @@ def _segment(raw):
 def _screen(raw):
     """What is saved of the screen that a strip is behind, see behind_screen(), with all values, and whether they were fine."""
     given = raw if isinstance(raw, dict) else {}
-    size, found, usual = given.get("size"), {}, {"size": list(segments.SCREEN), "z": 110, "inset": 20, "corner": "bottom right", "clockwise": False, "sides": 4}
+    size, found, usual = given.get("size"), {}, {"size": list(segments.SCREEN), "z": 110, "inset": 20, "corner": "bottom right", "clockwise": False, "sides": 4, "wall": segments.WALL, "wall_color": segments.WHITE}
+    given = {**{key: usual[key] for key in ("wall", "wall_color")}, **given}  # not in files of before
     good = {"size": isinstance(size, list) and len(size) == 2 and all(map(number, size)), "z": number(given.get("z")), "inset": number(given.get("inset")),
             "corner": isinstance(given.get("corner"), str) and given["corner"] in segments.CORNERS, "clockwise": type(given.get("clockwise")) is bool,
-            "sides": type(given.get("sides")) is int and 1 <= given["sides"] <= 4}
+            "sides": type(given.get("sides")) is int and 1 <= given["sides"] <= 4,
+            "wall": number(given["wall"]) and segments.WALLS[0] <= given["wall"] <= segments.WALLS[1], "wall_color": type(given["wall_color"]) is int and 0 <= given["wall_color"] <= 0xFFFFFF}
     for key, fine in good.items():
         found[key] = given[key] if fine else usual[key]
     found.update(size=[bounded(value, segments.SCREENS) for value in found["size"]], z=bounded(found["z"], UPRIGHT["z"]))
@@ -773,7 +775,7 @@ def part(entry, laid):
     entry["length"] = bounded(sum(map(segments.long, entry["segments"])), LENGTHS)
 
 
-def behind_screen(now, device, inches=27, shape=(16, 9), size=None, x=0, y=None, z=110, angle=0, inset=20, corner="bottom right", clockwise=False, sides=4, length=None, on=None):
+def behind_screen(now, device, inches=27, shape=(16, 9), size=None, x=0, y=None, z=110, angle=0, inset=20, corner="bottom right", clockwise=False, sides=4, wall=segments.WALL, wall_color=segments.WHITE, length=None, on=None):
     """The entry values that lay a strip behind a monitor, along its edges, shining to the wall: put them in place of what the entry said
     about its way with take_way(). Left, right and clockwise are as seen by who sits in front of it.
 
@@ -783,10 +785,18 @@ def behind_screen(now, device, inches=27, shape=(16, 9), size=None, x=0, y=None,
     inset            mm from the edges of the picture to the middle of the strip
     corner           where it starts, one of segments.CORNERS. From there it goes along so many `sides`, 1 to 4: bottom right,
                      not clockwise and 4 is up, left, down and right, back to where it began
-    length           as typed. Without one the lights are spread over the whole way, else what is longer than the way is at its end
+    wall             mm from the strip to the wall that it lights, 10 to 3000. Saved as entry["screen"]["wall"], 150 where nobody said
+    wall_color       of that wall, 0xRRGGBB as a number. Saved as entry["screen"]["wall_color"], 0xFFFFFF (white) where nobody said
+    length           only if it is known to be another one than the way around: then what is longer than the way is at its end. Else nobody
+                     types a length: the way follows from the size and the inset, and the lights are spread over all of it
     on               the id of a monitor in the room that it belongs to: then it goes where that one goes, see room.follow()"""
-    screen = {"size": list(size or segments.screen(inches, *shape)), "z": z, "inset": inset, "corner": corner, "clockwise": clockwise, "sides": sides, **({"on": on} if on else {})}
+    screen = {"size": list(size or segments.screen(inches, *shape)), "z": z, "inset": inset, "corner": corner, "clockwise": clockwise, "sides": sides, "wall": wall, "wall_color": wall_color, **({"on": on} if on else {})}
     return {"x": x, "y": round(-now["depth"] / 2 + 100, 2) if y is None else y, "angle": angle, "screen": _screen(screen)[0], **({"length": bounded(length, LENGTHS)} if length else {})}
+
+
+def measured(entry):
+    """How long a strip is, as far as its entry says: as typed, or behind a screen the way around that. Else None."""
+    return entry.get("length") or (around_screen(entry)["way"] if "screen" in entry else None)
 
 
 def around_screen(entry):
@@ -799,8 +809,9 @@ def around_screen(entry):
 
 
 def take_way(entry, values):
-    """Give an entry another way, as behind_screen() and along() give it. What it said about the old one goes; its typed length stays."""
-    for key in ("run", "bends", "laid", "hangs", "segments", "screen"):
+    """Give an entry another way, as behind_screen() and along() give it. What it said about the old one goes. Its typed
+    length stays, but not behind a screen, whose size says how long the way is."""
+    for key in ("run", "bends", "laid", "hangs", "segments", "screen", *(["length"] if "screen" in values else [])):
         entry.pop(key, None)
     entry.update(values)
 

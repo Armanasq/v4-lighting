@@ -365,7 +365,7 @@ def _on_desk(board, device, entry, place):
     if device.id == scene.TITAN_REAR.id:  # it shines out of the laptop, not from under the desk
         tall, usual, aim = entry.get("tall", TALL["laptop"]), LUMENS["laptop"], "back"
     elif kind == "strip":
-        usual, aim = entry.get("length", device.width) / 1000 * LUMENS["strip"], "up"
+        usual, aim = (desk.measured(entry) or device.width) / 1000 * LUMENS["strip"], "up"
         points = [p for _, where in scene.on_desk(device, place) for p in where]
         beside = sum(abs(x) > board["size"][0] / 2 - 15 or abs(y) > board["size"][1] / 2 - 15 for x, y in points)
         under = entry.get("run", {}).get("edge") == "under"  # laid there before that was saved, it counts as lying on the desk
