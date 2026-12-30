@@ -107,7 +107,7 @@ def _wall(a, room):
 
 
 def _frame(a, room):
-    x, low, high = a["wide"] / 2 + a["away"], -a["away"], a["high"] + a["away"]
+    x, low, high = a["wide"] / 2 + a["away"], max(-a["away"], -a.get("up", 0)), a["high"] + a["away"]  # a door stands on the floor
     return [_loop([(-x, OFF, low), (-x, OFF, high), (x, OFF, high), (x, OFF, low)], CORNERS, a)], "front"
 
 
@@ -131,8 +131,8 @@ def _cabinet(a, room):
 
 
 def _stairs(a, room):
-    way = 1 if a["climbs"] == "right" else -1
-    steps = [[(way * a["tread"] * i, OFF, a["rise"] * (i + 1) - 20), (way * a["tread"] * i, a["wide"], a["rise"] * (i + 1) - 20)] for i in range(a["steps"])]
+    way, first = 1 if a["climbs"] == "right" else -1, (1 - a["steps"]) / 2
+    steps = [[(way * a["tread"] * (first + i), y, a["rise"] * (i + 1) - 20) for y in (OFF, a["wide"])] for i in range(a["steps"])]
     return [line[::-1] if a["zigzag"] and i % 2 else line for i, line in enumerate(steps if a["start"] == "low" else steps[::-1])], "left" if way > 0 else "right"
 
 
@@ -166,19 +166,19 @@ def _edge(a, room):
 SHINES = Ask("shines", "It shines", "front", options={"front": "Into the room", "up": "Up", "down": "Down"})
 BESIDE = Ask("away", "From its edge", 20, 0, 1000)
 KINDS = {
-    "ceiling": Kind("Round the ceiling", "In a cove or below the ceiling, on all sides or some", (
+    "ceiling": Kind("Around the ceiling", "In a cove or below the ceiling, on all sides or some", (
         Ask("below", "Below the ceiling", 100, 0, 5000), Ask("margin", "From the walls", 100, 0, 5000),
         Ask("shines", "It shines", "up", options={"up": "Up, from a cove", "down": "Down", "all": "All around"}), *_round(FLOOR)), _ceiling, frame="room", loop=FLOOR),
-    "walls": Kind("Round the room", "On the walls at one height", (Ask("up", "Above the floor", 2000, 0, 10000), SHINES, *_round(FLOOR)), _walls, frame="room", loop=FLOOR),
+    "walls": Kind("Around the room", "On the walls at one height", (Ask("up", "Above the floor", 2000, 0, 10000), SHINES, *_round(FLOOR)), _walls, frame="room", loop=FLOOR),
     "wall": Kind("Along a wall", "A straight line at a height", (
         *_where(up=2000, most=10000), Ask("long", "Length", lambda room, a: room[a["wall"] in ("right", "left")] - 100, 10), SHINES, ENDS), _wall),
-    "door": Kind("Round a door", "Up one side, across and down the other", (*_where(), *_size(860, 1985), BESIDE, *_round(CORNERS, 3)), _frame, ("door",), loop=CORNERS),
-    "window": Kind("Round a window", "Its frame, on all sides or some", (*_where(up=900), *_size(1200, 1200), BESIDE, *_round(CORNERS)), _frame, ("window",), loop=CORNERS),
-    "picture": Kind("Round a mirror or picture", "On the wall beside its frame", (*_where(up=1200), *_size(600, 800), BESIDE, *_round(CORNERS)), _frame, loop=CORNERS),
+    "door": Kind("Around a door", "Up one side, across and down the other", (*_where(), *_size(860, 1985), BESIDE, *_round(CORNERS, 3)), _frame, ("door",), loop=CORNERS),
+    "window": Kind("Around a window", "Its frame, on all sides or some", (*_where(up=900), *_size(1200, 1200), BESIDE, *_round(CORNERS)), _frame, ("window",), loop=CORNERS),
+    "picture": Kind("Around a mirror or picture", "On the wall beside its frame", (*_where(up=1200), *_size(600, 800), BESIDE, *_round(CORNERS)), _frame, loop=CORNERS),
     "shelf": Kind("Shelf", "Below the front edge of each board", (
         *_where(), Ask("wide", "Width", 760, 50, thing=True), Ask("deep", "Depth", 280, 10, 5000, thing=True), Ask("boards", "Boards", 3, 1, 30, plain=True, thing=True),
         Ask("first", "Lowest above the floor", 900, 0, 10000, thing=True), Ask("gap", "From one to the next", 330, 20, 5000, thing=True), ENDS, TURNS), _shelf, ("shelf",)),
-    "bed": Kind("Under a bed", "Round its sides and foot, to the floor", (
+    "bed": Kind("Under a bed", "Along its sides and foot, to the floor", (
         *_where(), Ask("wide", "Width", 1600, 50, thing=True), Ask("deep", "Length", 2050, 50, 5000, thing=True), Ask("height", "Above the floor", 250, 0, 2000),
         Ask("inset", "From its edge", 50, 0, 500), ENDS), _bed, ("bed",)),
     "head": Kind("Behind the head of a bed", "Up the wall from behind it", (
@@ -198,6 +198,11 @@ KINDS = {
         Ask("side", "Edge", "back", options={"back": "Behind", "right": "Right", "front": "Front", "left": "Left"}),
         Ask("on", "On", "under", options={"under": "Below the desk", "upright": "Its upright edge", "top": "On the desk"}), Ask("gap", "Free at both ends", 0, 0, 2000), replace(ENDS, options={"left": "At the left or back end", "right": "At the right or front end"})), _edge, frame="desk"),
 }
+
+# The names of all places, for whoever shows them: also of those that desk.py lays by calls of their own, behind_screen() and along()
+DESK = {"screen": ("Behind a monitor", "On its back, to light the wall"), "under": ("Under the edge of the desk", "3 cm from its edge, on all sides"),
+        "faces": ("Under the desk, upright behind", "On the upright edge of the desk top behind, and below it on the other three sides"), "desk": ("Around the desk", "Outside its edge")}
+NAMES = {**{key: label for key, (label, _) in DESK.items()}, **{key: kind.label for key, kind in KINDS.items()}}
 
 
 def clean(raw):

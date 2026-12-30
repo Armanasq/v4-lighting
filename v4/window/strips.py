@@ -8,7 +8,8 @@ import math
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
-from ..core import desk, room, segments
+from ..core import desk, places, room, segments
+from . import placing
 
 SIDES = {"back": "Behind", "right": "Right", "front": "Front", "left": "Left"}
 ON = {"top": "On the desk", "under": "Below the desk", "back": "Upright edge behind", "right": "Upright edge, right", "front": "Upright edge in front", "left": "Upright edge, left",
@@ -53,16 +54,19 @@ class Strips(QObject):
     corners = Property("QVariantList", lambda self: [corner.capitalize() for corner in segments.CORNERS], constant=True)
 
     def _look(self, device, entry):
-        way = "screen" if "screen" in entry else "segments" if "segments" in entry else ""
-        faces = desk.ends(self.table.now, device, entry)["faces"]
-        found = {"way": way, "faces": [{"side": side, "name": name, "on": side in faces} for side, name in SIDES.items()]}
-        return {**found, **(self._screen(device, entry) if way == "screen" else self._segments(device, entry) if way else {})}
+        way, said = desk.kind_of(entry), desk.ends(self.table.now, device, entry)
+        faces, key = said["faces"], placing.key_of(entry) if way or said["edge"] else ""  # pulled off its edge it lies free
+        claims = next((thing["name"] for thing in (room.now(self.table.data) or {"things": []})["things"] if thing.get("device") == device.id), "")
+        found = {"way": way, "faces": [{"side": side, "name": name, "on": side in faces} for side, name in SIDES.items()],
+                 "card": next((card for card in self.cards if card["key"] == key), {"key": "", "label": {"segments": "In segments", "": "Lies free"}.get(way, ""), "hint": "", "picture": "place-line"}),
+                 "claims": f"In the room it is {claims}, and it is lit there. Choose a place to lay it here instead." if claims else ""}
+        return {**found, **{"screen": self._screen, "place": self._place, "segments": self._segments}.get(way, lambda *_: {})(device, entry)}
 
     def _say(self, mm):
         return f"{self.table._text(abs(mm))} {self.table.unit}"
 
-    def _edit(self, text, change, drag=None):
-        self.table._strip(text, change, drag)
+    def _edit(self, text, change, drag=None, then=None):
+        self.table._strip(text, change, drag, then)
 
     @Slot(str, bool)
     def setFace(self, side, on):
@@ -76,6 +80,96 @@ class Strips(QObject):
     def behindDesk(self):
         """On the upright edge behind, and below the desk on its other sides."""
         self.table.along("under", ["back"])
+
+    # At a ready-made place, or one that the user made
+
+    @Property("QVariantList", notify=changed)
+    def cards(self):
+        """All places, see placing.cards()."""
+        return placing.cards(self.table.data)
+
+    @Slot("QVariantMap", result="QVariantList")
+    def fields(self, place):
+        """The questions of any place, also for a strip that is not there yet, see placing.fields()."""
+        return placing.fields(self.table.data, place, self.table.unit)
+
+    def _place(self, device, entry):
+        place, typed = entry["place"], entry.get("length")
+        found = placing.seen(self.table.data, place, self.table.unit, typed, len(device.leds), device.height)
+        return {**found, "view": {**found["view"], "first": self.bridge.first[device.id]}, "fields": self.fields(place), "wayText": self._say(found["long"]),
+                "trouble": placing.trouble(found["off"], self._say) + ("" if found["long"] - desk.fits(entry)["way"] < 1 else " A part of this place is outside the room. The strip lies along the wall there."),
+                "note": "" if room.now(self.table.data) or "in" not in entry else "Nobody has said yet how large your room is, so this is for a usual one. Type its size on the page Room, and the strip follows."}
+
+    def _lay(self, text, place):
+        self._edit(text, lambda now, device, e: None, then=lambda data, entries: (room.release(data, self.which), room.lay(data, entries[0], place)))
+
+    @Slot(str)
+    def choosePlace(self, key):
+        """Lay the chosen strip at the place of this card."""
+        one = self._one()
+        if not one:
+            return
+        if key == self.shown["card"]["key"] and (self.shown["way"] or key != "walls"):  # it is there already
+            if self.shown["claims"]:
+                self._edit("Place", lambda now, device, e: None, then=self._free)
+            return
+        if key == "screen":
+            self.toScreen()
+        elif key in places.DESK:
+            self.table.along("under" if key == "faces" else key, ["back"] if key == "faces" else ())
+        elif key.startswith(placing.OWN):
+            name = key.removeprefix(placing.OWN)
+            values = self.table.data["places"][name]
+            self._edit(name, lambda now, device, e: desk.take_place(now, device, e, values), then=self._free)
+        else:
+            self._lay("Place", placing.fresh(self.table.data, key))
+
+    def _free(self, data, _):
+        room.release(data, self.which)
+
+    @Slot(str, str)
+    def answerPlace(self, key, text):
+        """One answer about the place where it is."""
+        one = self._one()
+        if not one or "place" not in one[1]:
+            return
+        found = placing.told(self.table.data, one[1]["place"], key, text, self.table.unit)
+        if not found:
+            self.table._read("", "")  # says so, and the field shows the old one again
+            return
+        self._lay("Place", found[0])
+        if found[1] and not self.bridge.message:
+            self.bridge.say(found[1])
+
+    @Slot(str, result=bool)
+    def keepPlace(self, name):
+        """Save how the chosen strip lies under a name, for another one."""
+        name, one, own = desk.tidy_name(name), self._one(), self.table.data.get("places", {})
+        if not name or not one:
+            return False
+        if name in own:
+            self.bridge.say(f"There is already a place named {name}.")
+            return False
+        if len(own) >= desk.MOST["places"]:
+            self.bridge.say(f"You can keep {desk.MOST['places']} places. Delete one first.")
+            return False
+        return self.bridge._edit(f"New place {name}", lambda data: data.setdefault("places", {}).update({name: desk.way_of(one[1])}))
+
+    @Slot(str, str, result=bool)
+    def renamePlace(self, old, name):
+        name, own = desk.tidy_name(name), self.table.data.get("places", {})
+        if name in ("", old) or old not in own:
+            return False
+        if name in own:
+            self.bridge.say(f"There is already a place named {name}.")
+            return False
+        return self.bridge._edit(f"Rename {old}", lambda data: data.update(places={name if key == old else key: way for key, way in data["places"].items()}))
+
+    @Slot(str)
+    def deletePlace(self, name):
+        """The strips that lie there stay where they are."""
+        if name in self.table.data.get("places", {}):
+            self.bridge._edit(f"Delete the place {name}", lambda data: data["places"].pop(name))
 
     # Behind a screen
 
@@ -106,7 +200,7 @@ class Strips(QObject):
         return {"wide": wide, "high": high, "corners": spot, "end": runs[-1]["b"], "view": {"runs": runs, "first": self.bridge.first[device.id], "seen": count, "tape": device.height},
                 "corner": screen["corner"].capitalize(), "goes": [{"name": "clockwise", "label": ways[corner]}, {"name": "other", "label": ways[(corner + 1) % 4]}],
                 "clockwise": screen["clockwise"], "sides": screen["sides"], "monitor": name or TYPED, "own": not name, "trouble": trouble,
-                "monitors": [*(one["name"] for one in room.screens(self.table.data)), TYPED], "wayText": self._say(long),
+                "monitors": [*(one["name"] for one in room.screens(self.table.data)), TYPED], "wayText": self._say(long), "thing": {"x": -wide / 2, "y": -high / 2, "wide": wide, "high": high, "name": "Screen"}, "caption": "Seen from the front",
                 "texts": {"inches": self.table._plain(math.hypot(wide, high) / 25.4, 1), "wide": text(wide), "high": text(high), "z": text(screen["z"]), "inset": text(screen["inset"]), "wall": text(screen["wall"])},
                 "wall": f"#{screen['wall_color']:06X}",
                 "says": f"The strip behind the screen, seen from the front: it starts at the {screen['corner']} and goes {ways[corner if screen['clockwise'] else (corner + 1) % 4].lower()}"}
@@ -115,7 +209,7 @@ class Strips(QObject):
     def toScreen(self):
         """Behind the monitor of the room, or one of 27 inches at the back of the desk."""
         one = next(iter(room.screens(self.table.data)), {})
-        self._edit("Monitor", lambda now, device, e: desk.take_way(e, desk.behind_screen(now, device, **{key: value for key, value in one.items() if key != "name"})))
+        self._edit("Monitor", lambda now, device, e: desk.take_way(e, desk.behind_screen(now, device, **{key: value for key, value in one.items() if key != "name"})), then=self._free)
 
     @Slot(str)
     def setMonitor(self, name):
@@ -134,6 +228,9 @@ class Strips(QObject):
 
     @Slot(str)
     def setCorner(self, name):
+        if self.shown["way"] == "place":
+            self.answerPlace("start", name)
+            return
         self._on_screen(corner=name.lower())
 
     @Slot(bool)

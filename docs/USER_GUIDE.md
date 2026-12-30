@@ -131,10 +131,10 @@ desk into the picture.
 
 ### Where a strip runs
 
-Choose the strip on the Desk page, or open its own page. **Where it runs** has these ways:
+Choose the strip on the Desk page or in **Your strips** on the Room page, or open its own page. Under **Where it runs**, **Change** shows all places as pictures. A click lays the strip there:
 
-- **Under its edge**, **Around the desk** and, with walls, **Along the walls**: one piece that goes around the corners by itself. Pull its start and its end. For a strip under the
-  edge, **Behind**, **Right**, **Front** and **Left** put that side on the upright edge of the desk top instead. **Under it, upright behind** does that for the side behind.
+- **Under the edge of the desk** and **Around the desk**: one piece that goes around the corners by itself. Pull its start and its end. For a strip under the
+  edge, **Behind**, **Right**, **Front** and **Left** put that side on the upright edge of the desk top instead. **Under the desk, upright behind** does that for the side behind.
 - **Behind a monitor**: around its back, to light the wall. Take a monitor of your room or type a size, then say how far the strip is from the edge of the monitor, in which corner it starts
   and which way it goes. All of this is as **seen from the front**, from where you sit. The length follows from the size. Say how far the wall is and which color it has too: effects that
   bring the screen to the wall can use that.
@@ -142,7 +142,15 @@ Choose the strip on the Desk page, or open its own page. **Where it runs** has t
   are shared out by length, unless you say how many it has. Drag a corner in the picture, or the number to move all of a segment. The eye lets it blink, to see which one it is.
   By keyboard: Tab goes to the corners, arrow keys move them by 10 mm, with Shift by 100. In the list Up and Down change the order.
 
-Segments stay where they are when the size of the desk changes.
+- **Room and furniture**: around the ceiling or the room, along a wall, around a door, window, mirror or picture, on shelves, under a bed or behind its head, in a cabinet, on stairs, a line or a
+  shape. Then say how large it is, where the strip starts and which way it goes; a click on a corner in the picture does that too. If your room has a door, window, shelf, bed or cabinet, it is
+  taken from there, and the strip moves with it. Without a room the app assumes a usual one, until you type yours on the page Room.
+- **Your own**: **Save as my own place** keeps how a strip lies under a name, to lay another one the same way. In the pictures you can rename and delete it.
+
+The app says how much strip a place needs. A strip that is shorter ends before the end of the way; what is longer is at its end. **Use** takes the way as the length.
+**Change its segments** turns a place into segments that you can move one by one.
+
+Segments stay where they are when the size of the desk changes, and those in the room also when the desk moves.
 
 ### Pictures on the lights
 

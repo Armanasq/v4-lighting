@@ -121,6 +121,24 @@ def lights(device, parts, board=BOARD, length=None):
     return [(places[0][0], tuple(at for _, at in places)) for places in found]
 
 
+def runs(device, parts, length=None, put=lambda point: list(point[:2])):
+    """The straight parts of a strip as far as it reaches: {"a", "b", "from", "to", "low", "high", "long"}, from here to there, which lights are on it, between
+    which ones its colors go over into each other, and how many mm it is. `length`: see bounds(). `put`: a point (x, y, z) in the picture."""
+    ends, found, count = bounds(device, parts, length), [], len(device.leds)
+    for part, (first, last), (low, high) in zip(parts, pairwise(ends), numbers(device, parts, length)):
+        path, there = line(part), last
+        if length and last > count + 1e-6 and all(said(one) is None for one in parts):  # shorter than the way
+            if first >= count - 1e-6:
+                break
+            path, there = cut(path, (count - first) / (last - first))[0], count
+        at, whole = 0., sum(math.dist(a, b) for a, b in pairwise(path)) or 1
+        for a, b in pairwise(path):
+            step = math.dist(a, b)
+            found.append({"a": put(a), "b": put(b), "from": first + (there - first) * at / whole, "to": first + (there - first) * (at + step) / whole, "low": low, "high": high, "long": step})
+            at += step
+    return found
+
+
 def upright(width, depth, tape, on):
     """The line of a strip on this upright edge of the desk: which coordinate it fixes, 0 for x and 1 for y, and where."""
     side = SIDES.index(on)

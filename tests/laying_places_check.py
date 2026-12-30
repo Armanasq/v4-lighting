@@ -10,7 +10,7 @@ and 740 high, its middle at (0, -1400). Places are said from the middle of its t
   door      860 x 1985 on the right wall, 500 right of its middle, which is toward the user. 20 beside it: up 2005 from the floor, 900 across, 2005 down, 4910 in all. 491
             lights are 10 apart: 0 at (1995, 1450, -735), 200 at the corner (1995, 1450, 1265), 245 above the middle of the door (1995, 1900, 1265), 490 at (1995, 2350, -735). They
             shine left, into the room. A door that stands there in the room gives the same
-  stairs    three steps of 260 x 180, 900 wide, that go up to the right along the back wall, from 500 left of its middle: a piece 20 below the front of each step, 5 to 900
+  stairs    three steps of 260 x 180, 900 wide, that go up to the right along the back wall, their middle 240 left of that, so the first at -500: a piece 20 below the front of each step, 5 to 900
             from the wall, to and fro. 27 lights are 99.44 apart: 0 at (-500, -295.28, -580), 9 at (-240, 500.28, -400), 18 at (20, -295.28, -220). They shine left, to who comes up
   shelf     a shelf of the room, 800 x 280 x 2020 with 18 mm boards, 1000 left of the middle at the back wall: six boards 333.67 apart above its bottom. 60 lights, ten on each
             board, 76.4 apart, 20 behind its front: 0 at (-1343.8, -90, -406.33), 10 at the other end of the next (-656.2, -90, -72.67), 59 at (-1343.8, -90, 1262). They
@@ -79,7 +79,7 @@ def told(data, device, hand, shines, way=None):
 
 CEILING = {0: (-1850, -250, 1660), 38: (1900, -200, 1660), 71: (1850, 3050, 1660), 109: (-1900, 3000, 1660)}
 DOOR, DOORWAY = {"kind": "door", "wall": "right", "across": 500}, {0: (1995, 1450, -735), 200: (1995, 1450, 1265), 245: (1995, 1900, 1265), 490: (1995, 2350, -735)}
-STAIRS, STEPS = {"kind": "stairs", "across": -500, "steps": 3}, {0: (-500, -295.28, -580), 9: (-240, 500.28, -400), 18: (20, -295.28, -220)}
+STAIRS, STEPS = {"kind": "stairs", "across": -240, "steps": 3}, {0: (-500, -295.28, -580), 9: (-240, 500.28, -400), 18: (20, -295.28, -220)}
 
 
 def ceiling():

@@ -5,7 +5,7 @@ Item {
     readonly property var one: K.one
     readonly property bool some: one.count > 0
     readonly property bool single: one.count === 1
-    readonly property bool edged: single && !!(one.ends || {}).edge   // a strip along an edge
+    readonly property bool edged: single && (!!(one.ends || {}).edge || one.kind === "strip" && Y.now.way === "place")   // a strip along an edge or at a ready-made place
     component Head: Txt { size: 14; color: T.muted; height: 24; verticalAlignment: Text.AlignBottom; Accessible.role: Accessible.Heading; Accessible.name: text }
     Scroll {
         id: area
@@ -48,7 +48,7 @@ Item {
                 Swatch { color: root.one.color || "white"; say: "One color for the choice"; onPicked: (c, drag) => K.setColor(c, drag) }
                 Txt { height: 30; size: 14; color: T.muted; text: "One color over it" } }
             Head { text: "Place" }
-            Txt { visible: root.edged; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: "It lies along the edge. Pull it away from there to lay it freely." }
+            Txt { visible: root.edged; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: (Y.now.way === "place" ? "It lies at a ready-made place." : "It lies along the edge.") + " Pull it away from there to lay it freely." }
             Field { visible: !root.edged; width: parent.width; label: "To the right"; value: (root.one.texts || {}).x || ""; unit: K.unit; onEntered: t => K.setNumber("x", t) }
             Field { visible: !root.edged; width: parent.width; label: "Toward you"; value: (root.one.texts || {}).y || ""; unit: K.unit; onEntered: t => K.setNumber("y", t) }
             Row { visible: !root.edged; spacing: 6

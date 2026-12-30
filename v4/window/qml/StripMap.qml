@@ -1,5 +1,5 @@
 import QtQuick
-// A strip as it lies, large and lit as it is now: on the desk from above, or behind a monitor from the front. Its start and end can be dragged here.
+// A strip as it lies, large and lit as it is now: on the desk from above, or behind a monitor or at a ready-made place from the front. Its start and end can be dragged here.
 // Its corners can be used while it is `placing`; else the page chooses lights on it, whose places it gets from `spots`.
 Item {
     id: root
@@ -7,7 +7,7 @@ Item {
     property bool placing: false
     property var covered: []               // lights to mark
     readonly property var thing: K.one.id === which ? K.things.find(t => t.id === which) || null : null
-    readonly property bool front: thing !== null && thing.way === "screen"
+    readonly property bool front: thing !== null && (thing.way === "screen" || thing.way === "place")
     readonly property bool walls: K.space.room === true && (K.one.ends || {}).edge === "room"
     readonly property var box: thing ? [Math.max(K.space.width / 2, Math.abs(thing.x) + thing.across), Math.max(K.space.depth / 2, Math.abs(thing.y) + thing.down)] : [1, 1]
     property real kept: 0                  // the scale while a corner is pulled: a strip that grows under the mouse must not shrink its picture

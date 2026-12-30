@@ -518,6 +518,13 @@ class Window:
         self.key("Return")
         self.spin(.2)
 
+    def place(self, name):
+        """Lay the chosen strip at the place of this card, by keyboard."""
+        for control in ("Choose another place", name):
+            self.reach(control)
+            self.key("Space")
+            self.spin(.3)
+
     def reach(self, name, back=False):
         """Tab to a control, which scrolls its page as far as needed. `back`: with Shift, the other way."""
         for _ in range(200):  # once round a page: the Studio has a stop for each effect
@@ -1848,21 +1855,19 @@ def desk(choice=False):
     w.reach("Length in mm")
     write("Length in mm", "4350")
     paths = {}
-    for name in ("Around the desk", "Under its edge"):
-        w.reach(name)
-        w.key("Space")
+    for name in ("Around the desk", "Under the edge of the desk"):
+        w.place(name)
         w.spin(.2)
         paths[name] = saved(strip.id)["bends"]
         w.shot("room-" + name.split()[0].lower())
     w.key("Escape")
     w.click("Lights in the room")
     w.click("In the list: SP548E")
-    w.reach("Along the walls")
-    w.key("Space")
+    w.view.rootContext().contextProperty("K").along("room")  # as strips of before 0.2 lie: the window lays others with "Around the room"
     w.spin(.2)
     walls, inside = w.bridge.store.data["desk"]["arrangements"]["My desk"]["room"], saved(strip.id)
     w.shot("room-walls")
-    good = paths == {"Around the desk": [885, 1695, 3305, 4115], "Under its edge": [845, 1575, 3105, 3835]} and walls == [-1800, -1400, 1800, 1400]
+    good = paths == {"Around the desk": [885, 1695, 3305, 4115], "Under the edge of the desk": [845, 1575, 3105, 3835]} and walls == [-1800, -1400, 1800, 1400]
     check("strip", good and inside["bends"] == [2875] and abs(inside["y"] - 660) < .01, f"{paths}, walls {inside['bends']} at y {inside['y']}")
 
     def begins():
@@ -2905,8 +2910,7 @@ def lay_strip(w, depth):
     w.click("In the list: SP548E", seconds=.6)
     w.reach("Length in mm")
     w.write("Length in mm", "4350")
-    w.reach("Under its edge")
-    w.key("Space")
+    w.place("Under the edge of the desk")
     w.spin(.4)
     for old, new in (("Front right", "Back left"), ("Back left", "Front right")):
         w.click("Starting corner: " + old)

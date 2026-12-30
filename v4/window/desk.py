@@ -9,7 +9,7 @@ import time
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
-from ..core import desk, furniture, ipc, looks, room, segments
+from ..core import desk, furniture, ipc, looks, places, room, segments
 from ..engine import native
 from .bridge import WHITE, hexed
 
@@ -56,6 +56,7 @@ class Desk(QObject):
         self.grip, self.gripped = time.time_ns(), (None, 0.)  # changes with the same grip are one step to undo, so no earlier window may have had it
         self.pressed, self.turned = 0., ((),)  # where the handle was taken; and of the last turn by keys ((step, revision), start, angle)
         self.known, self.now, self.all, self.told = {}, {}, [], {}
+        self.loose = None, ""  # the drag that took a strip from its monitor or its place, and what is said about that
         bridge.changed.connect(self._refresh)
         bridge.ticked.connect(self._carry)
         bridge.lamps.changed.connect(self.changed)
@@ -103,7 +104,7 @@ class Desk(QObject):
         on_pad = device.kind != "mousepad" and any(self.known[o["id"]].kind == "mousepad" and self._over(o, e) for o in self.now["devices"][:level] if o["id"] in self.known)
         where = f"{self._text(e['x'])}, {self._text(e['y'])} {self.unit}, {self._plain(e['angle'], 1)}°"
         return {"id": e["id"], "name": self.bridge.name(e["id"]), "reported": self.bridge.reported(e["id"]), "kind": device.kind, "type": "Light" if device.kind == "other" else device.kind.capitalize(), "number": self.bridge._number(e["id"]), "level": level, "x": e["x"], "y": e["y"],
-                "angle": e["angle"], "width": made.width, "height": made.height, "across": across, "down": down, "tall": e.get("tall", furniture.TALL.get(device.kind, furniture.TALL["other"])), "sized": "size" in e or "tall" in e, "tape": device.height, "onPad": on_pad, "line": line, "runs": runs, "way": "screen" if "screen" in e else "segments" if "segments" in e else "",
+                "angle": e["angle"], "width": made.width, "height": made.height, "across": across, "down": down, "tall": e.get("tall", furniture.TALL.get(device.kind, furniture.TALL["other"])), "sized": "size" in e or "tall" in e, "tape": device.height, "onPad": on_pad, "line": line, "runs": runs, "way": desk.kind_of(e), "far": "in" in e,
                 "length": sum(run["long"] for run in runs), "first": self.bridge.first[e["id"]], "count": len(device.leds),
                 "seen": len(device.leds) * (1 - desk.hanging(e) / e["length"]) if desk.hanging(e) else len(device.leds), "together": device.together,
                 "on": e["on"], "placed": placed, "chosen": e["id"] in self.chosen, "where": where,
@@ -115,25 +116,14 @@ class Desk(QObject):
     def _runs(device, e, line):
         """The straight parts of a strip, {"a", "b", "from", "to", "low", "high", "long"}: from here to there, which lights are on it, between which ones
         its colors go over into each other, and how many mm it is."""
-        parts, count = desk.parts(e), len(device.leds)
-        if not parts:
-            shown, lengths = count * (1 - desk.hanging(e) / e["length"]) if desk.hanging(e) else count, [math.dist(a, b) for a, b in zip(line, line[1:])]
-            ways = [(line, lengths, 0, shown, 0, shown)]
-        else:
-            way = desk.around_screen(e)["way"] if "screen" in e else 0
-            fits = way / e.get("length", way) if way else 1.  # behind a screen it may be shorter or longer than its way
-            ways = []
-            for part, (low, high), ends in zip(parts, segments.numbers(device, parts), zip(segments.bounds(device, parts), segments.bounds(device, parts)[1:])):
-                points = segments.line(part)
-                points = segments.cut(points, 1 / fits)[0] if fits > 1 else points
-                lengths = [math.dist(a, b) for a, b in zip(points, points[1:])]
-                ways.append(([list(point[:2]) for point in points], lengths, ends[0], ends[0] + (ends[1] - ends[0]) * min(1, fits), low, high))
-        found = []
-        for points, lengths, first, last, low, high in ways:
-            at, whole = 0., sum(lengths) or 1
-            for a, b, long in zip(points, points[1:], lengths):
-                found.append({"a": a, "b": b, "from": first + (last - first) * at / whole, "to": first + (last - first) * (at + long) / whole, "low": low, "high": high, "long": long})
-                at += long
+        if desk.parts(e):
+            return segments.runs(device, desk.parts(e), e.get("length"))
+        count = len(device.leds)
+        shown, found, at, whole = count * (1 - desk.hanging(e) / e["length"]) if desk.hanging(e) else count, [], 0., sum(math.dist(a, b) for a, b in zip(line, line[1:])) or 1
+        for a, b in zip(line, line[1:]):
+            long = math.dist(a, b)
+            found.append({"a": a, "b": b, "from": shown * at / whole, "to": shown * (at + long) / whole, "low": 0, "high": shown, "long": long})
+            at += long
         return found
 
     def _over(self, pad, e):
@@ -182,8 +172,8 @@ class Desk(QObject):
         return rooms["current"] if now and any(t["kind"] == "desk" and t["desk"] == self.data["desk"]["current"] for t in now["things"]) else ""
 
     def _along(self):
-        """The strips along the walls, which keep those here while they are the walls of a room."""
-        return " and ".join(self.bridge.name(e["id"]) for e in self.now["devices"] if e.get("run", {}).get("edge") == "room") if self._from() else ""
+        """The strips along the walls, which keep those here while they are the walls of a room, and those that lie in the room."""
+        return " and ".join(self.bridge.name(e["id"]) for e in self.now["devices"] if "in" in e or e.get("run", {}).get("edge") == "room" and self._from())
 
     @Property("QVariantMap", notify=changed)
     def one(self):
@@ -326,8 +316,9 @@ class Desk(QObject):
 
     # Moving. Everything that changes a place goes through _change()
 
-    def _change(self, text, change, drag=None):
-        """One step. `change(now, members)` gets the arrangement and the entries of what is chosen, which are placed by that."""
+    def _change(self, text, change, drag=None, then=None):
+        """One step. `change(now, members)` gets the arrangement and the entries of what is chosen, which are placed by that, and `then(data, members)` after
+        that all of looks.json."""
         devices = list(self.known.values())
 
         def edit(data):
@@ -339,6 +330,8 @@ class Desk(QObject):
             now["devices"] = [e for e in now["devices"] if e["id"] in keep]
             saved.clear()
             saved.update(now)
+            if then:
+                then(data, [e for e in now["devices"] if e["id"] in self.chosen])
             strips = self.bridge.serial(data)
             for e in now["devices"]:
                 if e["id"] in self.chosen and e["id"] in strips and desk.measured(e):
@@ -354,6 +347,26 @@ class Desk(QObject):
     def _shape(self, e):
         return desk.shaped(self.known[e["id"]], e)
 
+    def _tied(self):
+        """What the chosen strips belong to and move with: {id: (its monitor in the room or its ready-made place, what is said when it is taken from there)}."""
+        names, found = {one["on"]: one["name"] for one in room.screens(self.data)}, {}
+        for e in self.now["devices"]:
+            if e["id"] in self.chosen and e.get("screen", {}).get("on") in names:
+                found[e["id"]] = f"{self.bridge.name(e['id'])} does not move with {names[e['screen']['on']]} any more."
+            elif e["id"] in self.chosen and "place" in e:
+                found[e["id"]] = f"{self.bridge.name(e['id'])} is not at its place {places.NAMES[e['place']['kind']]} any more."
+        return found
+
+    def _moved(self, text, change, drag):
+        """Move or turn by hand, and say if a strip does not belong to its monitor or its place after that. It is said until this drag ends."""
+        was = self._tied()
+        if not self._change(text, change, drag):
+            return
+        lost = [said for id, said in was.items() if id not in self._tied()]
+        self.loose = (drag, f"{' '.join(lost)} Undo brings that back.") if lost else self.loose if drag and self.loose[0] == drag else (None, "")
+        if self.loose[1]:
+            self.bridge.say(self.loose[1])
+
     def _move(self, start, dx, dy, drag=None):
         """Move together from `start`, no further than all of them can go."""
         def change(now, members):
@@ -362,7 +375,7 @@ class Desk(QObject):
             for e in members:
                 x, y, _ = start[e["id"]]
                 e.update(x=round(x + right, 2), y=round(y + down, 2))
-        self._change(f"Move {self._name()}", change, drag)
+        self._moved(f"Move {self._name()}", change, drag)
 
     def _turn(self, start, angle, drag=None):
         """Turn the last one to `angle`, and the others around it."""
@@ -373,7 +386,7 @@ class Desk(QObject):
                 x, y, a = start[e["id"]]
                 dx, dy = self._turned(x - x0, y - y0, angle - a0)
                 e.update(desk.settle(now, self._shape(e), x0 + dx, y0 + dy, a + angle - a0))
-        self._change(f"Turn {self._name()}", change, drag)
+        self._moved(f"Turn {self._name()}", change, drag)
 
     @Slot()
     def grab(self):
@@ -444,6 +457,9 @@ class Desk(QObject):
         """Leave everything as it was before the drag. Returns whether there was one. The mouse may still move: that does nothing any more."""
         held, self.wish, self.lines, self.held = self.held, None, [], False
         if held:
+            if self.loose[1]:
+                self.loose = None, ""
+                self.bridge.say("")
             self.start, self.moved = {}, True
             self.guided.emit()
             self.bridge.let_go(f"desk{self.grip}")
@@ -586,10 +602,10 @@ class Desk(QObject):
 
     CORNERS = Property("QVariantList", lambda self: list(CORNERS.values()), constant=True)
 
-    def _strip(self, text, change, drag=None):
-        """`change(now, device, entry)` for the chosen strip, with the calls of core/desk.py."""
+    def _strip(self, text, change, drag=None, then=None):
+        """`change(now, device, entry)` for the chosen strip, with the calls of core/desk.py. `then`: see _change()."""
         id = self.chosen[-1]
-        self._change(f"{text} of {self._name()}", lambda now, members: change(now, self.known[id], next(e for e in members if e["id"] == id)), drag)
+        self._change(f"{text} of {self._name()}", lambda now, members: change(now, self.known[id], next(e for e in members if e["id"] == id)), drag, then)
 
     @Slot(str, str, bool, str)
     def setTip(self, key, corner, ahead, text):
@@ -793,7 +809,8 @@ class Desk(QObject):
         def change(now, members):
             e = next(e for e in members if e["id"] == device.id)
             was = desk.ends(now, device, e)
-            e.pop("segments", None), e.pop("screen", None)
+            for key in ("segments", "screen", "place", "at", "in"):
+                e.pop(key, None)
             e.update(desk.along(now, device, e.get("length", device.width), what))
             if was["edge"]:  # it keeps its start, its direction and an end that was set
                 desk.lay(now, device, e, {"edge": what, "clockwise": was["clockwise"], **{k: [was[k]["corner"], was[k]["mm"]] for k in ("start", "end") if was[k]["set"]}})
@@ -801,7 +818,7 @@ class Desk(QObject):
                 desk.set_faces(now, device, e, faces)
         around = desk.Edge(self.now, device, what, faces).around
         long = next(e for e in self.now["devices"] if e["id"] == device.id).get("length", device.width)
-        self._change(f"{self._name()} " + {"desk": "around the desk", "under": "under the desk", "room": "along the walls"}[what], change)
+        self._change(f"{self._name()} " + {"desk": "around the desk", "under": "under the desk", "room": "along the walls"}[what], change, then=lambda data, _: room.release(data, device.id))
         if what != "room" and long > around:
             self.bridge.say(f"The strip is {self._text(long - around)} {self.unit} longer than the way around, so its ends overlap.", trouble=False)
 

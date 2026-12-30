@@ -6,7 +6,7 @@ such a strip means for each light is in laying_check.py. No service is started a
 
 Pass criteria, written before the first run, worked out by hand. The desk is 1200 x 600, one strip is 4350 mm with 87 lights, the other 1700 mm with 102.
   common    a strip in one piece shows its starting point and its way as before, and none of the pages for a monitor or segments
-  ready     one click on "Under it, upright behind" puts the side behind on the upright edge and the others below the desk; one Undo takes it back. Behind, Right, Front and
+  ready     one click on "Under the desk, upright behind" puts the side behind on the upright edge and the others below the desk; one Undo takes it back. Behind, Right, Front and
             Left turn that on and off for one side each
   screen    one click on "Behind a monitor": 27 inches, from the bottom right up, left, down, right. The picture says "Seen from the front" and the line goes from
             (278.5, 148) first up, then to the left (y down from the middle of the picture, 296 high). The way is 1706 mm, so 1700 are 6 mm too short, 0.6 cm, and the last
@@ -15,10 +15,19 @@ Pass criteria, written before the first run, worked out by hand. The desk is 120
             wall of #C8B496 are saved, one step of Undo each. A click on the top left corner in the picture starts it there, and its first way is then down
   parts     "In segments" makes one segment of each straight part, and no light moves by more than .05 mm. The rows can be chosen, moved, turned round, split and
             removed by keyboard and by mouse. Lights said by the user that do not add up to those of the controller are said in words
-  drag      a corner of a segment pulled with the mouse ends where the mouse does, within 1 mm of the picture's pixels, as one step of Undo; an arrow key moves it by 10 mm.
+  drag      a corner of a segment pulled with the mouse ends where the mouse does, within half a pixel of the picture, as one step of Undo; an arrow key moves it by 10 mm.
             The next segment, which began at this corner, still does. Snapped, a point near the back edge goes beside it, 5 mm outside. Escape during a drag leaves all as it was
   blink     the eye button asks for the lights of this segment alone, "id" and "44-65" on the next line; the service lights exactly these
   one       "One piece again" lays it along the desk
+  places    "Choose another place" shows 18 cards while the walls are not shown. "Around the ceiling", one step: the usual room of 400 x 350 x 250 is assumed, which a note says. 100 from the
+            walls the way is 14200 mm, so the strip of 4350 is 985 cm too short, and it starts 1900 left of the middle and 1650 behind it. "30" cm below the ceiling puts all lights at
+            2500 - 300 - 740 = 1460 above the desk. A click on the corner "Front right" of the picture starts it there, at (1900, 1650), and clockwise is then to the left. "99999" is
+            refused in words. The button takes 1420 cm as the length. A door that stands in the room answers its size and place itself, and "Size as typed" asks for them again. A wall
+            strip of the room that is this light goes when a place is chosen, and one Undo brings both back
+  loose     a strip behind the monitor "Big one" of the room that is moved by an arrow key or turned by a number says that it does not move with it any more, and Undo ties it again; so does
+            one that is pulled from a door, all through the drag. Escape brings it back and says nothing more
+  own       saved under a name with the keyboard, it is a card. The other strip lies there with every corner at the same place and keeps its 1700 mm. A second one of that name is refused in
+            words; renamed and deleted with one step each, and Undo brings it back
   names     every control that can have the keyboard has a name, in each of these states, at 1440 x 900 and at 820 x 520, and nothing in QML complains
 """
 import json
@@ -113,6 +122,12 @@ def middle(name):
     return view.mapFromGlobal(named(name).rect().center())
 
 
+def exact(name):
+    """Its middle in the window, not rounded to a pixel."""
+    item = named(name).object()
+    return item.mapToScene(QtCore.QPointF(item.width() / 2, item.height() / 2))
+
+
 def click(name, what="Press"):
     """As a screen reader does it, so also where one has to scroll first."""
     named(name).actionInterface().doAction(what)
@@ -143,6 +158,18 @@ def spots(device):
     return [points[0] for _, points in scene.on_desk(*desk.places(bridge.store.data["desk"], [device])[device.id])]
 
 
+def K_now():
+    return bridge.store.data["desk"]["arrangements"][bridge.store.data["desk"]["current"]]
+
+
+def write(field, text):
+    named(field).actionInterface().doAction("SetFocus")
+    for letter in text:
+        test.keyClick(view, letter)
+    key(Qt.Key_Return)
+    spin()
+
+
 def undone():
     return len(json.loads(bridge.store.history.read_text(encoding="utf-8"))["done"])
 
@@ -158,6 +185,18 @@ def unnamed(state):
     return [f"{state}: {face.role()} at {face.rect().x()}, {face.rect().y()}" for face in faces() if face.state().focusable and not face.text(QtGui.QAccessible.Name).strip()]
 
 
+def turn_to(device):
+    """The page of a strip, where it is laid."""
+    bridge.open(device.id)
+    spin()
+    click("Place and hardware")
+
+
+def place(name):
+    click("Choose another place")
+    click(name)
+
+
 def pages(state):
     """All of this state at both sizes, on both pages."""
     found, which = [], K.property("ids")[-1]
@@ -168,6 +207,8 @@ def pages(state):
             spin(.4)
             K.select([which], "only")
             spin(.2)
+            if page == "device":
+                click("Place and hardware")
             found += unnamed(f"{state}, {page}, {wide}")
             shot(f"{state}-{page}-{wide}")
     return found
@@ -183,8 +224,7 @@ def window():
     for device in shown:
         K.select([device.id], "only")
         K.setNumber("length", str(device.width / 10))
-    bridge.open(DESK.id)
-    spin(1.)
+    turn_to(DESK)
     calls = []
 
     K.along("under")
@@ -195,23 +235,22 @@ def window():
           [n for n in there if n.startswith(("The strip behind", "Segment ", "Surface of", "Monitor"))] + [Y.property("now")["way"]], "as before")
 
     steps = undone()
-    click("Under it, upright behind")
+    place("Under the desk, upright behind")
     wrong = [] if entry(DESK.id)["run"].get("faces") == ["back"] and undone() == steps + 1 else [entry(DESK.id), undone() - steps]
     calls += pages("ready")
     bridge.undo()
     spin()
     wrong += ["undo"] if "faces" in entry(DESK.id)["run"] else []
-    click("Under it, upright behind")
+    place("Under the desk, upright behind")
     click("Left")
     wrong += [entry(DESK.id)["run"]] if entry(DESK.id)["run"]["faces"] != ["back", "left"] else []
     click("Left")
     wrong += [entry(DESK.id)["run"]] if entry(DESK.id)["run"]["faces"] != ["back"] else []
     check("ready", wrong, "the side behind on its edge, one step")
 
-    bridge.open(SCREEN.id)
-    spin()
+    turn_to(SCREEN)
     steps = undone()
-    click("Behind a monitor")
+    place("Behind a monitor")
     screen, now = entry(SCREEN.id)["screen"], Y.property("now")
     runs = now["view"]["runs"]
     wrong = [] if (screen["corner"], screen["clockwise"], screen["sides"], undone()) == ("bottom right", False, 4, steps + 1) else [screen, undone() - steps]
@@ -223,8 +262,7 @@ def window():
     wrong += [] if all(part in now["trouble"] for part in ("0.6 cm shorter", "27.25 cm right", "13 cm above")) else [now["trouble"]]
     wrong += [] if "Seen from the front" in names() or any("seen from the front" in n for n in names()) else ["the picture does not say so"]
     calls += pages("screen")
-    bridge.open(SCREEN.id)
-    spin()
+    turn_to(SCREEN)
     K.setNumber("length", "180")
     spin()
     wrong += [] if "9.4 cm longer" in Y.property("now")["trouble"] else [Y.property("now")["trouble"]]
@@ -247,8 +285,7 @@ def window():
     wrong += [] if entry(SCREEN.id)["screen"]["corner"] == "top left" and now["goes"][1]["label"] == "Down" and now["view"]["runs"][0]["b"][1] > 0 > now["view"]["runs"][0]["a"][1] else [entry(SCREEN.id), now["goes"]]
     check("screen", wrong, "27 inches, 6 mm short, 94 mm over, and from another corner")
 
-    bridge.open(DESK.id)
-    spin()
+    turn_to(DESK)
     K.along("under")
     K.setNumber("length", "340")
     spin()
@@ -259,8 +296,7 @@ def window():
     count = len(parts())
     wrong = ([] if off <= .05 and count in (4, 5) else [off, count])
     calls += pages("segments")
-    bridge.open(DESK.id)
-    spin()
+    turn_to(DESK)
     first = [(p["on"], p["long"]) for p in parts()]
     click("Segment 1, below", "SetFocus")
     key(Qt.Key_Down)
@@ -292,13 +328,15 @@ def window():
     name = "Corner 2 of segment 2"
 
     def pixels():
-        """A mm in the picture, which is drawn anew once the mouse lets go."""
-        a, b = middle(name), middle("Corner 1 of segment 2")
-        return math.dist((a.x(), a.y()), (b.x(), b.y())) / math.dist(*((p["x"], p["y"]) for p in parts()[1]["points"][:2]))
+        """A mm in the picture, which is drawn anew once the mouse lets go: from the two corners that are farthest apart, as a pixel is much of a short one."""
+        spots = [(exact(f"Corner {k + 1} of segment {i + 1}"), (p["x"], p["y"])) for i, part in enumerate(parts()) for k, p in enumerate(part["points"])]
+        (a, p), (b, q) = max(((one, two) for one in spots for two in spots), key=lambda pair: math.dist(pair[0][1], pair[1][1]))
+        return math.dist((a.x(), a.y()), (b.x(), b.y())) / math.dist(p, q)
     a, scale = middle(name), pixels()
+    held = a - exact(name)  # the mouse is not on the very middle: the corner goes where the mouse is
     drag(a, a + QtCore.QPoint(-60, -40))
     after = parts()[1]["points"][1]
-    wrong = [] if math.dist((after["x"], after["y"]), (corner["x"] - 60 / scale, corner["y"] - 40 / scale)) < 1.5 / scale and undone() == steps + 1 else [corner, after, scale, undone() - steps]
+    wrong = [] if math.dist((after["x"], after["y"]), (corner["x"] + (held.x() - 60) / scale, corner["y"] + (held.y() - 40) / scale)) < .5 / scale and undone() == steps + 1 else [corner, after, scale, undone() - steps]
     wrong += [] if [parts()[2]["points"][0][k] for k in "xy"] == [after["x"], after["y"]] else ["apart", parts()[2]["points"][0]]
     key(Qt.Key_Right)
     moved = parts()[1]["points"][1]
@@ -333,6 +371,141 @@ def window():
 
     click("One piece again")
     check("one", [] if "segments" not in entry(DESK.id) and entry(DESK.id)["run"]["edge"] == "under" else [entry(DESK.id)], "along the desk")
+    turn_to(DESK)
+    K.setNumber("length", "435")
+    spin()
+    click("Choose another place")
+    labels = {card["label"] for card in Y.property("cards")}
+    cards = [face.text(QtGui.QAccessible.Name) for face in faces() if face.role() == QtGui.QAccessible.RadioButton and face.text(QtGui.QAccessible.Name) in labels]
+    wrong = [] if len(cards) == 18 else [cards]
+    for wide, high in ((820, 520), (1440, 900)):
+        view.resize(wide, high)
+        spin(.3)
+        calls += unnamed(f"cards, {wide}")
+        shot(f"cards-{wide}")
+    steps = undone()
+    click("Around the ceiling")
+
+    def at(key_):
+        return next(field for field in Y.property("now")["fields"] if field["key"] == key_)
+
+    def start():
+        return next((corner["x"], corner["y"]) for corner in Y.property("now")["corners"] if corner["start"])
+
+    def undo(count):
+        """That so many steps were made since `steps`, and all of them taken back."""
+        made = undone() - steps
+        for _ in range(made):
+            bridge.undo()
+        spin()
+        return [] if made == count else [f"{made} steps instead of {count}"]
+    now = Y.property("now")
+    wrong += [] if entry(DESK.id)["place"] == {"kind": "ceiling"} and "985 cm shorter" in now["trouble"] and "usual one" in now["note"] and start() == (-1900, -1650) else [entry(DESK.id), now["trouble"], now["note"], start()]
+    calls += pages("ceiling")
+    turn_to(DESK)
+    write("Below the ceiling in cm", "30")
+    heights = {round(z, 1) for part in desk.parted(K_now(), DESK, entry(DESK.id)) for _, _, z in part["points"]}
+    wrong += [] if heights == {1460} else ["Below", heights]
+    click("Start in the picture: Front right")
+    wrong += [] if start() == (1900, 1650) and at("clockwise")["value"] == "To the left" else ["Corner", start(), at("clockwise")]
+    write("Below the ceiling in cm", "99999")
+    wrong += [] if "can be 0 cm to 500 cm" in bridge.message else ["Limit", bridge.message]
+    click("Use 1420")
+    wrong += [] if "length" not in entry(DESK.id) and not Y.property("now")["trouble"] else ["Use", entry(DESK.id)]
+    wrong += undo(5)
+    wrong += [] if "place" not in entry(DESK.id) and entry(DESK.id)["run"]["edge"] == "under" else ["undone", entry(DESK.id)]
+
+    bridge._edit("test", lambda data: data.update(rooms={"current": "R", "rooms": {"R": {"width": 4000, "depth": 3500, "height": 2500, "things": [
+        {"id": "d", "kind": "desk", "desk": data["desk"]["current"], "x": 0, "y": -1400, "angle": 0}, {"id": "door", "kind": "door", "name": "My door", "x": 1960, "y": 0, "angle": 90},
+        {"id": "lamp", "kind": "wall strip", "name": "Wall strip", "device": DESK.id, "x": 0, "y": -1750, "z": 2000, "angle": 0}]}}}))
+    spin()
+    steps, claims = undone(), Y.property("now")["claims"]
+    place("Around a door")
+    things = [thing["id"] for thing in bridge.store.data["rooms"]["rooms"]["R"]["things"]]
+    asked = [field["key"] for field in Y.property("now")["fields"]]
+    wrong += [] if "Wall strip" in claims and things == ["d", "door"] and at("of")["value"] == "My door" and not {"wide", "high", "wall"} & set(asked) and not Y.property("now")["note"] else [claims, things, asked]
+    calls += pages("door")
+    turn_to(DESK)
+    click("Which one: My door")
+    click("Size as typed")
+    asked = [field["key"] for field in Y.property("now")["fields"]]
+    wrong += [] if {"of", "wide", "high", "wall"} <= set(asked) else ["Typed", asked]
+    view.rootObject().setProperty("place", "desk"), bridge.open("")
+    spin()
+    wrong += undo(2)
+    things = [thing["id"] for thing in bridge.store.data["rooms"]["rooms"]["R"]["things"]]
+    wrong += [] if things == ["d", "door", "lamp"] else ["back", things]
+    check("places", wrong, "ceiling and door, with what the room knows")
+
+    bridge._edit("test", lambda data: data["rooms"]["rooms"]["R"]["things"].append({"id": "m", "kind": "monitor", "name": "Big one", "x": 0, "y": -1600, "z": 740, "angle": 0, "on": "d"}))
+    turn_to(SCREEN)
+    place("Behind a monitor")
+    wrong, tied = [], entry(SCREEN.id)["screen"].get("on")
+    steps = undone()
+    K.nudge(10, 0)
+    said = bridge.message
+    spin()
+    loose = entry(SCREEN.id)["screen"].get("on")
+    bridge.undo()
+    spin()
+    wrong += [] if (tied, loose, entry(SCREEN.id)["screen"].get("on")) == ("m", None, "m") and said.startswith("Screen strip does not move with Big one any more. Undo") else [tied, loose, said]
+    K.setNumber("angle", "10")
+    wrong += [] if "does not move with Big one" in bridge.message else [bridge.message]
+    bridge.undo()
+    turn_to(DESK)
+    place("Around a door")
+    K.grab(), K.drag(-300, 0, 0)
+    spin()
+    said = bridge.message
+    K.drag(-310, 0, 0)
+    spin()
+    wrong += [] if said == bridge.message and "is not at its place Around a door any more" in said and "place" not in entry(DESK.id) else [said, bridge.message]
+    K.cancel()
+    spin()
+    wrong += [] if "place" in entry(DESK.id) and not bridge.message else ["cancel", bridge.message]
+    check("loose", wrong, "a strip taken from its monitor or place says so")
+
+    turn_to(DESK)
+    place("Stairs")
+    steps = undone()
+
+    def save(name):
+        click("Save as my own place")
+        for letter in name:
+            test.keyClick(view, letter)
+        key(Qt.Key_Return)
+        spin()
+    save("Up there")
+    kept, wrong = desk.parted(K_now(), DESK, entry(DESK.id)), []
+    save("Up there")
+    wrong += [] if "already a place named Up there" in bridge.message and list(bridge.store.data["places"]) == ["Up there"] else ["twice", bridge.message, list(bridge.store.data["places"])]
+    turn_to(SCREEN)
+    typed = entry(SCREEN.id).get("length")
+    K.setNumber("length", "170")
+    spin()
+    place("Up there")
+    there = desk.parted(K_now(), SCREEN, entry(SCREEN.id))
+    wrong += [] if [part["points"] for part in there] == [part["points"] for part in kept] and entry(SCREEN.id)["length"] == 1700 else [there, entry(SCREEN.id).get("length"), typed]
+    click("Choose another place")
+    click("Rename Up there")
+    for letter in "Steps":
+        test.keyClick(view, letter)
+    key(Qt.Key_Return)
+    spin()
+    calls += unnamed("own cards")
+    shot("own")
+    wrong += [] if list(bridge.store.data["places"]) == ["Steps"] else ["Rename", list(bridge.store.data["places"])]
+    click("Delete Steps")
+    wrong += [] if not bridge.store.data.get("places") and entry(SCREEN.id).get("place") else ["Delete", bridge.store.data.get("places")]
+    bridge.undo()
+    spin()
+    wrong += [] if list(bridge.store.data["places"]) == ["Steps"] else ["Undo"]
+    key(Qt.Key_Escape)
+    check("own", wrong, "saved, used, renamed, deleted")
+    view.rootObject().setProperty("place", "room"), bridge.open("")
+    spin()
+    calls += unnamed("room")
+    shot("room")
     check("names", calls + complaints, "every control has one, and QML is content")
     view.setSource(QtCore.QUrl())
 

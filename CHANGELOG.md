@@ -10,6 +10,10 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 - A strip can run on the upright edge of the desk top on some sides and below the desk on the others.
 - A strip can lie behind a monitor: its size, how far the strip is from its edge, where it starts and which way it runs, all as seen from the front. The app works out the
   length and the place of every light. Say how far the wall is and which color it has. Behind a monitor of your room, the strip moves with it.
+- Ready-made places for a strip, to choose from pictures: around the ceiling, around the room or along a wall, around a door, window, mirror or picture, on shelves, under a bed or behind
+  its head, in a cabinet, on each step of the stairs, along one edge of the desk, and any line or shape on a wall. The app fills in what it knows of your room and its furniture, and says
+  how much strip the place needs. Effects then meet every light where it really is.
+- Save how a strip lies as a place of your own, and lay another strip the same way.
 - A strip can be in several segments with cable between them, each on its own side of the desk, at any angle, with its own length, number of lights and direction. Drag their corners,
   or type the numbers, and let one segment blink. Version 0.1.0 shows a file with such strips but can't change it.
 - The effect Screen, and the profile "Beyond the Screen": the lights go on where the picture on your monitor ends. A strip behind a monitor shows on the wall what is at the edge next to it. It

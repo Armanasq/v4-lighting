@@ -254,6 +254,16 @@ def remove(room, id):
         put(room, other, x, y, 0, angle)
 
 
+def release(data, device):
+    """This light is no thing of the room in use any more, as its place in the desk arrangement counts from now on. A strip that was only there for it goes."""
+    room = now(data)
+    for thing in [t for t in room["things"] if t.get("device") == device] if room else ():
+        if "path" in thing:
+            remove(room, thing["id"])
+        else:
+            del thing["device"]
+
+
 def settle(room, thing, x, y, z, angle):
     """The nearest place inside the room. What hangs on a wall goes to the nearest wall and looks into the room."""
     half, wall = (room["width"] / 2, room["depth"] / 2), None

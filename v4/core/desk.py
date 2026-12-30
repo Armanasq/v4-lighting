@@ -830,6 +830,11 @@ def behind_screen(now, device, inches=27, shape=(16, 9), size=None, x=0, y=None,
     return {"x": x, "y": round(-now["depth"] / 2 + 100, 2) if y is None else y, "angle": angle, "screen": _screen(screen)[0], **({"length": bounded(length, LENGTHS)} if length else {})}
 
 
+def kind_of(entry):
+    """How a strip lies: "screen" behind a monitor, "place" at a ready-made place, "segments", or "" in one piece."""
+    return next((key for key in ("screen", "place", "segments") if key in entry), "")
+
+
 def way_of(entry):
     """How a strip lies, to lay another one the same way with take_place()."""
     return copy.deepcopy({key: entry[key] for key in ("x", "y", "angle", "length", *WAY) if key in entry})

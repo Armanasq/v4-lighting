@@ -644,14 +644,13 @@ def walls():
     def lie(name):
         w.click("Desk", seconds=.6)
         w.click("In the list: SP548E", seconds=.4)
-        w.reach(name)
-        w.key("Space")
+        w.place(name)
         w.key("Escape")
         w.spin(.3)
 
     def shows():
         return table.property("space")["room"]
-    lie("Along the walls")
+    lie("Around the room")
     w.click("Lights in the room", seconds=.4)
     heard = [text for text, *_ in w.controls() if "SP548E lies along the walls" in text]
     w.shot("walls-on")
@@ -661,7 +660,7 @@ def walls():
     check("off", not shows(), f"on {shows()}, {w.bridge.message!r}")
 
     w.click("Lights in the room", seconds=.4)
-    lie("Along the walls")
+    lie("Around the room")
     stand(300, -200, 30)
     w.click("With the walls", seconds=.4)
     w.shot("walls-aslant")

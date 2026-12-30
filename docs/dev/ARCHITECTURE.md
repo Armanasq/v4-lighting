@@ -26,6 +26,8 @@ v4/
   window/            app.py: opens the window. bridge.py: the only part that knows the data, `D` in QML
                      testing.py: the key test, from the presses that this window gets
                      laying.py: the pictures on the desk, `W` in QML. decoding.py: reads a file that the user chose, in a process of its own
+                     strips.py: where the chosen strip runs, `Y` in QML. placing.py: the ready-made places as cards and fields, also for a strip that is not there yet:
+                     PlaceCards.qml, PlaceForm.qml and StripFront.qml show them
                      inside.py: what a mouse keeps itself, `I` in QML
                      keycaps.py: devices as pictures, from their list of lights. light.py: glow and previews
                      bodies.py: the outline, surface and shadow of each kind of device. models.py: the furniture of the room in detail
@@ -48,6 +50,7 @@ tests/
   razer_settings_check.py  resolution, polling rate, sleep and so on, byte for byte as OpenRazer's own code builds them
   desk_check.py      where devices stand on the desk, and what is kept of a damaged file
   laying_check.py    strips on several sides of the desk, behind a monitor and in segments: where each light is and shines, worked out by hand
+  laying_places_check.py  the ready-made places in the room, and those of the user: where each light is, worked out by hand
   laying_window_check.py  the pages for these, with real clicks, drags and keys
   looks_check.py     looks: conversion, layers, undo, several processes at once, being killed while saving
   outputs_check.py   the hub and its backends against simulated devices and servers

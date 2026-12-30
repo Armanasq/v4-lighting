@@ -1,23 +1,37 @@
 import QtQuick
-// The starting point of the chosen strip in numbers, its direction, and what is wrong with its ends.
+// Where the chosen strip runs, to choose from pictures; then its numbers there, its direction, and what is wrong with its ends.
 Column {
     id: root
     readonly property var ends: K.one.ends || {}
     readonly property var start: ends.start || {}
     readonly property var sides: start.sides || ["", ""]
     readonly property bool edged: !!ends.edge
-    readonly property string way: Y.now.way   // "screen" and "segments" have pages of their own instead of a starting point
+    readonly property string way: Y.now.way   // "screen", "place" and "segments" have questions of their own instead of a starting point
     property bool picture: true          // whether the front view belongs here, as no larger one is beside it
     property bool numbers: true          // and those of the monitor
     spacing: 8
-    Txt { text: root.way ? "Where it runs" : "Starting point"; size: 16; strong: true; height: 24 }
-    Flow { width: parent.width; spacing: 8
-        Btn { height: 32; size: 14; checked: root.ends.edge === "under" && !root.ends.faces.length; text: "Under its edge"; hint: "Below the desk, 3 cm from its edge"; onClicked: K.along("under") }
-        Btn { height: 32; size: 14; checked: root.ends.edge === "under" && root.ends.faces.join() === "back"; text: "Under it, upright behind"; hint: "On the upright edge of the desk top behind, and below it on the other three sides"; onClicked: Y.behindDesk() }
-        Btn { height: 32; size: 14; checked: root.ends.edge === "desk"; text: "Around the desk"; hint: "Outside its edge"; onClicked: K.along("desk") }
-        Btn { visible: K.space.room; height: 32; size: 14; checked: root.ends.edge === "room"; text: "Along the walls"; hint: "Inside, around the room"; onClicked: K.along("room") }
-        Btn { height: 32; size: 14; checked: root.way === "screen"; text: "Behind a monitor"; hint: "On its back, to light the wall"; onClicked: if (root.way !== "screen") Y.toScreen() }
+    readonly property var card: Y.now.card || ({label: "", hint: "", picture: "place-line", key: ""})
+    Txt { text: "Where it runs"; size: 16; strong: true; height: 24; Accessible.role: Accessible.Heading; Accessible.name: text }
+    Rectangle {
+        width: parent.width; height: 72; radius: 10; color: "#14ffffff"; border.width: 1; border.color: "#24ffffff"
+        Icon { x: 10; anchors.verticalCenter: parent.verticalCenter; name: root.card.picture; size: 52 }
+        Txt { x: 72; y: 0; width: parent.width - 72 - 96; height: parent.height; size: 15; strong: true; wrapMode: Text.WordWrap; maximumLineCount: 3; text: root.card.label; Accessible.role: Accessible.StaticText; Accessible.name: "It runs: " + text }
+        Btn { anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter; height: 34; size: 14; text: "Change"; hint: "Choose from pictures where the strip runs"; Accessible.name: "Choose another place"; onClicked: choose.active = true }
     }
+    Loader { id: choose; active: false; onLoaded: item.open(); sourceComponent: PlacePick { value: root.card.key; onPicked: key => Y.choosePlace(key); onClosed: Qt.callLater(() => choose.active = false) } }
+    Txt { visible: !!Y.now.claims; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.warn; text: Y.now.claims || ""; Accessible.role: Accessible.StaticText; Accessible.name: text }
+    Loader { active: root.way === "place"; visible: active; width: parent.width; sourceComponent: Column {
+        width: parent ? parent.width : 0; spacing: 8
+        StripFront { visible: root.picture; width: parent.width; height: 210 }
+        PlaceForm { width: parent.width; onAnswered: (key, text) => Y.answerPlace(key, text) }
+        Txt { visible: !!Y.now.note; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: Y.now.note || ""; Accessible.role: Accessible.StaticText; Accessible.name: text }
+        Txt { visible: !!Y.now.trouble; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.warn; text: Y.now.trouble || ""; Accessible.role: Accessible.StaticText; Accessible.name: text }
+        Txt { visible: !Y.now.trouble; width: parent.width; size: 14; color: T.muted; text: "It needs " + (Y.now.wayText || "") + " of strip."; Accessible.role: Accessible.StaticText; Accessible.name: text }
+        Flow { width: parent.width; spacing: 8
+            Btn { visible: !!Y.now.trouble; height: 32; size: 14; text: "Use " + (Y.now.wayText || ""); hint: "The strip is as long as the way"; onClicked: Y.fitLength() }
+            Btn { height: 32; size: 14; text: "Change its segments"; hint: "Lay each part by hand from here on"; onClicked: Y.toSegments() }
+        }
+    } }
     Column {
         visible: root.ends.edge === "under"; width: parent.width; spacing: 6
         Txt { text: "On the upright edge instead of below"; size: 14; color: T.muted; height: 18 }
@@ -54,5 +68,13 @@ Column {
         Btn { visible: !!root.ends.short; height: 32; size: 14; text: "The rest hangs off the desk"; hint: "Behind its end. The lights keep their real distance"; onClicked: K.hang(true) }
         Btn { visible: !!root.ends.hangs; height: 32; size: 14; text: "All of it lies on the way"; hint: "The lights are spread from its start to its end"; onClicked: K.hang(false) }
         Btn { height: 32; size: 14; text: "Use " + (root.ends.laidText || ""); hint: "Take what lies between the ends as the length"; onClicked: K.takeLength() }
+    }
+    Item {
+        id: keep
+        property bool naming: false
+        width: parent.width; height: 34
+        Btn { visible: !keep.naming; height: 34; size: 14; sign: "save"; iconSize: 16; text: "Save as my own place"; hint: "Under a name, to lay another strip the same way"; onClicked: { keep.naming = true; name.item.take() } }
+        Loader { id: name; active: keep.naming; width: parent.width; sourceComponent: Field { width: keep.width; label: "Name"; labelWidth: 60; say: "Name of your own place"; shuts: true
+            onEntered: t => Y.keepPlace(t); onShut: Qt.callLater(() => keep.naming = false) } }
     }
 }

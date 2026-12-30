@@ -38,7 +38,7 @@ Item {
         if (pulling || !fitted || !(stage.width > 100 && stage.height > 200)) return
         const d = K.space, w = d.box, all = K.things
         let box = fitted === "room" ? w.slice() : [-d.width / 2, -d.depth / 2, d.width / 2, d.depth / 2]
-        if (fitted === "desk") for (const t of all) if (!beside(t))
+        if (fitted === "desk") for (const t of all) if (!beside(t) && !t.far)
             box = [Math.min(box[0], t.x - t.across), Math.min(box[1], t.y - t.down), Math.max(box[2], t.x + t.across), Math.max(box[3], t.y + t.down)]
         s = Math.min((stage.width - (editing ? 110 : 40)) / (box[2] - box[0]), (stage.height - 190) / (box[3] - box[1]))
         mid = Qt.point((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)
@@ -204,7 +204,7 @@ Item {
         onPositionChanged: e => {
             if (!pressed) { const was = corner; corner = cornerAt(e); if (was !== corner) { K.light(was + 1, false); if (corner >= 0) K.light(corner + 1, true) } root.pointed = under(e); return }
             const dx = e.x - from.x, dy = e.y - from.y
-            if (what === "" && Math.hypot(dx, dy) > (hit === K.one.id && K.one.ends && K.one.ends.edge ? 40 : 4))   // a strip does not come off its edge by a small slip
+            if (what === "" && Math.hypot(dx, dy) > (hit === K.one.id && K.one.ends && (K.one.ends.edge || Y.now.way === "place") ? 40 : 4))   // a strip does not come off its edge or its place by a small slip
                 { what = hit ? "move" : "frame"; if (hit) K.grab() }
             if (what === "view") root.mid = Qt.point(first.x - dx / root.s, first.y - dy / root.s)
             else if (what === "corner") K.dragCorner(root.mx(e.x + x), root.my(e.y + y), 7 / root.s)
@@ -251,7 +251,7 @@ Item {
         readonly property alias pulling: grip.pressed
         readonly property string degrees: thing ? +thing.angle.toFixed(1) + "" : ""
         readonly property string help: !visible ? "" : grip.pressed || grip.containsMouse ? (K.snap ? "Turns in steps of 15°. Hold Alt for any angle" : "Turns by any angle. Hold Shift for steps of 15°") : activeFocus ? "Arrow keys turn it by 1°, with Shift by 15°" : ""
-        visible: root.layout && thing !== null && hand.what !== "move" && !(K.one.ends && K.one.ends.edge); width: 26; height: 26; radius: 13; color: "#e6101217"; border.width: 2; border.color: T.lamp; z: 2
+        visible: root.layout && thing !== null && hand.what !== "move" && !(K.one.ends && K.one.ends.edge) && Y.now.way !== "place"; width: 26; height: 26; radius: 13; color: "#e6101217"; border.width: 2; border.color: T.lamp; z: 2
         x: thing ? Math.max(within.x, Math.min(root.px(thing.x) + across * facing * up, within.x + within.width)) - 13 : 0   // inside, also when its middle is not
         y: thing ? Math.max(within.y, Math.min(root.py(thing.y) + down * facing * up, within.y + within.height)) - 13 : 0
         activeFocusOnTab: true   // with Tab; a click leaves the keys with the desk, where arrows move and [ ] R turn
@@ -317,7 +317,7 @@ Item {
     }
     Loader { id: marks   // the ends of the one strip that is chosen
         active: K.ids.length === 1 && turner.thing !== null && turner.thing.line.length > 0 && hand.what !== "move"; anchors.fill: parent
-        sourceComponent: !turner.thing || turner.thing.way === "screen" ? null : turner.thing.way ? parts : ends
+        sourceComponent: !turner.thing || ["screen", "place"].indexOf(turner.thing.way) >= 0 ? null : turner.thing.way ? parts : ends
         Component { id: parts; PartMarks { s: root.s; origin: Qt.point(root.px(0), root.py(0)) } }
         Component { id: ends; EndMarks { thing: turner.thing; s: root.s; origin: Qt.point(root.px(0), root.py(0)); bounds: Qt.rect(root.stage.x + 6, root.stage.y + 6, root.stage.width - 12, root.stage.height - 60) } }
     }

@@ -69,6 +69,16 @@ Item {
                 Txt { height: 30; width: 80; size: 14; color: T.muted; text: "Wall paint" }
                 Swatch { color: R.space.floor; say: "Color of the floor"; onPicked: (c, drag) => R.paint("floor", c, drag) }
                 Txt { height: 30; size: 14; color: T.muted; text: "Floor color" } }
+            Head { visible: strips.count > 0; text: "Your strips" }
+            Flow { visible: strips.count > 0; width: parent.width; spacing: 8
+                Repeater {
+                    id: strips
+                    model: { const all = K.things; return all.filter(t => t.kind === "strip").map(t => t.id) }
+                    Btn { required property string modelData; readonly property var thing: K.things.find(t => t.id === modelData) || ({name: ""}); height: 32; size: 14; text: thing.name; checked: K.ids.length === 1 && K.ids[0] === modelData; hint: "Where this strip runs"
+                        onClicked: K.select(checked ? [] : [modelData], "only") }
+                }
+            }
+            Loader { active: K.ids.length === 1 && K.one.kind === "strip"; visible: active; width: parent.width; sourceComponent: StripStart {} }
             Head { text: "Color a wall with your lights" }
             Repeater {
                 model: R.wishes.faces.length
