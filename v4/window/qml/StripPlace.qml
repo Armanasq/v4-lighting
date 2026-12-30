@@ -6,7 +6,7 @@ Item {
     property string part: "place"        // or "strip"
     readonly property var feeds: page.feeds || ({})
     readonly property bool measured: K.one.strip === true || feeds.strip === true
-    readonly property real metres: (K.one.length || 0) / 1000
+    readonly property real metres: (feeds.length || 0) / 1000   // as typed, for behind a monitor less of it may lie
     component Words: Txt { width: parent ? parent.width : 0; wrapMode: Text.WordWrap; size: 14; color: T.muted; Accessible.role: Accessible.StaticText; Accessible.name: text }
     component Head: Txt { size: 16; strong: true; height: 26; Accessible.role: Accessible.Heading; Accessible.name: text }
     Segment { id: parts; size: 13; pad: 10; value: root.part; options: [{name: "place", label: "Where it lies"}, {name: "strip", label: "Strip and supply"}]; onPicked: n => root.part = n }
@@ -29,7 +29,7 @@ Item {
             Head { visible: root.measured; text: "Length" }
             Field { visible: root.measured; width: parent.width; label: "Lit part"; say: "Length of the strip"; unit: K.unit; value: (K.one.texts || {}).length || ""; onEntered: t => { K.select([root.page.id], "only"); K.setNumber("length", t) } }
             Doubt { width: parent.width; doubt: root.feeds.doubt || ({}); onUse: length => { K.select([root.page.id], "only"); K.setNumber("length", length) } }
-            Words { visible: root.measured && root.metres > 0; text: "That is " + root.metres.toFixed(2) + " m" + (root.page.lights > 1 ? " with " + root.page.lights + " lights, " + Math.round(root.page.lights / root.metres) + " on each metre." : ".") }
+            Words { visible: root.measured && root.metres > 0 && !(root.feeds.doubt || {}).text; text: "That is " + root.metres.toFixed(2) + " m" + (root.page.lights > 1 ? " with " + root.page.lights + " lights, " + Math.round(root.page.lights / root.metres) + " on each metre." : ".") }
             Field { visible: K.one.lamp === true && root.measured; width: parent.width; label: "LEDs per metre"; labelWidth: 112; value: (K.one.texts || {}).density || ""; onEntered: t => { K.select([root.page.id], "only"); K.setNumber("density", t) } }
             Field { visible: K.one.lamp === true && root.measured; width: parent.width; label: "Between chips"; labelWidth: 112; say: "Distance between chips"; value: (K.one.texts || {}).spacing || ""; unit: K.unit; onEntered: t => { K.select([root.page.id], "only"); K.setNumber("spacing", t) } }
             Feeds { visible: root.feeds.plug !== undefined; sized: false; width: parent.width; topPadding: 6; device: root.page }

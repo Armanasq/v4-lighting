@@ -1001,13 +1001,15 @@ class Bridge(QObject):
         """Go to the page of a device, with all of its lights selected. An empty id leaves it."""
         if id and id not in self.devices and not self._kept(id):
             return  # unplugged just now
-        self.device, self.layer = id, None
+        other, self.device, self.layer = id and self.device and id != self.device, id, None
         self.role = self._open_role
         if id in self.devices:
             self.selected, self.anchor = frozenset(range(len(self.devices[id].leds))), None
             self.opened = copy.deepcopy(self._look())
             self.paged = self.opened["name"]
         self._settle()
+        if other:
+            self.gear.emit()  # straight from page to page: `spotsOfPage` is another device's
 
     def _keep(self):
         """The page of a device stays open when another profile is chosen elsewhere, or when Undo takes its layer away."""

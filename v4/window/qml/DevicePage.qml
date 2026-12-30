@@ -140,11 +140,12 @@ Item {
                     Dot { required property string modelData; shade: modelData; say: "Used color " + modelData; y: 2 } }
                 Btn { height: 32; size: 14; text: "Clear"; hint: "Take their own color away, so the effects show again"; enabled: root.page.coloredSelected === true; onClicked: D.paint("", "") }
                 Btn { height: 32; size: 14; text: "Same color"; hint: "Select all lights with the same color as these"; onClicked: D.selectSame() }
+                Txt { visible: bar.two; text: root.page.selected || ""; size: 14; strong: true; height: 32; leftPadding: 6 }
             }
         }
-        Row { anchors.horizontalCenter: parent.horizontalCenter; spacing: 10; height: 20
-            Txt { visible: root.many; text: root.page.selected || ""; size: 14; strong: true; height: 20 }
-            Txt { visible: !bar.two || !root.many || root.page.together === true; size: 14; color: T.muted; height: 20; Accessible.role: Accessible.StaticText; Accessible.name: text
+        Row { visible: !bar.two || !root.many || root.page.together === true; anchors.horizontalCenter: parent.horizontalCenter; spacing: 10; height: 20
+            Txt { visible: root.many && !bar.two; text: root.page.selected || ""; size: 14; strong: true; height: 20 }
+            Txt { size: 14; color: T.muted; height: 20; Accessible.role: Accessible.StaticText; Accessible.name: text
                 text: root.page.together ? "So far this controller shows one color for the whole strip" : root.many ? "Click or drag to select. Ctrl adds or removes, Shift takes a range"
                     : root.strip ? "This controller shows one color for the whole strip" : "Click the device to press it" } }
     }
@@ -157,6 +158,7 @@ Item {
     Segment { visible: root.strip; x: root.before + 12; y: 84; value: root.placing ? "place" : "light"; onPicked: n => root.placing = n === "place"
         options: [{name: "light", label: "Light", icon: "lightbulb"}, {name: "place", label: "Place and hardware", icon: "map-pin"}] }
     Btn { visible: root.strip && root.many && !root.placing; x: root.before + root.room - 12 - width; y: 84; height: 34; text: "All"; size: 14; hint: "Select all lights"; tip: false; checked: root.page.whole === true; onClicked: D.selectGroup("all") }
+    Plate { visible: root.strip && map.item !== null; x: root.before + root.room - width - (root.many && !root.placing ? 66 : 12); y: 88; text: map.item ? map.item.caption : "" }
     Item {
         id: heading
         x: 16; y: 74; width: 260; height: words.height + 18
@@ -243,11 +245,11 @@ Item {
     }
     Panel { id: side; x: root.width - 300; y: 74; width: 284; height: root.height - 74 - 46 }
     Txt {   // where the change is made, not below the page
-        id: others
+        id: reached
         visible: !root.placing && !!D.chosen.others; x: side.x + 18; y: side.y + 14; width: side.width - 36; wrapMode: Text.WordWrap; size: 14; color: T.lamp; Accessible.role: Accessible.StaticText; Accessible.name: text
-        text: "Changes here also show on " + D.chosen.others + ", as it has the same effect"
+        text: "Changes here also show on " + ((root.page.sharing || []).join(", ") === D.chosen.others && root.page.sharing.length > 2 ? root.page.sharing.length + " other devices" : D.chosen.others) + ", as it runs there too"
     }
-    EffectSettings { visible: !root.placing; anchors.fill: side; anchors.margins: 18; anchors.topMargin: others.visible ? 26 + others.height : 18 }
+    EffectSettings { visible: !root.placing; anchors.fill: side; anchors.margins: 18; anchors.topMargin: reached.visible ? 26 + reached.height : 18 }
     Loader { active: root.placing; anchors.fill: side; anchors.margins: 16; sourceComponent: StripPlace { page: root.page; part: root.facing; onPartChanged: root.facing = part } }
     Item {
         y: root.height - 40; x: root.before; width: root.width - root.before - 16; height: 34

@@ -3,14 +3,15 @@ import QtQuick
 Item {
     id: root
     property bool placing: true          // whether a click on a corner starts it there
+    property bool caption: true
     readonly property bool large: height > 260
     readonly property bool stands: large && way.way === "screen"
     readonly property var body: way.thing || {}      // what it is on or round
     property var way: Y.now
     readonly property var view: way.view || {runs: [], first: 0, seen: 1, tape: 10}
-    readonly property real s: Math.max(.001, Math.min((width - 64) / (way.wide || 1), (height - (large ? 120 : 84)) / ((way.high || 1) + (stands ? 90 : 0))))
-    readonly property real foot: stands ? 90 * s : 0     // the stand below it, so that it is seen to be a monitor
-    readonly property point origin: Qt.point(width / 2, 24 + (height - 24 - foot) / 2)
+    readonly property real s: Math.max(.001, Math.min((width - 64) / (way.wide || 1), (height - (large ? 60 : 84)) / ((way.high || 1) + (stands ? 50 : 0))))
+    readonly property real foot: stands ? 50 * s : 0     // the stand below it, so that it is seen to be a monitor
+    readonly property point origin: Qt.point(width / 2, (large ? 0 : 24) + (height - (large ? 0 : 24) - foot) / 2)
     Accessible.role: Accessible.Graphic; Accessible.name: way.says || ""
     Item {
         id: mid
@@ -77,5 +78,5 @@ Item {
             }
         }
     }
-    Plate { anchors.horizontalCenter: parent.horizontalCenter; y: root.large ? 8 : 0; text: root.way.caption || "Seen from the front" }
+    Plate { visible: root.caption; anchors.horizontalCenter: parent.horizontalCenter; y: root.large ? 8 : 0; text: root.way.caption || "Seen from the front" }
 }

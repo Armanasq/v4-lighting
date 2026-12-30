@@ -8,10 +8,11 @@ Item {
     property var covered: []               // lights to mark
     readonly property var thing: K.one.id === which ? K.things.find(t => t.id === which) || null : null
     readonly property bool front: thing !== null && (thing.way === "screen" || thing.way === "place")
+    readonly property string caption: front ? Y.now.caption || "Seen from the front" : walls ? "Your room from above" : "Your desk from above"
     readonly property bool walls: K.space.room === true && (K.one.ends || {}).edge === "room"
     readonly property var box: thing ? [Math.max(K.space.width / 2, Math.abs(thing.x) + thing.across), Math.max(K.space.depth / 2, Math.abs(thing.y) + thing.down)] : [1, 1]
     property real kept: 0                  // the scale while a corner is pulled: a strip that grows under the mouse must not shrink its picture
-    readonly property real s: kept || Math.max(.001, Math.min((width - 130) / 2 / box[0], (height - 100) / 2 / box[1]))
+    readonly property real s: kept || Math.max(.001, Math.min((width - 130) / 2 / box[0], (height - 84) / 2 / box[1]))
     readonly property var pieces: {        // [{light, x, y, long, angle}], the middle of each light in this picture
         const seen = front ? Y.now.view : thing, picture = shown.item
         if (!seen || !seen.runs || front && !(picture && picture.origin)) return []
@@ -45,7 +46,7 @@ Item {
         id: shown
         active: root.thing !== null; anchors.fill: parent
         sourceComponent: root.front ? screen : above
-        Component { id: screen; StripFront { placing: root.placing } }
+        Component { id: screen; StripFront { placing: root.placing; caption: false } }
         Component { id: above; Item {
             Item { x: root.width / 2 + root.thing.x * root.s; y: root.height / 2 + root.thing.y * root.s; rotation: root.thing.angle
                 StripView { thing: root.thing; mm: root.s; body: false }
@@ -72,5 +73,4 @@ Item {
             EndMarks { visible: root.thing.way === ""; places: root.placing; anchors.fill: parent; thing: root.thing; s: root.s; origin: Qt.point(root.width / 2, root.height / 2); bounds: Qt.rect(4, 4, root.width - 8, root.height - 8) }
         }
     }
-    Plate { visible: !root.front; anchors.horizontalCenter: parent.horizontalCenter; y: 8; text: root.walls ? "Your room from above" : "Your desk from above" }
 }

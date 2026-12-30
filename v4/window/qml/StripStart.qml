@@ -11,7 +11,7 @@ Column {
     property bool numbers: true          // and those of the monitor
     spacing: 8
     readonly property var card: Y.now.card || ({label: "", hint: "", picture: "place-line", key: ""})
-    Txt { text: "Where it runs"; size: 16; strong: true; height: 24; Accessible.role: Accessible.Heading; Accessible.name: text }
+    Txt { visible: root.picture; text: "Where it runs"; size: 16; strong: true; height: 24; Accessible.role: Accessible.Heading; Accessible.name: text }
     Rectangle {
         width: parent.width; height: 72; radius: 10; color: "#14ffffff"; border.width: 1; border.color: "#24ffffff"
         Icon { x: 10; anchors.verticalCenter: parent.verticalCenter; name: root.card.picture; size: 52 }
@@ -45,6 +45,7 @@ Column {
     Loader { active: root.numbers && root.way === "screen"; visible: active; width: parent.width; sourceComponent: StripScreen { picture: root.picture } }
     Column {
         visible: root.edged; width: parent.width; spacing: 8
+        Txt { visible: !root.picture; text: "Starting point"; size: 16; strong: true; height: 26 }
         Choice { width: parent.width; height: 34; say: "Starting corner"; value: root.start.corner || ""; options: K.CORNERS; onPicked: n => K.setTip("start", n, root.start.ahead, root.start.text) }
         Txt { text: "From there along"; size: 14; color: T.muted; height: 18 }
         Segment {
