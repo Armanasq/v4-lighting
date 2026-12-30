@@ -89,7 +89,7 @@ class Show(made.Base):
             left, right = x[board].min(), x[board].max()
             self.column[board] = np.clip((x[board] - left) / max(right - left, 1.) * COLUMNS, 0, COLUMNS - 1).astype(int)
             wall[board] = True
-        self.wall, self.ring, self.rest_ = wall, ring, ~wall & ~ring
+        rest = ~wall & ~ring
         self.way = np.zeros(len(x))                                # around the ring from the middle below, 0, to the middle above, 1, in six steps on each side
         if ring.any():
             middle = np.array([(x[ring].min() + x[ring].max()) / 2, (z[ring].min() + z[ring].max()) / 2])
@@ -97,10 +97,11 @@ class Show(made.Base):
             across, up = abs(x[ring] - middle[0]), z[ring] - middle[1]
             around = np.where(up < -high + 15, across, np.where(up > high - 15, 2 * half + 2 * high - across, half + up + high))
             self.way[ring] = np.clip((around / (2 * half + 2 * high) * 6).astype(int), 0, 5) / 5
+        self.place = np.where(wall, self.column, np.where(ring, COLUMNS + np.round(self.way * 5).astype(int), COLUMNS + 6))   # what lights of one color share: a column, a step around the ring, or all else
         self.far = np.where(wall, abs((self.column + .5) / COLUMNS - .5) * 2, np.where(ring, .3 + .7 * self.way, np.where(stage.shines == made.DESK, np.hypot(x, y) / 700, 1.)))
         high = np.where(ring, .25 + .75 * np.sin(self.way * math.pi / 2), np.where(wall, .3 * self.far, .1))[:, None]
         self.morning = np.where(high < .3, GOLD + (RED - GOLD) * high / .3, np.where(high < .65, RED + (VIOLET - RED) * (high - .3) / .35, VIOLET + (BLUE * .8 - VIOLET) * (high - .65) / .35))
-        self.morning[self.rest_] *= .5
+        self.morning[rest] *= .5
 
     # what is told
 
@@ -175,15 +176,16 @@ class Show(made.Base):
         areas = DARK + blue
         if calls:
             areas = areas + np.exp(-((middle - self.call) / .06) ** 2)[:, None] * AMBER * .8 * calls
-        light = np.zeros((len(self.far), 3))
-        light[self.wall] = areas[self.column[self.wall]]
+        light, steps = np.zeros((COLUMNS + 7, 3)), np.arange(6) / 5
+        light[:COLUMNS] = areas
         climbed = min(self.held / HOLD, 1.) if self.call is not None or now - self.bloomed < 1 else 0.                        # the two are together: it climbs around the monitor and closes above
         white = np.array((1., .82, .62))
-        up = smooth((climbed * 1.25 - self.way[self.ring]) / .25)
-        light[self.ring] = DARK + (.05 * near * (1 - self.way[self.ring]) ** 2)[:, None] * AMBER + up[:, None] * white * .6
-        light[self.rest_] = DARK * 2 + near * .05 * AMBER + climbed * .12 * white
+        up = smooth((climbed * 1.25 - steps) / .25)
+        light[COLUMNS:-1] = DARK + (.05 * near * (1 - steps) ** 2)[:, None] * AMBER + up[:, None] * white * .6
+        light[-1] = DARK * 2 + near * .05 * AMBER + climbed * .12 * white
         after = now - self.bloomed
         if after < BLOOM:                                          # white falls apart into its two colors: a morning, that opens from the middle and sinks back
             front = smooth((after * 1.4 - self.far) / .3) * smooth((BLOOM - after) / 3.2)
-            light = light * (1 - front[:, None]) + self.morning * front[:, None]
-        return np.concatenate([pictures.encoded(np.clip(light, 0, 1)), np.ones((len(light), 1))], axis=1)
+            light = light[self.place] * (1 - front[:, None]) + self.morning * front[:, None]
+            return np.concatenate([pictures.encoded(np.clip(light, 0, 1)), np.ones((len(light), 1))], axis=1)
+        return np.concatenate([pictures.encoded(np.clip(light, 0, 1)), np.ones((len(light), 1))], axis=1)[self.place]

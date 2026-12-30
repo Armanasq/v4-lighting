@@ -1961,7 +1961,7 @@ static const struct v4e_parameter PARAMETERS[V4E_PARAMETERS] = {
     [V4E_BALANCE] = {"balance", "Brightness of the gray", "", V4E_NUMBER},  /* against the color beside it */
     [V4E_SKY] = {"sky", "Sky", "As outside|Sunrise|Day|Sunset|Moonlight", V4E_CHOICE},
     [V4E_KEEP] = {"keep", "Keep the last songs", "", V4E_SWITCH},
-    [V4E_PLACE] = {"place", "Set out from", "Anywhere|A glacier|A deep forest|A desert at night|The ocean floor|A city from the air", V4E_CHOICE},
+    [V4E_PLACE] = {"place", "Set out from", "Another each day|A glacier|A deep forest|A desert at night|The ocean floor|A city from the air", V4E_CHOICE},
     [V4E_CALLS] = {"calls", "Time between two calls", "s", V4E_NUMBER},
 };
 

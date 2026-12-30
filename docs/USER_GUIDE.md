@@ -353,7 +353,7 @@ stands quite still 1.5 seconds after your hands rest. After about 15 minutes of 
 - Looking up often within a minute and a half makes it careful: it then stands for four minutes, and has a small surprise ready in the next place.
 - The app has no camera and can't know where you look. It only takes your hands as a sign. Somebody who watches the wall while you type could see it move. A desktop that does
   not tell apps when nobody uses the computer, as some with Wayland, gives no such sign: there it always stands.
-- *Set out from*: where the journey begins. *Speed*: 1 is as planned.
+- *Set out from*: where the journey begins, at first in another place each day. *Speed*: 1 is as planned.
 
 **The Sealed Letter** is a riddle and a game. A blue light on the wall follows one thing that your hands do. Which of six it is was drawn by chance and sealed, and nobody tells you. Now and then an
 amber light calls: bring the blue one there, by whatever you do, and hold it for two seconds.

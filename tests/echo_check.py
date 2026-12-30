@@ -577,7 +577,7 @@ def letter():
     wrong += ["opened early"] * told.letter["opened"]
     told.now()
     told.open(one["signal"])
-    wrong += ["wrong when opened"] * (told.letter.get("truth") != keepsakes.SIGNALS[one["signal"]] + "." or told.letter["said"] != "You guessed right.")
+    wrong += ["wrong when opened"] * (told.letter.get("truth") != "It followed h" + keepsakes.SIGNALS[one["signal"]][1:] + "." or told.letter["said"] != "You guessed right.")
     check("letter", not wrong, f"{counts} {wrong}")
 
 

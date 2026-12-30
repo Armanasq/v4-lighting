@@ -32,6 +32,7 @@ OPEN, COURSE, SINK, POINT = .14, .62, .68, .93  # shares of the time shown: open
 
 def power(levels):
     """Of levels as v4e_bands has them, decibels over 68, 0 where nothing is heard."""
+    levels = np.clip(np.nan_to_num(levels), 0, 1)
     return np.where(levels > .001, 10 ** (6.8 * (levels - 1)), 0)
 
 

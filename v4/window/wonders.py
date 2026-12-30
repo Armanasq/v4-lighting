@@ -57,7 +57,7 @@ class Wonders(QObject):
                  "choices": [{"name": name, "label": label} for name, label in keepsakes.SIGNALS.items()]}
         if letter["opened"]:
             guess, truth, likely = keepsakes.SIGNALS.get(letter["guess"]), keepsakes.SIGNALS[letter["signal"]], keepsakes.luck(letter["won"], letter["lost"])
-            found["truth"] = f"{truth}."
+            found["truth"] = f"It followed {truth[0].lower() + truth[1:]}."
             found["said"] = "You guessed right." if letter["guess"] == letter["signal"] else f"Your guess was: {guess[0].lower() + guess[1:]}." if guess else "You did not guess."
             found["score"] = (f"Of {calls} calls the light came to the amber place first in {letter['won']}, and to a hidden place somewhere else in {letter['lost']}. " +
                               ("That is too few to tell skill from luck." if calls < 10 else "Luck alone would hardly do that. You can steer it." if likely < .01 else

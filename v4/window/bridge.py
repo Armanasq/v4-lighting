@@ -36,6 +36,7 @@ PREVIEWS = .008  # seconds that all previews together may take for a picture
 FRESH = 2.          # seconds after which a frame of the service is too old to show
 KEEP = {"id", "on", "blend", "opacity", "lights", "when", "after", "signal", "only", "follow", "timeline"}  # of a layer, when it gets another effect
 STILL, STILL_ABOUT = "one", "One color that stays as it is."  # in the list of effects, see Bridge._still()
+SEALED = "It takes only the moment of each key, not which one, and the place of the pointer, and only while this shows."
 POINTED = "Only the place of the pointer is read, and only while this shows. Keyboards and strips show it best: a mousepad of one light only says that it is there."
 SCREENED = "While this shows, a small blurred copy of your screen is read many times a second. It stays in this computer's memory, and is never saved or sent. " \
            "The lights show what is nearest to them, so place them on the Desk page first, and a strip behind a monitor there too."
@@ -1434,7 +1435,7 @@ class Bridge(QObject):
         unused = () if layer.get("heading", 0) == 3 or "heading" not in pattern.parameters else ("direction", "tilt")  # they count for "Turned"
         return {"id": layer["id"], "others": next((l["others"] for l in self._layers(self.device) if l["id"] == layer["id"]), "") if self.device else "",
                 "label": self.labels(look)[layer["id"]], "about": STILL_ABOUT if still else pattern.about, "pattern": STILL if still else pattern.name, "reacts": pattern.reacts,
-                "note": trouble or {"pointer": POINTED, "screen": SCREENED}.get(pattern.reacts, ""), "trouble": bool(trouble),
+                "note": trouble or SEALED * (pattern.name == "sealed") or {"pointer": POINTED, "screen": SCREENED}.get(pattern.reacts, ""), "trouble": bool(trouble),
                 "colors": [hexed(c) for c in colors], "usesColors": pattern.palette != "unused", "opacity": layer.get("opacity", 1.),
                 "blend": layer.get("blend", "normal"), "after": round(layer.get("after", looks.IDLE) / 60),
                 "parameters": [{"name": p.name, "label": "Speed" if self._pace(pattern, p) else p.label, "pace": self._pace(pattern, p), "unit": p.unit, "kind": p.kind, "low": p.low, "high": p.high, "usual": p.default,

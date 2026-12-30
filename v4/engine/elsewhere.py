@@ -16,7 +16,7 @@ import zlib
 
 import numpy as np
 
-from ..core import pictures
+from ..core import keepsakes, pictures
 from . import made
 
 COLUMNS, RING = 11, 12       # areas on the wall above the desk, and around the monitor: 5 below, left, right, 5 above
@@ -72,7 +72,7 @@ class Show(made.Base):
         super().tell(values, colors, tempo)
         if self.at is None or values["place"] != self.said:       # a place that was just chosen shows at once
             self.said = values["place"]
-            self.at = int(values["place"]) - 1 if values["place"] else int(np.random.default_rng().integers(len(PLACES)))
+            self.at = int(values["place"]) - 1 if values["place"] else keepsakes.today() % len(PLACES)
             self.now = areas(PLACES[self.names[self.at]], False)
             self.keys = self.keyed(self.at, self.key_of)
             self.go()
@@ -151,7 +151,7 @@ class Show(made.Base):
 
     def colors(self, now, locked):
         if not self.real:                                         # a small picture in the window: the way in fast motion
-            passed, self.before = min(max(now - (self.before or now), 0), 1), now
+            passed, self.before = min(max(now - (now if self.before is None else self.before), 0), 1), now
             self.done += 150 * passed
             if self.done >= self.long:
                 self.arrive()

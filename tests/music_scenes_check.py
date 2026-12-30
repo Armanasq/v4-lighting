@@ -283,7 +283,7 @@ def hostile():
 
 
 def samples_():
-    named = {s["look"].get("pattern"): s for s in samples.SAMPLES if s["category"] == "Music" and s.get("about")}
+    named = {s["look"].get("pattern"): s for s in samples.SAMPLES if s["category"] in ("Music", "Wonders") and s.get("about")}
     missing = [name for name in PICTURES if name not in named]
     assert PICTURES and not missing, f"no profile that explains itself: {missing}"
     assert len({s["name"] for s in samples.SAMPLES}) == len(samples.SAMPLES), "two profiles have one name"

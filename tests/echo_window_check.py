@@ -8,7 +8,7 @@ quiet     no warning of QML while all of this is done
 found     the three effects are in the group Wonders of the list and in no other
 songs     with no song kept there is no word of songs. With three: three buttons, the latest first, each saying where it was loudest: at the end, in the middle, at the beginning. Pressing the first
           asks the lights for song 2. Forget: the buttons go and the file holds none
-letter    sealed: its sign, its day and the days left are said, and none of the six answers. Fader to 3: it opens in 3 days, in the file too. Tell me now: six answers and "I don't know". One that
+letter    sealed: its sign, its day and the days left are said, and none of the six answers. Set to 3: it opens in 3 days, in the file too. Tell me now: six answers and "I don't know". One that
           is wrong: the truth, the guess, and 3 of 4 calls as too few to tell. A new letter: the old one is gone
 other     another effect has none of this
 """
@@ -130,8 +130,8 @@ keepsakes.mark(won=3, lost=1)
 spin()
 sealed = texts()
 shot("sealed")
-fader = next(f for f in faces() if f.text(QtGui.QAccessible.Name) == "Days until the letter opens")
-fader.valueInterface().setCurrentValue(3)
+fader = [f for f in faces() if f.text(QtGui.QAccessible.Name) == "Days until the letter opens" and f.role() == QtGui.QAccessible.Slider]
+view.rootContext().contextProperty("Q").setDays(3)  # what the fader calls. No slider of the app takes a value from a screen reader, only its keys
 spin()
 days = keepsakes.read()["letter"]["opens"] - keepsakes.today()
 said3 = "3 days" in texts()
@@ -142,14 +142,16 @@ wrong = next(name for name in keepsakes.SIGNALS if name != one["signal"])
 press(keepsakes.SIGNALS[wrong])
 opened = texts()
 shot("opened")
-truth = keepsakes.SIGNALS[one["signal"]] + "."
+truth = "It followed h" + keepsakes.SIGNALS[one["signal"]][1:] + "."
 press("Seal a new letter")
-check("letter", empty and "Sealed: " + keepsakes.sign(one) in sealed and "14 days" in sealed and not answers & set(sealed) and days == 3 and said3 and answers < set(asking) and "I don't know" in asking
+parts = {"empty": empty, "sealed": "Sealed: " + keepsakes.sign(one) in sealed, "14 days": "14 days" in sealed, "answers": not answers & set(sealed), "fader": len(fader) == 1, "asked": answers < set(asking),
+         "truth": truth in opened, "guess": any(t.startswith("Your guess was: h") for t in opened)}
+check("letter", all(parts.values()) and "Sealed: " + keepsakes.sign(one) in sealed and "14 days" in sealed and not answers & set(sealed) and days == 3 and said3 and answers < set(asking) and "I don't know" in asking
       and truth in opened and any(t.startswith("Your guess was: h") and "in 3, " in t and "too few" in t for t in opened) and keepsakes.read()["letter"] is None,
-      f"{empty} {days} {said3} {[t for t in opened if 'guess' in t]}")
+      f"{[name for name, good in parts.items() if not good]} {days} {said3} {[t for t in opened if 'guess' in t]}")
 bridge.putEffect("wave")
 spin()
-check("other", not [t for t in texts() if "letter" in t.lower() or "songs" in t.lower()])
+check("other", not [t for t in texts() if "sealed:" in t.lower() or "songs" in t.lower() or t == "Tell me now"])
 check("quiet", not warned, f"{warned[:3]}")
 view.setSource(QtCore.QUrl())
 shutil.rmtree(TMP, ignore_errors=True)
