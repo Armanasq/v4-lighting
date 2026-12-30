@@ -56,7 +56,7 @@ GROUPS = {
     "Games that play themselves": ("blocks", "football", "hungry_snake", "wall", "rally"),
     "Pictures of music": ("flames", "fountain", "land", "face", "drums", "dancers", "boombox", "jaws", "grains", "piano", "sheet", "roll")}
 # What comes first where one light or strip is asked about, and what last: figures that need a field of keys. Nothing is left out
-APT = {"strip": (("Made for strips", "From your screen"), ("Scenes", "Games that play themselves", "Pictures of music", "Made for keys")),
+APT = {"strip": (("Made for strips",), ("Scenes", "Games that play themselves", "Pictures of music", "Made for keys")),
        "keys": (("Made for keys", "Games that play themselves", "Pictures of music"), ("Made for strips",))}
 FIRST = "heading", "axis", "direction", "tilt", "travel", "count", "minutes", "speed", "seconds", "trail"  # settings that come before the others in effects for strips
 APART = {*GROUPS["Games that play themselves"], *GROUPS["Pictures of music"], "cursor", "embers", "paint"} - {"jaws"}  # figures: over the whole desk they would fall between the devices
