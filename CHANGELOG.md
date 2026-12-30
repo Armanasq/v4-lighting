@@ -102,6 +102,7 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
   the arrow keys. "Own effect" is now called "Built-in effect".
 - What you set once for a keyboard, mouse or mat is together in "Device settings", so that its colors and effects are in sight also in a small window. The seldom used settings of an
   effect are behind "More settings".
+- Cooling names what is measured in plain words, such as Processor, Graphics card and Drive, with the most important first, in two columns.
 - Desk: the handle that turns a device follows the mouse to 0.1°, shows the angle beside it, and can be used with the keyboard: the arrow keys turn by 1°,
   with Shift by 15°. With Snap on it turns in steps of 15° (before: whole degrees, and it caught only near 90°); hold Alt for any angle, or with Snap off
   hold Shift for the steps.
@@ -161,6 +162,14 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 - Desk: strips that were not placed yet lie beside each other. They lay on top of each other, so ten looked like one. A place behind a wall is no longer taken without a word.
 - Room: a second monitor stands beside the first, not in it. Sizes that make no sense are no longer taken, and the app says what is possible.
 - If the only light was one that you had just added, the Gear page said for ten seconds that there were no lights.
+- The page of a device with a long strip in the setup opens at once. It took up to ten seconds with a strip of 144 lights, and each of its buttons as long again.
+- While the lights are off, a device still says which profile it has. It said "Off", as if that were its profile.
+- Changes to a device name the others that change with it. The words "Changes here stay on this device" could be shown although others followed.
+- With the keyboard: the frame around what has the keyboard comes back after a list closes, is seen on the chosen effect and the chosen part of a switch too, and goes on to the
+  question when a button such as Remove makes place for one.
+- A color typed wrong, such as #12, is answered with how it is written.
+- The words about an effect are shown in full.
+- With nothing connected: "Add lights" has a button to search again, Calibration no longer says that there is nothing to do, and an empty list looks like one that can't be opened.
 - A strip whose length was typed far too short, such as 5 cm, counted as one that takes almost no current, so it was not dimmed to what its supply can
   give. Such a length no longer counts, and the page asks for it.
 - Desk: the round handle that turns a device did not work where it was drawn: it answered only at a place to the lower right of it. Now it can be
