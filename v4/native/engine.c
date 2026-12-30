@@ -799,7 +799,7 @@ static struct rgb picture(const struct frame *f, const struct spot *k)
  * through the air, the sky away from it is violet, and the last of it is green, as seen over a real sea. The colors are chosen by eye. All in mm. */
 static struct rgb one_day(const struct frame *f, const struct spot *k)
 {
-    enum { DAWN = 7, SET = 91 };  /* percent of the day: when the sun comes up, and when it is gone */
+    enum { DAWN = 2, SET = 91 };  /* percent of the day: when the sun comes up, and when it is gone */
     const struct v4e *e = f->e;
     const double x = k->at.x * KEY, back = e->desk[1], up = k->at.z * KEY, wide = e->desk[2] - e->desk[0];
     const double top = fmax(300, back - e->room.top * KEY), sky = up > 60 || (up > -20 && k->at.y * KEY < back + 80);  /* the rear edge is where both meet */
@@ -824,8 +824,8 @@ static struct rgb one_day(const struct frame *f, const struct spot *k)
         c = (struct rgb){c.r + (.08 - c.r) * green, c.g + (1 - c.g) * green, c.b + (.3 - c.b) * green};
     }
     /* The night: a last blue on the wall, and one star after the other on the sea */
-    const double night = smooth((now - SET) / (100 - SET));
-    c = (struct rgb){fmax(c.r, .035 * night), fmax(c.g, .045 * night), fmax(c.b, (sky ? .2 : .1) * night)};
+    const double night = smooth((now - SET) / (100 - SET)), keep = sky || up < -20 ? 0 : .18 * (1 - night);  /* keys can be read all day */
+    c = (struct rgb){fmax(c.r, .035 * night + keep), fmax(c.g, .045 * night + .7 * keep), fmax(c.b, (sky ? .2 : .1) * night + .6 * keep)};
     const double star = chance(k->id, 8, 0);
     if (!sky && up > -20 && star < .2) {
         const double lit = smooth((now - SET - 5 - 15 * star) / 2) * (.35 + .65 * chance(k->id, 9, 0));
