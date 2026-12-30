@@ -171,6 +171,24 @@ class Strips(QObject):
         if name in self.table.data.get("places", {}):
             self.bridge._edit(f"Delete the place {name}", lambda data: data["places"].pop(name))
 
+    @Slot(str, result="QVariantMap")
+    def lying(self, id):
+        """How a small picture shows any strip: its view, the frame that has to be in sight and the body round which it lies, in mm from the middle, y down, and whether it is "below" the desk.
+        {} for one that is a plain bar."""
+        thing = next((one for one in self.table.all if one["id"] == id), None)
+        if not thing or thing["kind"] != "strip":
+            return {}
+        device, entry = self.table.known[id], next(e for e in self.table.now["devices"] if e["id"] == id)
+        if thing["way"] in ("screen", "place"):
+            found = self._screen(device, entry) if thing["way"] == "screen" else self._place(device, entry)
+            return {"thing": found["view"], "frame": [found["wide"], found["high"]], "body": found["thing"], "x": 0, "y": 0, "across": 0, "down": 0, "angle": 0, "stands": thing["way"] == "screen"}
+        found = {"thing": thing, "frame": [0, 0], "body": {}, "x": 0, "y": 0, "across": thing["across"], "down": thing["down"], "angle": thing["angle"], "stands": False}
+        edge = desk.ends(self.table.now, device, entry)["edge"]
+        if edge in ("under", "desk"):
+            wide, deep = self.table.now["width"], self.table.now["depth"]
+            return {**found, "frame": [wide, deep], "body": {"x": -wide / 2, "y": -deep / 2, "wide": wide, "high": deep}, "x": thing["x"], "y": thing["y"], "below": edge == "under"}
+        return found if len(thing["runs"]) > 1 else {}
+
     # Behind a screen
 
     def _screen(self, device, entry):

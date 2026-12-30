@@ -75,6 +75,9 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 
 ### Changed
 
+- Gear, the first page, shows your whole setup in one picture as it is lit now: the desk from above with everything on it, each monitor with its strip from the front, and strips elsewhere in
+  the room. Point at a device to find it in the list beside it, and click to open it. The list has the brightness and the switches of all devices close together.
+- Where two sides of a strip meet, its light has no edge any more.
 - The page of a strip shows the strip itself, large and lit, round the desk or behind the monitor, and lights are chosen right on it. What is set once, its place, length, supply and
   controller, is together in "Place and hardware". Small pictures of the effects show the strip as it lies, and "Key Map" is offered only where there are keys.
 - A length that can't be right is pointed out on the page of the strip, with the length that is most likely, such as 100 lights on 5 cm.

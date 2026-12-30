@@ -12,13 +12,7 @@ Item {
     readonly property bool front: thing !== null && (thing.way === "screen" || thing.way === "place")
     readonly property string caption: front ? Y.now.caption || "Seen from the front" : walls ? "Your room from above" : "Your desk from above"
     readonly property bool walls: space.room === true && (one.ends || {}).edge === "room"
-    readonly property var laid: {          // how a small picture shows it: {thing, frame that has to be in sight, body round which it lies, x, y, across, down, angle}, or null for a plain bar
-        const none = {x: 0, y: 0, across: 0, down: 0, angle: 0}, now = front ? Y.now : null
-        if (!thing) return null
-        if (now) return now.view ? Object.assign(none, {thing: now.view, frame: [now.wide || 1, now.high || 1], body: now.thing}) : null
-        if (["under", "desk"].includes((one.ends || {}).edge)) return {thing: thing, frame: [space.width, space.depth], body: {x: -space.width / 2, y: -space.depth / 2, wide: space.width, high: space.depth}, x: thing.x, y: thing.y, across: thing.across, down: thing.down, angle: thing.angle}
-        return thing.runs.length > 1 ? Object.assign(none, {thing: thing, frame: [0, 0], across: thing.across, down: thing.down, angle: thing.angle}) : null
-    }
+    readonly property var laid: { const now = Y.now, how = Y.lying(which); return how.thing ? how : null }   // for small pictures of it, see Portrait
     readonly property var box: thing ? [Math.max(space.width / 2, Math.abs(thing.x) + thing.across), Math.max(space.depth / 2, Math.abs(thing.y) + thing.down)] : [1, 1]
     property real kept: 0                  // the scale while a corner is pulled: a strip that grows under the mouse must not shrink its picture
     readonly property real s: kept || Math.max(.001, Math.min((width - 130) / 2 / box[0], (height - 84) / 2 / box[1]))

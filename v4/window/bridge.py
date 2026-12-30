@@ -580,7 +580,7 @@ class Bridge(QObject):
     @Property("QVariantList", notify=changed)
     def apart(self):
         """The devices that do not show the chosen profile now and about which the user can do something from here. A light that is
-        switched off or out of reach is no news for every page: its card on the Gear page says so."""
+        switched off or out of reach is no news for every page: the page Gear says so."""
         found = []
         for id, light in self._lit().items():
             showing = self._shown().get(id)

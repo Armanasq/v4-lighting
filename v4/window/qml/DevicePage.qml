@@ -257,7 +257,7 @@ Item {
     Item {
         y: root.height - 40; x: root.before; width: root.width - root.before - 16; height: 34
         Rectangle { visible: line.text !== ""; width: line.width + 24; height: 32; radius: 16; color: "#e60d0f13" }
-        Txt { id: line; x: 12; height: 32; width: Math.min(implicitWidth, parent.width - buttons.width - 40); size: 14; color: D.messageIsTrouble && D.message ? T.warn : T.muted; Accessible.role: Accessible.StaticText; Accessible.name: text; text: D.message || (root.page.dark ? "Switched off on the Desk. Its card on the Gear page switches it on" : root.page.slow ? "Every change is saved. This light takes it once nothing has changed for a while" : "Every change shows on the device at once and is saved") }
+        Txt { id: line; x: 12; height: 32; width: Math.min(implicitWidth, parent.width - buttons.width - 40); size: 14; color: D.messageIsTrouble && D.message ? T.warn : T.muted; Accessible.role: Accessible.StaticText; Accessible.name: text; text: D.message || (root.page.dark ? "Switched off on the Desk. The page Gear switches it on" : root.page.slow ? "Every change is saved. This light takes it once nothing has changed for a while" : "Every change shows on the device at once and is saved") }
         Row {
             id: buttons
             anchors.right: parent.right; spacing: 8

@@ -77,6 +77,14 @@ Its distance is typed, chosen from four usual ones, or follows from the number o
 - How an effect changes by itself is a list of moments for one value at a time, not a graph to draw in. A new one gets what the value is there anyway, so adding it changes nothing.
 - When a profile comes by itself is set on the profile, and the panel says that another one has to be chosen for the rest of the time. The state of the lights says which one came.
 
+## Gear
+
+- The first page is a picture of the setup, not a wall of equal cards: everything that is lit, at its real size and place, as it shines now (Stage.qml). Monitors stand behind the
+  desk and are seen from the front, as their strip lights the wall. Only what is used of the desk is in sight, so that a keyboard alone is large.
+- Beside it one list, a row for each device, for what is done often: brightness, on or off, with the others or not. It says only what is not as usual. Seven rows fit without
+  scrolling. Pointing at a row or at a thing in the picture shows which one belongs to it.
+- One raised button, Add lights. What is needed seldom is quiet, below the list.
+
 ## The page of a device
 
 - What is done daily is in sight at once: the picture with its live light, brightness, the parts of the profile, the effects and their settings. For a strip, what is set once

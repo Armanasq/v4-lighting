@@ -19,19 +19,18 @@ Scroll {
         const own = all.filter(p => shelf === (!p.reacts || p.reacts === "screen" ? "moving" : p.reacts) && (root.keyed || p.name !== "map"))
         return shelf === "keys" && wide ? own.concat(all.filter(p => p.keys && !p.reacts).map(p => Object.assign({}, p, {group: "Move by themselves, and answer your keys"}))) : own
     }
-    readonly property var laid: {    // {spots: [{x, y}] of each entry, titles: [{text, y}], height}
-        const spots = [], titles = [], named = new Set(entries.map(e => e.group)).size > 1
-        let column = 0, y = 0, group = null
-        for (const e of entries) {
-            if (e.group !== group) {
-                if (column) { column = 0; y += tall + 8 }
-                if (named) { titles.push({text: e.group, y: y}); y += 26 }
-                group = e.group
-            }
-            spots.push({x: column * width / columns, y: y})
-            if (++column === columns) { column = 0; y += tall + 8 }
+    readonly property var laid: {    // {spots: [{x, y}] of each entry, titles: [{text, x, y, room}], height}
+        const spots = [], titles = [], named = new Set(entries.map(e => e.group)).size > 1, step = width / columns
+        let y = 0
+        for (let at = 0; at < entries.length; at += columns) {   // the groups share the rows: one with a single effect would push the others out of sight
+            const row = entries.slice(at, at + columns), begun = titles.length
+            row.forEach((e, i) => { if (named && e.group !== (entries[at + i - 1] || {}).group) titles.push({text: e.group, x: i * step, y: y}) })
+            for (let i = begun; i < titles.length; i++) titles[i].room = (i + 1 < titles.length ? titles[i + 1].x : width) - titles[i].x - 10
+            if (titles.length > begun) y += 26
+            row.forEach((e, i) => spots.push({x: i * step, y: y}))
+            y += tall + 8
         }
-        return {spots: spots, titles: titles, height: y + (column ? tall : 0)}
+        return {spots: spots, titles: titles, height: Math.max(0, y - 8)}
     }
     function stop() { current = Math.max(0, entries.findIndex(e => e.name === chosen)) }
     onEntriesChanged: stop()
@@ -66,7 +65,7 @@ Scroll {
         Keys.onPressed: e => root.go(e)
         Repeater {
             model: root.laid.titles.length
-            Txt { required property int index; property var title: root.laid.titles[index] || title; y: title.y; height: 20; size: 14; color: T.muted; text: title.text }
+            Txt { required property int index; property var title: root.laid.titles[index] || title; x: title.x; y: title.y; width: title.room; height: 20; size: 14; color: T.muted; text: title.text }
         }
         Repeater {
             id: tiles

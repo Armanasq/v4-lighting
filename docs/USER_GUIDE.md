@@ -48,20 +48,23 @@ It stays on every page:
 
 ## Gear
 
-![The Gear page: a card for each device with a picture of its lights.](images/screenshot-gear.jpg)
+![The Gear page: all devices with their lights, and a list to set each.](images/screenshot-gear.jpg)
 
-A card for each device that is lit, with a picture of what it shows. There you can switch it off, set its brightness, give it a profile or
-effect of its own, and put it in or out of step with the others.
+The picture shows your setup as it is lit now: the desk from above with everything on it, behind it each monitor that has a strip, and strips elsewhere in the room beside them.
+Point at a device to see which one it is, here and in the list. A click opens it. Where a device stands is set on the page [Desk](#desk).
 
-A device that is connected and not lit has a card that says why, and offers what helps: **Switch on**, **Try it**, **Choose its port**, or
+The list has a row for each device. There you can set its brightness, switch it off, and give it a profile of its own with the button at the end of the row; then **With the
+others again** brings it back. The pencil beside a name renames the device. What is not as usual is said in the row.
+
+A device that is connected and not lit is further down in the list, with the reason, and what helps: **Switch on**, **Try it**, **Choose its port**, or
 what to do in another program. The information button shows what is known about the device; **Copy without serial number** copies it for a
 report.
 
-The buttons above the cards lead to **Cooling**, **Calibration** and **Add lights**, and **Search again** looks for devices once more.
+**Add lights** is above the list. Below it are **Cooling**, **Calibration** and **Search again**, which looks for devices once more.
 
 ## A device
 
-Click a card.
+Click a device in the picture or in the list.
 
 - **Keys and lights**: click or drag to select them (Ctrl adds or removes one, Shift a range, Ctrl+A all), then pick a color.
 - **Roles**: what it shows as its **base**, **when you type**, and **when idle** for 1, 5, 15 or 30 minutes.

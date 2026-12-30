@@ -23,7 +23,8 @@ float side(vec2 p, vec2 to) { return distance(p, to * clamp(dot(p, to) / dot(to,
 void main() {
     vec2 p = qt_TexCoord0 * size - around;
     float d = distance(p, vec2(clamp(p.x, 0., len), 0.));
-    // Beside a corner each pixel belongs to the nearer part, so that no light counts twice, and halfway to both by half.
+    // Beside a corner each pixel belongs to the nearer part, so that no light counts twice, and halfway to both by half: of what is
+    // drawn, as the window adds the two up as they are drawn. Half of the light would look brighter there, with an edge around it.
     float share = 1.;
     if (before != vec2(0.)) share *= clamp(side(p, before) - d + .5, 0., 1.);
     if (after != vec2(0.)) share *= clamp(side(p - vec2(len, 0.), after) - d + .5, 0., 1.);
@@ -33,9 +34,9 @@ void main() {
     if (tapes > 0. && lights > 1. && piece > 6.)
         c = one(floor(min(n, high - .001))) * smoothstep(.4, 1.6, min(fract(n), 1. - fract(n)) * piece);
     float on = clamp(tape + .5 - d, 0., 1.) * tapes, beside = max(d - tape, 0.) / around, fade = 1. - smoothstep(.55, 1., beside);
-    vec3 light = c * (.34 * exp(-12. * beside) + .05 * exp(-4. * beside)) * fade * share * (1. - tapes);
+    vec3 light = c * (.34 * exp(-12. * beside) + .05 * exp(-4. * beside)) * fade * (1. - tapes);
     vec3 k = mix(light, vec3(.016) + c * 1.2, on);
     k = k / (1. + max(max(k.r, max(k.g, k.b)) - .75, 0.));
-    k = pow(k, vec3(1. / 2.2)) + (hash(gl_FragCoord.xy) - .5) / 200. * smoothstep(0., .03, max(k.r, max(k.g, k.b)));
+    k = pow(k, vec3(1. / 2.2)) * mix(share, 1., tapes) + (hash(gl_FragCoord.xy) - .5) / 200. * smoothstep(0., .03, max(k.r, max(k.g, k.b)));
     fragColor = vec4(max(k, 0.), on) * qt_Opacity;
 }

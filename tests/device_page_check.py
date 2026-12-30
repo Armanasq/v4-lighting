@@ -243,6 +243,8 @@ def lay(how):
     K.select([STRIP], "only")
     if how == "screen":
         Y.toScreen()
+    elif how == "place":
+        Y.choosePlace("window")
     else:
         K.along("under")
         K.setNumber("length", "187" if how == "free" else "435")
@@ -263,7 +265,7 @@ def opened(name):
         lay(name)
 
 
-def states(each=("free", "desk", "segments", "screen", *KINDS)):
+def states(each=("free", "desk", "segments", "screen", "place", *KINDS)):
     for name in each:
         opened(name)
         for half in halves():
@@ -401,9 +403,12 @@ def kept():
     for state in states():
         there = now.setdefault(state.partition(",")[0], set())
         there |= {plain(name) for name, _ in controls()}
-        if any(name == "Change" for name, _ in controls()):
-            activate("Change")
-            there |= {plain(name) for name, _ in controls()}
+        for more in ("Change", "Choose another place"):  # what opens over the page
+            if any(name == more for name, _ in controls()):
+                activate(more)
+                there |= {plain(name) for name, _ in controls()}
+                QtTest.QTest.keyClick(view, QtCore.Qt.Key_Escape)
+                spin()
     if "write" in parts:  # the lists below come from the page before
         print(json.dumps({k: sorted(v) for k, v in now.items()}))
     for kind, names in OLD.items():
@@ -547,12 +552,12 @@ OLD = {  # what the page before had, written down by this part in it with "write
     "screen": ANY + " | " + ("Color of the wall | Diagonal of the screen in inch | Distance from the strip to the wall in cm | Four sides | Height of the screen in cm | Left | "
         "Lower edge of the screen above the desk in cm | Monitor | Start in the picture | Starting corner | Strip | Three sides | Up | Width of the screen in cm"),
     "keyboard": ("# key | ' key | - key | / key | ; key | = key | A key | All | Any color | Arrows | B key | Bksp key | Blue on the selected lights | "
-        "Brightness of Razer BlackWidow V# | C key | Caps key | Cyan on the selected lights | D key | Del key | E key | End key | Enter key | Esc key | F key | F keys | "
+        "Brightness of BlackWidow V# | C key | Caps key | Cyan on the selected lights | D key | Del key | E key | End key | Enter key | Esc key | F key | F keys | "
         "F# key | Fn key | G key | Green on the selected lights | H key | Hm key | I key | Ins key | J key | K key | KP# key | KP* key | KP+ key | KP- key | KP/ key | "
         "KPEnt key | KPNum key | L key | LAlt key | LCtrl key | LShift key | Light off on the selected lights | M key | M# key | Magenta on the selected lights | "
         "Media key # key | Menu key | N key | Number pad | O key | Orange on the selected lights | P key | Pau key | PgD key | PgU key | Prt key | Q key | R key | RAlt key | "
-        "RCtrl key | RShift key | Red on the selected lights | Rename Razer BlackWidow V# | S key | Same color | Scr key | Side light # | Space key | T key | Tab key | "
-        "Test the keys | U key | V key | W A S D | W key | What is known about Razer BlackWidow V# | White on the selected lights | Win key | X key | Y key | "
+        "RCtrl key | RShift key | Red on the selected lights | Rename BlackWidow V# | S key | Same color | Scr key | Side light # | Space key | T key | Tab key | "
+        "Test the keys | U key | V key | W A S D | W key | What is known about BlackWidow V# | White on the selected lights | Win key | X key | Y key | "
         "Yellow on the selected lights | Z key | [ key | \\ key | ] key | ` key | ← key | ↑ key | → key | ↓ key"),
     "laptop": ("# key | ' key | * key | + key | - key | / key | ; key | = key | A key | All | Alt key | AltGr key | Any color | B key | Bksp key | Blue on the selected lights | "
         "Brightness of SteelSeries KLC | C key | Caps key | Ctrl key | Cyan on the selected lights | D key | Del key | E key | Enter key | Esc key | F key | F# key | "
@@ -561,13 +566,14 @@ OLD = {  # what the page before had, written down by this part in it with "write
         "Red on the selected lights | Rename SteelSeries KLC | S key | Same color | Shift key | Space key | T key | Tab key | Test the keys | U key | V key | W key | "
         "What is known about SteelSeries KLC | White on the selected lights | Win key | X key | Y key | Yellow on the selected lights | Z key | [ key | \\ key | ] key | "
         "` key | ← key | ↑ key | → key | ↓ key"),
-    "mat": ("Brightness of Razer Goliathus Extended Chroma | Light | Mirrors | Rename Razer Goliathus Extended Chroma | What is known about Razer Goliathus Extended Chroma"),
+    "mat": ("Brightness of Goliathus Extended Chroma | Light | Mirrors | Rename Goliathus Extended Chroma | What is known about Goliathus Extended Chroma"),
     "mouse": ("All | Any color | Blue on the selected lights | Brightness of Test mouse | Cyan on the selected lights | Green on the selected lights | "
         "Light off on the selected lights | Magenta on the selected lights | Mirrors | Orange on the selected lights | Red on the selected lights | Rename Test mouse | "
         "Same color | What is known about Test mouse | White on the selected lights | Yellow on the selected lights"),
     "one": ("Brightness of ELK-BLEDOM | Light | Mirrors | Rename ELK-BLEDOM | What is known about ELK-BLEDOM"),
 }
-RENAMED = {"Own effect": "Built-in effect"}  # beside "On its own" the two sounded alike
+RENAMED = {"Own effect": "Built-in effect",  # beside "On its own" the two sounded alike
+           "Under its edge": "Under the edge of the desk", "Under it": "Under the desk"}  # they are among the pictures of all places
 GONE = {"Key Map"}  # a pattern for keys, gone where there are none
 
 if __name__ == "__main__":
