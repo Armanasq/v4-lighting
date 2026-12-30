@@ -477,9 +477,11 @@ class Engine:
             self._lib.v4e_overlay(self._engine, raw.slot, overlay, len(overlay), bool(raw.play))
             if runs:
                 self._masks[raw.slot] = mask
-        self._slots, self._given, before = kept, None if runs else copy.deepcopy(look), self._together
-        shown = {raw.slot: (name, layer["picture"] if isinstance(layer.get("picture"), dict) else {})
-                 for raw, name, layer in zip(self._looks, names, copy.deepcopy(layers)) if layer["pattern"] == "picture"}
+        # A timeline may stand still for many pictures. What it changes is made anew each time, see player.played(), so a flat copy is enough to notice
+        given = {**look, "layers": [dict(layer) for layer in look["layers"]]} if runs and "layers" in look else copy.deepcopy(look)
+        self._slots, self._given, before = kept, given, self._together
+        shown = {raw.slot: (name, copy.deepcopy(layer["picture"]) if isinstance(layer.get("picture"), dict) else {})
+                 for raw, name, layer in zip(self._looks, names, layers) if layer["pattern"] == "picture"}
         screens = {raw.slot: tuple(raw.value[i] if math.isfinite(raw.value[i]) else known["screen"].parameters[name].default for i, name in _shown())
                    for raw, layer in zip(self._looks, layers) if layer["pattern"] == "screen"}
         if screens != self._screens:
