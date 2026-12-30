@@ -112,6 +112,7 @@ static double noise(double x, double y, double z, uint64_t seed);
 /* One slot. An engine is an array of them; the first also holds the finished picture. */
 struct visible { struct v4e_place at; double age, strength; uint64_t id; };  /* a touch as this frame sees it */
 struct games;  /* see games.h */
+struct built { double due, shown, feast, round; uint64_t counted; };  /* by typing, see strips.h: what the presses so far make, 1 for a full strip, and what shows of it */
 struct v4e {
     struct games *games;
     int slots;                                /* how many there are, in the first */
@@ -154,6 +155,7 @@ struct v4e {
     struct led led[V4E_POINTS];
     int32_t overlay[V4E_POINTS];
     struct v4e_path route[V4E_DEVICES];
+    struct built built;
     double way[V4E_POINTS];                   /* mm along it, below 0 for a point that is not on one */
     float picture[V4E_POINTS][4];             /* see v4e_picture() */
     int pictured;
@@ -166,7 +168,7 @@ struct v4e {
     struct watch watch[V4E_POINTS];
 };
 
-struct plane { double x, y, z, low, high; };  /* see strips.h */
+struct plane { double x, y, z, low, high; };
 struct sweeping { int lines, color[2]; double at[2]; };
 struct frame {
     const struct v4e *e;
@@ -1954,6 +1956,7 @@ static const struct v4e_parameter PARAMETERS[V4E_PARAMETERS] = {
     [V4E_COUNT] = {"count", "How many", "", V4E_WHOLE},
     [V4E_AXIS] = {"axis", "Turns", "Flat over the desk|Upright, like a wheel", V4E_CHOICE},
     [V4E_MINUTES] = {"minutes", "Time", "min", V4E_WHOLE},
+    [V4E_PRESSES] = {"presses", "Keys until it is full", "", V4E_WHOLE},
 };
 
 /* Order is the pattern's number while running. Save names, not numbers. */
@@ -2165,6 +2168,9 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
     {{"stack", "Stacking Blocks", "Blocks fall in and pile up until the strip is full. Then it clears and starts again.", 0, V4E_ANY,
       COLORS(0x00D2FF, 0xFFC800, 0xB43CFF, 0x28E650, 0xFF3228, 0x2850FF, 0xFF7800), {SECONDS(6, 60, 10), PART(MIRROR, 1), PART(REVERSE, 0), BACKGROUND(0), SEED}},
       stack, ENDLESS | ALONG},
+    {{"typed", "Built by Typing", "Each key you press moves a block one notch. When the strip is full it glows up.", V4E_AND_KEYS, V4E_ANY,
+      COLORS(0x00D2FF, 0xFFC800, 0xB43CFF, 0x28E650, 0xFF3228, 0x2850FF, 0xFF7800), {R(PRESSES, 20, 2000, 200), PART(MIRROR, 1), PART(REVERSE, 0), BACKGROUND(0), SEED}},
+      typed, ENDLESS},
     {{"grower", "Growing Snake", "A snake runs around the strip and grows with every bite, until it is short again.", 0, V4E_ANY,
       COLORS(0x1EC846, 0xC8FF78, 0xFF321E), {R(SPEED, 50, 2000, 320), SCALE(20, 200, 60), PART(REVERSE, 0), BACKGROUND(0), SEED}}, grower, ENDLESS | ALONG},
     {{"parts", "Breathing Parts", "The strip is divided into equal parts that breathe one after the other.", 0, V4E_ANY,
@@ -2448,6 +2454,7 @@ static void take_look(struct v4e *e, const struct v4e_look *asked)
     if (look->pattern != before || (asked->play && asked->play != run)) {
         e->phase = 0;
         e->scene->began = 0;
+        e->built = (struct built){.counted = e->touch_total};
         for (int i = 0; i < TOUCHES; i++)
             if (e->touch[i].landed)  /* a press that came with the new look counts for it */
                 e->touch[i] = (struct touch){0};
@@ -2866,6 +2873,8 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
 
     if (how & SCENE)
         run_scene(e, how / 128, step);
+    if (paint == typed)
+        build_on(e, step);
     if (how & SWEPT)
         set_plane(e, &f, paint);
 

@@ -252,9 +252,10 @@ static struct rgb fill_(const struct frame *f, const struct spot *k)
     return over(f, blend(blend(c, (struct rgb){1, 1, 1}, .6), c, reached(front - head, a.grain, sharp)), reached(front, a.grain, sharp) * (1 - reached(end, a.grain, sharp)));  /* the front is paler */
 }
 
-/* Blocks fall from the far end onto the pile at the start. When it is full it glows up once, fades, and the next round begins. A round is `count`
- * blocks and two rests, all as long as each other. The blocks of a round are of different size and fill it exactly. */
-static struct rgb stack(const struct frame *f, const struct spot *k)
+#define PEEK .35
+/* Blocks fall from the far end onto the pile at the start. The blocks of a round are of different size and fill the strip exactly. `part`: how many lie, with
+ * how much of its way the next one has come. `waits`: a part of that one looks out at the far end from the beginning. `rest`: 0 to 2 once all lie: it glows up, and fades. */
+static struct rgb pile(const struct frame *f, const struct spot *k, double round, double slots, double full, int waits)
 {
     struct along a;
     if (!on_way(f, k, &a))
@@ -264,21 +265,47 @@ static struct rgb stack(const struct frame *f, const struct spot *k)
         halved(&a);
     if (a.way->again > 0)
         count -= f->mirror ? 1 : 3;
-    const double now = f->t * (count + 2), round = floor(f->t), part = now - round * (count + 2);
+    const double part = waits ? slots * count + 1e-9 : slots * (count + 2), rest = waits ? full : part - count;
     const int fallen = (int)clamp(part, 0, count);
     double sizes[9], all = 0, from = 0;
     for (int i = 0; i < count; i++)
         all += sizes[i] = 1 + 1.4 * chance(f->seed, whole(round), 201 + (uint64_t)i);
     for (int i = 0; i < count && i <= fallen; i++) {
-        const double size = sizes[i] / all * a.length, down = i < fallen ? 1 : clamp((part - i) / .85, 0, 1), at = from + (a.length - from) * (1 - down * down);
+        const double size = sizes[i] / all * a.length, down = i < fallen ? 1 : waits ? part - i : pow(clamp((part - i) / .85, 0, 1), 2);
+        const double at = from + ((waits ? a.length - PEEK * size : a.length) - from) * (1 - down);
         if (a.s >= at && a.s < at + size + (i == count - 1)) {
             const struct rgb c = f->e->color[(whole(round) * (uint64_t)count + (uint64_t)i) % f->e->look.count];
-            const double rest = part - count;  /* 0 to 2 once it is full */
             return rest <= 0 ? c : over(f, blend(c, (struct rgb){1, 1, 1}, .6 * smooth(4 * rest) * (1 - smooth(rest - .3))), 1 - smooth(rest - .7));
         }
         from += size;
     }
     return f->e->background;
+}
+
+/* By itself: a round is so many blocks and two rests, all as long as each other. */
+static struct rgb stack(const struct frame *f, const struct spot *k) { return pile(f, k, floor(f->t), wrap(f->t), 0, 0); }
+
+/* By typing: every press moves the block that waits one notch down. When the last one lies it glows up by itself, and the next round begins. */
+#define FEAST 3.2         /* seconds of that */
+static struct rgb typed(const struct frame *f, const struct spot *k)
+{
+    const struct built *b = &f->e->built;
+    return pile(f, k, b->round, b->shown, 2 * b->feast / FEAST, 1);
+}
+
+static void build_on(struct v4e *e, double step)
+{
+    struct built *b = &e->built;
+    b->due += (double)(e->touch_total - b->counted) / e->look.value[V4E_PRESSES];
+    b->counted = e->touch_total;
+    if (b->shown >= 1 && (b->feast += step) >= FEAST) {
+        b->due = clamp(b->due - 1, 0, 1);  /* what was typed in the meantime counts, but never more than one full strip */
+        b->shown = b->feast = 0;
+        b->round++;
+    } else if (b->shown < 1) {
+        const double left = fmin(b->due, 1) - b->shown, now = b->shown + fmin(left * (1 - exp(-step / .1)), step * OFTEN / 9);  /* 9 blocks are the most */
+        b->shown = left < 2e-4 ? fmin(b->due, 1) : now;
+    }
 }
 
 /* A snake that finds its food on the way, grows with every bite, and after the last one gets short again. */

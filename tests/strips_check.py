@@ -22,6 +22,13 @@ Pass criteria:
           one piece, and never goes back. The two rounds of A show the same at the same place
   stack   B holds 5 blocks on each arm, 4 on A and 9 or 6 without halves, of sizes that this check works out itself from the seed. After n blocks the lights that are lit
           are exactly those of the first n sizes. The same seed gives the same bytes, another one others. In 12 rounds it never stops, every round gets full, none is like the one before
+  typing  Built by Typing with 60 keys for a full strip, so 12 for each of the 5 blocks of an arm of B: after 12 n presses exactly the first n blocks lie at the bottom, by the sizes of
+          "stack", and .35 of the next one looks out at the top end. (All of it at first: but the last block of a strip then had no way to go, as it fits exactly.) After 6 presses the
+          lower edge of the first is half way from there to the bottom, within one light. A press that moves a block by a light or more shows within .1 s. Without presses no byte changes for 30 s. After 60 all is lit, 4 s later only the first block of the next round. Somebody who types 20 keys a second makes no
+          light flash, and no more than 13 runs
+  laid    A and B laid by the app itself, along the edge of the desk with the rear side upright (desk.along, set_faces) and behind a monitor (desk.behind_screen), get the places of
+          tests/support/strips.py, within .02 mm. With the second strip on its own, a profile with "whole_desk" shows on both, and the upright line is on lights of A's rear side and of B's upper
+          side that are at the same x, within half a light, in the same picture of the player
   runs    at most 13 pieces of one color on A and on B in every picture: as the patterns come, in every ready-made profile for strips, and with every setting at its lowest and highest.
           So what the driver sends (banlanx.fitted) is the picture itself
   flash   on A, B and the keyboard nothing flashes more than 3 times in a second, by the detector of native/engine_check.py, at the fastest settings too, and the
@@ -54,14 +61,15 @@ if os.environ.get("V4_PATHS"):  # a broken copy, see broken()
 import strips  # noqa: E402
 from engine_check import flashes  # noqa: E402
 from strips import KEYS, PLACE_A, PLACE_B, PLACE_KEYS, WAY_A, WAY_B, A, B, engine, film, runs, strip  # noqa: E402
-from v4.core import paths  # noqa: E402
+from v4.core import convert, desk, looks, paths, room, scene, settings  # noqa: E402
 from v4.devices.network import banlanx  # noqa: E402
-from v4.engine import native, samples  # noqa: E402
+from v4.engine import native, player, samples  # noqa: E402
 
 if os.environ.get("V4_ENGINE"):  # a broken copy, with all its headers
     native.SOURCES = [Path(os.environ["V4_ENGINE"]).with_name(source.name) for source in native.SOURCES]
 
 FRAME, FPS, bad = 1 / 25, 100, []
+FLAT_A = scene.Device(A.id, "Strip", "strip", 4350, 10, 1, 87, tuple(scene.Led(0, i, ((25. + 50 * i, 5.),)) for i in range(87)))  # as its controller tells it
 NEW = ("line", "turning", "level", "runners", "meet", "fill", "stack", "grower", "parts", "crossing", "timer")
 SOUNDLESS = {"seed": 1, "background": 0}
 WHITE = {"colors": [0xFFFFFF], **SOUNDLESS}
@@ -288,6 +296,86 @@ def stack():
     check("stack", wrong, f"{filled} piles exactly as worked out, 12 rounds of B get full, all different, longest pause {still:.2f} s; same seed, same bytes")
 
 
+def typing():
+    wrong, arm, true = [], 933, np.array([min(s, 1866 - s) for s in WAY_B])
+    sizes = [1 + 1.4 * chance(7, 0, 201 + i) for i in range(5)]
+    sizes = [arm * size / sum(sizes) for size in sizes]
+    look, made, moment = {"pattern": "typed", "presses": 60, "seed": 7, "background": 0}, engine((B, KEYS)), [0.]
+
+    def show(seconds, presses=0):
+        """The pictures of B while so many keys are pressed, evenly, in this time."""
+        seen = []
+        for i in range(round(seconds * 50)):
+            if presses and int((i + 1) * presses / round(seconds * 50)) > int(i * presses / round(seconds * 50)):
+                made.press(KEYS.id, 3, 1 + i % 11, moment[0])
+            seen.append(np.frombuffer(made.render(look, moment[0])[B.id], np.uint8).reshape(-1, 3))
+            moment[0] += .02
+        return np.array(seen)
+    low = lambda lit: np.sort(true[lit])  # noqa: E731
+    waiting = show(1)[-1].max(axis=1) > 0
+    if (waiting != (true >= arm - .35 * sizes[0])).any():
+        wrong.append(("the first one waits", low(waiting)))
+    show(3, 6)
+    middle = low(show(1)[-1].max(axis=1) > 0)
+    if abs(middle[0] - (arm - .35 * sizes[0]) / 2) > 1866 / 112 or abs(middle[-1] - middle[0] - sizes[0]) > 2 * 1866 / 112:
+        wrong.append(("half way", middle[0], middle[-1] - middle[0]))
+    show(3, 6)
+    for n in range(1, 5):
+        lit = show(1)[-1].max(axis=1) > 0
+        if (lit != ((true < sum(sizes[:n])) | (true >= arm - .35 * sizes[n]))).any():
+            wrong.append((n, int(lit.sum())))
+        still = show(30)
+        wrong += [(n, "moves by itself")] if (still != still[0]).any() else []
+        made.press(KEYS.id, 3, 3, moment[0])
+        wrong += [(n, "a press does not show")] if (show(.1)[-1] == still[0]).all() and (arm - .35 * sizes[n] - sum(sizes[:n])) / 12 > 17 else []
+        show(4, 11)
+    full = show(.2)
+    wrong += [("not full", int((full[-1].max(axis=1) > 0).sum()))] if (full[-1].max(axis=1) == 0).any() else []
+    after = show(4)[-1].max(axis=1) > 0
+    new = [1 + 1.4 * chance(7, 1, 201 + i) for i in range(5)]
+    wrong += [("the next round", int(after.sum()))] if (after != (true >= arm - .35 * arm * new[0] / sum(new))).any() else []
+    made, moment[0], calmed, seen = engine(), 0., 0, {A.id: [], B.id: []}
+    for i in range(60 * 60):
+        if i % 3 == 0:
+            made.press(KEYS.id, 3, 1 + i % 11, i / 60)
+        frame = made.render({"pattern": "typed", "presses": 20}, i / 60)
+        calmed += made.calming
+        for id in seen:
+            seen[id].append(np.frombuffer(frame[id], np.uint8).reshape(-1, 3))
+    most = max(max(flashes(np.array(one), 60)) for one in seen.values())
+    several = max(runs(one) for id in seen for one in seen[id])
+    wrong += [("fast", most, calmed, several)] if most > 3 or calmed or several > 13 else []
+    check("typing", wrong, f"every 12 keys a block, exactly; still for 30 s without a key; at 20 keys a second and 20 for a full strip {most} flashes a second at most, {several} runs")
+
+
+def laid():
+    now, wrong = {"width": 1200, "depth": 600, "devices": []}, []
+    first = {"id": A.id, "on": True, "length": 4350, **desk.along(now, FLAT_A, 4350, "under")}
+    desk.set_faces(now, FLAT_A, first, ("back",))
+    desk.set_start(now, FLAT_A, first, ["back left", 0])
+    second = {"id": B.id, "on": True, **desk.behind_screen(now, B, size=(597, 336), y=-200, inset=0)}
+    data = looks.clean(convert.convert(settings.clean({"sync": {}})[0], "sync")[0])[0]
+    data["desk"] = {"unit": "cm", "snap": True, "current": "A", "arrangements": {"A": {"width": 1200, "depth": 600, "devices": [first, second]}}}
+    data["looks"] = [{"name": "Line", "whole_desk": True, "layers": [{"pattern": "line", "colors": [0xFFFFFF], "scale": 200, "speed": 500, "background": 0}]}, {"name": "Red", "layers": [{"pattern": "sync", "colors": [0xFF0000]}]}]
+    data["showing"], data["devices"] = {"look": "Line"}, {B.id: {"mode": "own", "look": "Red"}}
+    data, problems = looks.clean(data)
+    found = room.lifted(data, [FLAT_A, B])
+    off = max(math.dist(light[0][:3], place) for id, places in ((A.id, PLACE_A), (B.id, PLACE_B)) for light, place in zip(found[id], places))
+    wrong += [("places", off, problems)] if off > .02 or problems else []
+    play, pairs, apart_, lit = player.Player(), [(i, min(range(20, 56), key=lambda j: abs(PLACE_B[j][0] - PLACE_A[i][0]))) for i in range(6, 17)], 0, 0
+    play.listen = lambda wanted: None
+    play.arrange(data, [FLAT_A, B], {})
+    for n in range(100):
+        frame = play.frames(n / 25)
+        a, b = (np.frombuffer(frame[id], np.uint8).reshape(-1, 3).max(axis=1) / 255. for id in (A.id, B.id))
+        lit += (b > 0).any()
+        for i, j in pairs:
+            inside = abs(PLACE_A[i][0] - PLACE_B[j][0]) < 9
+            apart_ += inside and (a[i] == 1 and b[j] == 0 or b[j] == 1 and a[i] == 0)
+    wrong += [("together", apart_, lit)] if apart_ or lit < 30 else []
+    check("laid", wrong, f"the app's own places are those worked out, within {off:.3f} mm; {len(pairs)} pairs of lights at the same x, never one full and the other dark in one picture")
+
+
 # ---- what a controller shows ----
 
 def cycle(name, values):
@@ -462,7 +550,7 @@ def broken():
     check("broken", wrong, f"{len(BROKEN)} mistakes are all noticed")
 
 
-PARTS = {"way": way, "plane": plane, "path": path, "join": join, "stack": stack, "runs": runs_, "flash": flash, "rest": rest, "speed": speed, "broken": broken}
+PARTS = {"way": way, "plane": plane, "path": path, "join": join, "stack": stack, "typing": typing, "laid": laid, "runs": runs_, "flash": flash, "rest": rest, "speed": speed, "broken": broken}
 
 if __name__ == "__main__":
     for name in sys.argv[1:] or PARTS:
