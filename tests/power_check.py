@@ -17,8 +17,11 @@ seller's watts.
   length    the real strip, and nobody has told how long it is: its watts for each metre say nothing, so it counts 20 mA for each color, and it asks:
             (4000 - 174) / 5220 x 255 = 186.9: 186. On a serial port the same. The width of a matrix is not the length of its strips
   crowd     100 lights, 5 V 1.5 A, 12 W a metre, saved as 5 cm long: 0.12 A for white, so nothing would be dimmed. No strip has 2000 lights a metre, so the
-            length does not count and it asks for it: (1200 - 100) / 6000 x 255 = 46.75: 46, 1182.4 mA. The same strip with its real 1.87 m on 5 A:
-            4488 for white, 3000 through the small plug: (3000 - 100) / 4388 x 255 = 168.5: 168, 2990.9 mA
+            length does not count and it asks for it: (1200 - 100) / 6000 x 255 = 46.75: 46, 1182.4 mA. The same strip with its real 1.87 m on 5 A,
+            3000 through the small plug, by hand in both ways. By the seller: 12 x 1.87 / 5 V = 4488 for white and, as nobody says less, for each full color:
+            (3000 - 100) / 4388 x 255 = 168.5: 168. By its LEDs: 100 x 60 + 100 = 6100 for white, (3000 - 100) / 6000 x 255 = 123.25: 123; red is 2100, never dimmed.
+            The way that allows less counts: white 123 and 2994.1 mA, red 168 and 2990.9 mA. Until 31 December this said 168 for white, which is wrong: at 168
+            its LEDs may take 100 + 6000 x 168 / 255 = 4052.9 mA, as an LED takes its 20 mA for each color whatever is printed about the strip
   pace      from white to dark at once; back to white in steps of at most 4
   odd       answers that make no sense count as none
   ways      each way to a light ends in the limit: a frame of the hub, the test of a lamp, manage.test(), an effect of a controller's own, a serial strip; a
@@ -201,8 +204,10 @@ known = [light.measured({"facts": facts, "rows": rows}) for facts, rows in (([],
 check("length", white(short)[0] == 186 and short.asks == "tell how long it is" and ["length" in one for one in fed] == ([True, False] if serial else []) and known == [False, True, False], f"{white(short)}, {fed}, {known}")
 lcd = dict(volts=5, watts=12, plug=True)
 wrong, right = supply(100, amps=1.5, length=50, **lcd), supply(100, amps=5, length=1870, **lcd)
-got = white(wrong, 100), wrong.asks, white(right, 100), right.asks
-check("crowd", got == ((46, 1182.4, True), "tell how long it is", (168, 2990.9, True), ""), got)
+red = bytes((255, 0, 0)) * 100
+red_at = right.fits(red)
+got = white(wrong, 100), wrong.asks, white(right, 100), right.asks, (red_at, round(right.draws(red, red_at), 1)), right.most()
+check("crowd", got == ((46, 1182.4, True), "tell how long it is", (123, 2994.1, True), "", (168, 2990.9), 123), got)
 
 told = {}
 for name, answers in {"volts": {"volts": 9}, "amps": {"amps": 0}, "watts": {"watts": 1000}, "plug": {"plug": "yes"}}.items():

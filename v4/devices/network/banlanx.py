@@ -10,7 +10,7 @@ effect and 14 pieces of (chips, red, green, blue), the table that ends the answe
 Its user saw single regions light up where they were meant to, and two at once in two colors, on 24 December 2026.
 It stores a color in its memory only when that stays: when its plug was pulled among 31 colors, half a second each, it came
 back with the one before them, which had stayed for 30 s (tests/hardware/strip_storage.py, 24 December 2026). message() is the only way out and lets nothing pass that changes how the controller is set up: number and kind
-of LEDs, order of colors, what happens at power-on, names, Wi-Fi, firmware.
+of LEDs, order of colors (it tells the one it has, by its number in ORDERS: sptech_model.py L318 and chips.py L58-81), what happens at power-on, names, Wi-Fi, firmware.
 """
 import ctypes
 import functools
@@ -24,7 +24,7 @@ from collections import deque
 from . import bluetooth, net, store
 from .. import wear
 from ...system import setup
-from ..base import TESTED
+from ..base import ORDERS, TESTED
 from .light import LINEAR, NetworkLight, hsv
 
 NAME, PORT, NEEDS = "BanlanX SP548E", None, ()
@@ -112,7 +112,7 @@ def state(parts):
     table = now[28:28 + 4 * SLOTS] if len(now) >= 28 + 4 * SLOTS and now[27] == SLOTS else b""
     now = now[2:]
     return {"firmware": net.text(about[2:10].decode("ascii", "replace"), 10), "power": int(now[1] > 0), "mode": now[4], "effect": now[5],
-            "brightness": now[7], "color": list(now[9:12]), "speed": now[14], "pieces": list(table)}
+            "brightness": now[7], "color": list(now[9:12]), "speed": now[14], "order": now[3], "pieces": list(table)}
 
 
 @functools.lru_cache(maxsize=None)
@@ -298,7 +298,8 @@ def lights(number, port=None):
              **({"pieces": True} if now["pieces"] else {}),
              "length": 5000, "firmware": now["firmware"], "facts": [
                  ["Name", name], ["Model code", f"{device['data'][0]:02X}"], ["Model", MODELS[device["data"][0]], "UniLED's list of model codes"],
-                 ["Firmware", now["firmware"]], ["Lights", "SPI RGB strip"], ["Number of LEDs", "not reported"]]}]
+                 ["Firmware", now["firmware"]], ["Lights", "SPI RGB strip"], ["Number of LEDs", "not reported"],
+                 *([["Color order", ORDERS[now["order"]], "the controller, as set in its maker's app"]] if now["order"] < len(ORDERS) else [])]}]
 
 
 def named(colors):
@@ -380,7 +381,10 @@ class Light(NetworkLight):
         super().release()
 
     def like(self, look):
-        found = near(look["pattern"], look["colors"], look["seconds"])
+        colors = look["colors"]
+        if self.entry.get("order"):  # its own effects show the colors in the wrong order too: the one is taken that then looks right
+            colors = [int.from_bytes(self.arranged(color.to_bytes(3, "big")), "big") for color in colors]
+        found = near(look["pattern"], colors, look["seconds"])
         return found and {"effect": EFFECTS.index(found[0]) + 1, "speed": found[1], "brightness": 255}
 
     @property

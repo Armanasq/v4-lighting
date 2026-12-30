@@ -8,6 +8,7 @@ import os
 
 from ...core import ipc, secrets
 from .. import power
+from ..base import ORDERS
 from . import bluetooth, net
 
 LIGHTS, KEYS = "network.json", "network-keys.json"
@@ -64,6 +65,14 @@ def _answer(key):
     return check
 
 
+def _one_of(known):
+    def check(value):
+        if not isinstance(value, str) or value not in known:
+            raise ValueError
+        return value
+    return check
+
+
 def _point(value):
     x, y = value
     return [float(net.number(v, -1e5, 1e5)) for v in (x, y)]
@@ -84,6 +93,7 @@ EXTRA = {
     "near": _flag,                                       # True: an effect of its own that comes near our look. It runs along the strip, wherever that lies
     "density": _number(1, 2000), "spacing": _number(1, 1000, float),  # of a strip: LEDs per metre, millimetres per chip
     "volts": _answer("volts"), "amps": _answer("amps"), "watts": _answer("watts"), "plug": _flag,  # what feeds a strip, see power.py
+    "order": _one_of(ORDERS), "chipset": _one_of(power.CHIPS),  # of a strip, as its user says. "order" is not there if red shows as red
     "universe": _number(0, 63999), "serial": _text(60), "firmware": _text(40), "sync": _number(1, 65535),
 }
 
@@ -104,6 +114,8 @@ def clean(entry):
     count = result["count"]
     if len(result.get("points", ())) not in (0, count) or count % result.get("rows", 1):
         raise ValueError("wrong number of LEDs")
+    if wrong := power.clash(result.get("chipset"), result.get("volts")):  # so it is never lit
+        raise ValueError(wrong)
     return result
 
 

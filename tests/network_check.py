@@ -15,7 +15,7 @@ wled      search finds the lights by WLED's mDNS name; adding one gives the name
           that the documentation's sample has, each with its source; WLED decodes exactly the bytes drawn: 300 LEDs,
           1000 LEDs and a 16 x 16 matrix; 300 LEDs at 60 frames/s: at least 55 arrive each second, under 10% of one
           core and under 1 ms for each; a still picture needs at most 3 packets/s and stays; release() returns to
-          normal within 0.3 s; after kill -9 it returns by itself within 11 s; HTTP was only ever GET /json/info;
+          normal within 0.3 s; after kill -9 it returns by itself within 11 s; HTTP was only ever GET /json/info, and GET /json/cfg once for each light that is added;
           a light that ignores live colors is reported as such, one with new LEDs or another identity is not lit
 strobe    20 changes per second between black and white arrive as at most 3 flashes in any second; 2 flashes per
           second arrive unchanged
@@ -470,8 +470,10 @@ def in_wled():
     entry, = (e for e in store.lights() if e["id"] == killed["id"])
     store.put({**entry, "address": AT["deaf"]})
     check("another light at the same address is not lit", "Another light" in helper(do="test", id=killed["id"]).get("error", ""))
-    requests = {tuple(line[2:]) for name in PARTS["wled"] for line in events(name) if line[1] == "web"}
-    check("only GET /json/info was asked", requests == {("GET", "/json/info", "")}, requests)
+    web = {name: [tuple(line[2:]) for line in events(name) if line[1] == "web"] for name in PARTS["wled"]}
+    requests = {one for asked in web.values() for one in asked}
+    check("only GET /json/info was asked, and /json/cfg", requests == {("GET", "/json/info", ""), ("GET", "/json/cfg", "")}, requests)
+    check("/json/cfg once, when a light is added", max(asked.count(("GET", "/json/cfg", "")) for asked in web.values()) == 1, {name: len(asked) for name, asked in web.items()})
 
 
 def in_strobe():

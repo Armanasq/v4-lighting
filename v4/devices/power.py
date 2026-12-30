@@ -21,7 +21,10 @@ PLAIN = bytes(range(256))
 _DIM = [bytes(value * step // 255 for value in range(256)) for step in range(256)]
 CROWD = 500         # lights a metre that no strip has. More follow only from a wrong length, such as 5 cm for 5 m, which would make it look harmless
 VOLTS = 5, 12, 24
-CROWD = 500         # lights a metre that no strip has. More follow only from a wrong length, such as 5 cm for 5 m, which would make it look harmless
+DENSE = 144         # LEDs on a metre of a 5 V strip if nobody says: the most that are usual, so that it is never taken for less than it is
+# LED chips as sellers name them: the volts of strips with them, the usual one first; how many LEDs one chip usually lights; and the order in which its
+# data sheet wants the colors, where that is sure. This only fills in answers that the user sees and can change, but for the volts, see clash()
+CHIPS = {"WS2812B": ((5,), 1, "GRB"), "WS2813": ((5,), 1, "GRB"), "SK6812": ((5,), 1, "GRB"), "APA102": ((5,), 1, "BGR"), "WS2815": ((12,), 1, ""), "WS2811": ((12, 24, 5), 3, "RGB")}
 ASKS = {"volts": VOLTS, "amps": (.1, 100), "watts": (.5, 100)}  # what each answer can be: one of these, or from one to the other
 
 
@@ -35,6 +38,15 @@ def checked(entry):
     if type(entry.get("plug")) is bool:
         found["plug"] = entry["plug"]
     return found
+
+
+def clash(chipset, volts):
+    """Why a strip with these chips must not be on this supply, or "" if it may or one of the two is not known. The controller passes the volts on as they are."""
+    needs = CHIPS[chipset][0] if isinstance(chipset, str) and chipset in CHIPS else ()
+    if not needs or not volts or volts in needs:
+        return ""
+    return (f"A {chipset} strip is made for {needs[0]} V. {volts:g} V would destroy it: take it off this supply before anything else" if volts > needs[0] else
+            f"A {chipset} strip is made for {needs[0]} V. With {volts:g} V it stays dark or shows wrong colors")
 
 
 def likely(length, count, around=0):
@@ -54,7 +66,7 @@ class Supply:
         self.plugged = self.said.get("plug") is not False and self.may > PLUG
         self.may = min(self.may, PLUG) if self.plugged else self.may
         self.dark = count * (1 if (volts or (12 if "zone" in entry else 5)) == 5 else 2)
-        self.count = count
+        self.count, self.each = count, volts == 5
         long = entry.get("length", 0) / 1000
         self.white = max(self.dark, 1000 * self.said["watts"] * long / volts) if volts and "watts" in self.said and long and count / long <= CROWD else None
         self.asks = ("tell which power supply it has" if "amps" not in self.said or "watts" in self.said and not volts else
@@ -63,11 +75,14 @@ class Supply:
         self.step, self.at = 255, None  # how bright it was last, of 255, and when that was less than it should be
 
     def draws(self, frame, step=255):
-        """mA. With the watts of the seller each light counts by its brightest color, as nobody says what one color alone takes of them."""
+        """mA. With the watts of the seller each light counts by its brightest color, as nobody says what one color alone takes of them. Each LED of a 5 V
+        strip takes its 20 mA for each color, whatever a seller says, so there the way that finds more counts."""
         sent = frame.translate(_DIM[step]).translate(self.curve)
+        counted = self.dark + sum(sent) / len(sent) * 3 * self.count * COLOR / 255
         if self.white is None:
-            return self.dark + sum(sent) / len(sent) * 3 * self.count * COLOR / 255
-        return self.dark + (self.white - self.dark) * sum(map(max, sent[::3], sent[1::3], sent[2::3])) * 3 / len(sent) / 255
+            return counted
+        told = self.dark + (self.white - self.dark) * sum(map(max, sent[::3], sent[1::3], sent[2::3])) * 3 / len(sent) / 255
+        return max(told, counted) if self.each else told
 
     def fits(self, frame, top=255):
         """The greatest step up to `top` with which it draws no more than it may, or 0."""
@@ -89,7 +104,7 @@ class Supply:
 
     def most(self):
         """The most brightness, of 255, for an effect that a controller runs by itself: as if it were white everywhere."""
-        full = self.white or self.dark + 3 * self.count * COLOR
+        full = max(self.white or 0, self.dark + 3 * self.count * COLOR) if self.each or not self.white else self.white
         most = 255 if full <= self.may else max(0, int((self.may - self.dark) / (full - self.dark) * 255))
         self.at = self.at if most == 255 else time.monotonic()
         return most

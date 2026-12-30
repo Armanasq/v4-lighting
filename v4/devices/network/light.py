@@ -15,12 +15,14 @@ from dataclasses import dataclass, replace
 from ...core import ipc, secrets
 from ...core.scene import Device, Led, pieces
 from .. import base, power, wear
+from ..base import ORDERS, ordered
 from ..products import families
 from . import net, store
 
 PATIENCE = 2, 30    # seconds between attempts to reach a light, first and longest
 LOOK = 15           # seconds between checks that a light is still there
 TEST = 4            # seconds a test takes
+LAST, LONG = "last", 8  # a test that lights only the last LED, to see whether their number is right, and its seconds
 SETTLED = .5        # seconds that an effect of the light's own must be wanted before it starts, so that a moved slider sends one
 FLASHES = 3         # per second at most, see Flashes
 SECOND = 1.1        # of the flash limit: the network can bring frames closer together than they were sent
@@ -106,6 +108,12 @@ def request(number):
     return "test-" + hashlib.sha256(number.encode()).hexdigest()[:16]
 
 
+def trial(request):
+    """What manage.test() has left with a request: an order of colors to try, or LAST. None: the test as it is, in the order that is saved."""
+    what = ipc.collect(request + "-what")
+    return what if what in (*ORDERS, LAST) else None
+
+
 @dataclass
 class Known:
     """What stays known of a light when its Light is made anew, after a change of its name for example."""
@@ -141,6 +149,7 @@ class NetworkLight(base.Light):
         self.failed, self.missed, self.retry, self.looked, self.lead = 0, 0, 0., 0., self.delay
         self.flashes, self.sent, self.sent_at, self.again = Flashes(), None, 0., 0
         self.tested, self.request, self.own = None, request(entry["id"]), None
+        self.trial = None  # what a test tries, see trial() and arranged()
         self.asked, self.since = None, 0.  # the own effect that was wanted last, and since when
         # A color stays there without us and may be stored each time. So it is only sent with a need, and `rate` counts from when it left.
         self.slow = self.rate <= 1
@@ -158,8 +167,9 @@ class NetworkLight(base.Light):
     def take(self, entry):
         """Its entry, with another effect or other answers about what feeds it. All else in it needs a new Light."""
         self.entry, count = entry, entry["count"]
-        if "zone" in entry:  # it does not say how many lights it has. ponytail: a guess, and exact only with the watts that its user enters
-            count = entry["zone"] if "spacing" in entry or entry.get("volts") != 5 else max(entry["zone"], round(entry["length"] / 17))
+        if "zone" in entry:  # it does not say how many lights it has. ponytail: at 12 and 24 V a guess, and exact only with the watts that its user enters
+            # At 5 V each LED takes its 20 mA for each color, however many of them one chip lights. Never fewer than the chips that get colors: the length may be wrong
+            count = max(entry["zone"], round(entry["length"] * entry.get("density", power.DENSE) / 1000)) if entry.get("volts") == 5 else entry["zone"]
         known = entry if measured(entry) else {key: value for key, value in entry.items() if key != "length"}
         self.supply = power.Supply(known, count, power.STRIP, self.curve) if self.feed == "user" else None
 
@@ -200,6 +210,11 @@ class NetworkLight(base.Light):
     def shut(self):
         """Close the connections. Must work at any time."""
 
+    def arranged(self, frame):
+        """The frame as its controller needs it to show these colors. All else here, also what is written down, has the colors as they are meant."""
+        order = self.trial if self.tested is not None and self.trial in ORDERS else self.entry.get("order")
+        return ordered(frame, order) if order and isinstance(frame, bytes) else frame
+
     # The interface of base.Light
 
     def draw(self, frame):
@@ -213,7 +228,7 @@ class NetworkLight(base.Light):
         if not self.online and not self.connect(now):
             return
         if ipc.receive(self.request):
-            self.tested = now
+            self.tested, self.trial = now, trial(self.request)
         if self.tested is not None:
             if known.left:  # but now its user wants to see it: from the start, as it may show something new
                 known.left, known.on, self.online = "", False, False
@@ -266,7 +281,7 @@ class NetworkLight(base.Light):
                     self.worn.goes()
                 self.mine, self.after = self.mine or self.tested is None, False
             try:
-                self.show(frame)
+                self.show(self.arranged(frame))
             finally:
                 if known.at == at:
                     self.leaves()
@@ -285,7 +300,7 @@ class NetworkLight(base.Light):
 
     def ready(self, frame):
         """Whether a light that may store each color can have this one now."""
-        if self.sent is None and self.reached is not None and self.shows(self.reached, frame):  # it shows this already, from before a new start
+        if self.sent is None and self.reached is not None and self.shows(self.reached, self.arranged(frame)):  # it shows this already, from before a new start
             self.state, self.told = self.lit, ""
             return False
         if self.after and not any(frame) and not self.mine:  # the dark frames of manage.test()
@@ -355,7 +370,7 @@ class NetworkLight(base.Light):
             self.leave(why)
         else:
             known.on = not why and any(known.frame)
-            if self.slow and self.shows(state, known.frame):
+            if self.slow and self.shows(state, self.arranged(known.frame)):
                 self.sent, known.tries = known.frame, 0
                 self.state = self.lit if self.state == UNSURE else self.state
 
@@ -480,7 +495,7 @@ class NetworkLight(base.Light):
         with suppress(ValueError):
             if data.startswith(b'{"'):
                 sent = [json.loads(data)]
-        said = [self.shows(state, one) for one in sent]
+        said = [self.shows(state, self.arranged(one)) for one in sent]
         return any(said) or None in said and self._mark().exists()
 
     def note(self, sent, own=False):
@@ -510,7 +525,9 @@ class NetworkLight(base.Light):
         """Red, green, blue, then white with the first quarter red: that is where the light begins. Only green where each color may be stored."""
         count = len(self.device.leds)
         size = self.device.rows * self.device.columns
-        if seconds >= TEST:
+        if self.trial == LAST and count > 1 and seconds < LONG:
+            return bytes(3 * (size - 1)) + bytes((200, 200, 200))
+        if self.trial == LAST or seconds >= TEST:
             self.tested, self.after = None, True
             return None
         if self.one_color:

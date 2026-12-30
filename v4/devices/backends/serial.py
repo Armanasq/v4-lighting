@@ -3,7 +3,8 @@
     "lights": {"serial": {"strips": [{"on": true, "port": "serial:0123456789ab", "protocol": "adalight",
                                       "speed": 115200, "count": 60, "name": "Behind the screen", "length": 1200,
                                       "id": "serial:0a1b2c3d4e5f", "numbered": false,
-                                      "volts": 5, "amps": 4, "watts": 18, "plug": false}]}}     what feeds it, see power.py
+                                      "volts": 5, "amps": 4, "watts": 18, "plug": false,     what feeds it, see power.py
+                                      "order": "GRB", "chipset": "WS2812B"}]}}     only if red shows as green; the second is a note
 
     python3 -m v4.devices.backends.serial    the ports of this computer, and what to write for each. It opens none
 
@@ -44,9 +45,10 @@ import termios
 import time
 from pathlib import Path
 
+from ...core import ipc
 from .. import power
-from ..base import Light, NotReady
-from ..network.light import place
+from ..base import ORDERS, Light, NotReady, ordered
+from ..network.light import NetworkLight, place, request, trial
 from ..products import families
 
 PORTS, PLACES, TTYS = Path("/dev/serial/by-id"), Path("/dev/serial/by-path"), Path("/sys/class/tty")
@@ -171,7 +173,12 @@ def checked(strip):
     greets = strip.get("greets") is True
     if greets and not PROTOCOLS[protocol][1]:
         raise ValueError(f"a strip with {protocol} never says that it is one")
-    return port, protocol, speed, count, name or "LED strip", length, greets, tuple(sorted(fed.items()))
+    order = strip.get("order")
+    if order is not None and order not in ORDERS:
+        raise ValueError(f"choose one of the orders {', '.join(ORDERS)}")
+    if wrong := power.clash(strip.get("chipset") if isinstance(strip.get("chipset"), str) else "", fed.get("volts")):
+        raise ValueError(wrong)
+    return port, protocol, speed, count, name or "LED strip", length, greets, order, tuple(sorted(fed.items()))
 
 
 def duration(protocol, speed, count):
@@ -183,8 +190,10 @@ class Strip(Light):
     closing = 4  # a frame on its way, a dark one, and a port that is stuck
     state = "Starting"
 
-    def __init__(self, id, port, protocol, speed, count, name, length, greets, fed=()):
-        self.settings = port, protocol, speed, count, name, length, greets, fed
+    tested = trial = None  # since when a test shows, and what it tries
+
+    def __init__(self, id, port, protocol, speed, count, name, length, greets, order=None, fed=()):
+        self.settings, self.order, self.request = (port, protocol, speed, count, name, length, greets, order, fed), order, request(id)
         self.protocol, self.device = protocol, place({"id": id, "name": name, "count": count, "length": length})
         self.belongs(families()["serial-strips"])
         self.supply = power.Supply(dict(fed), count, power.USB)
@@ -253,7 +262,11 @@ class Strip(Light):
 
     def draw(self, frame):
         if self.ready():
-            self.send(frame)
+            if ipc.receive(self.request):  # from manage.test(), as for a light of the network
+                self.tested, self.trial = time.monotonic(), trial(self.request)
+            if self.tested is not None and (shown := NetworkLight.test(self, time.monotonic() - self.tested)):
+                return self.send(ordered(self.dimmed(shown), self.trial if self.trial in ORDERS else self.order))
+            self.send(ordered(frame, self.order))
 
     def release(self):
         """Dark: none has an effect of its own to go back to."""

@@ -3,7 +3,8 @@
 Sources: kno.wled.ge "JSON API", "UDP realtime" and "DDP"; WLED 0.15.1 wled00/udp.cpp and e131.cpp; 3waylabs.com/ddp.
 Real-time packets take over the strip and end by themselves: each carries the seconds after which WLED goes back
 to what it did before. Nothing is ever written to its settings, presets or state; over HTTP it is only asked for
-/json/info.
+/json/info, and once, when it is added, for /json/cfg: json.cpp L1088 sends that file as it is, and cfg.cpp L807-830 says what each
+output has as "type" and "order". WLED puts the colors in that order itself, so they go to it as red, green, blue.
 """
 import struct
 
@@ -24,6 +25,10 @@ SECONDS = 10
 ONE_PACKET = 489   # LEDs in one DNRGB packet; more go over DDP, which shows all parts at once
 DDP_PORT, DDP_DATA = 4048, 1440  # bytes in a packet: 480 LEDs, as the specification advises
 MILLIMETRES = 1000 / 60  # between two LEDs until the user enters the length: 60 per metre is the most common
+
+
+ORDERS = "GRB", "RGB", "BRG", "RBG", "BGR", "GBR"  # const.h L344-349. The upper half of the byte is about white
+TYPES = {22: "WS281x", 24: "WS2811, 400 kHz", 27: "APA106", 30: "SK6812 RGBW", 31: "TM1814", 50: "WS2801", 51: "APA102", 52: "LPD8806"}  # const.h L290-320
 
 
 def ddp(frame, number):
@@ -51,6 +56,20 @@ def _info(address, port):
     return info, mac, int(net.number(info["leds"]["count"], 1, store.MOST))
 
 
+def _outputs(address, port):
+    """[name, value] of the LED chip and the order of colors that its user has set in WLED, or nothing if it does not tell, as with a PIN."""
+    web = net.Http(address, port)
+    try:
+        outputs = [one for one in net.part(web.ask("GET", "/json/cfg", limit=1 << 16), "hw", "led", "ins", kind=list) if isinstance(one, dict)]
+    except net.TROUBLE:
+        return []
+    finally:
+        web.close()
+    chips = [TYPES[one["type"]] for one in outputs if type(one.get("type")) is int and one["type"] in TYPES]
+    orders = [ORDERS[one["order"] & 15] for one in outputs if type(one.get("order")) is int and 0 <= one["order"] & 15 < len(ORDERS)]
+    return [[name, ", ".join(dict.fromkeys(said))] for name, said in (("LED chip", chips), ("Color order", orders)) if said]
+
+
 def lights(address, port):
     info, mac, count = _info(address, port)
     version, matrix = net.text(info.get("ver"), 40), net.part(info, "leds", "matrix")
@@ -65,7 +84,7 @@ def lights(address, port):
     entry["facts"] = [[name, value] for name, value in (
         ("Name", entry["name"]), ("Product", product), ("Firmware", version), ("Chip", net.text(info.get("arch"), 30)),
         ("LEDs", str(count)), ("Matrix", f"{count // entry['rows']} x {entry['rows']}" if "rows" in entry else ""),
-        ("Hardware address", mac)) if value]
+        ("Hardware address", mac)) if value] + _outputs(address, port)
     return [entry]
 
 

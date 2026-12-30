@@ -29,6 +29,7 @@ from .power import RISE, STRIP, Supply
 TESTED = "tested on a real device"
 PROGRAM = "tested on another project's own program"
 WRITTEN = "written from the standard, not tried"
+ORDERS = tuple(map("".join, itertools.permutations("RGB")))  # which color each of three bytes lights on a strip: "GRB" shows green for the first
 AGAIN = 20  # seconds until a picture that stands still goes to a device with a battery again. It may have slept meanwhile
 
 
@@ -40,6 +41,16 @@ def keep_ids(ids, there):
     for place, number in there.items():
         if place not in ids:
             ids[place] = next(id for id in itertools.chain([number], (f"{number}#{n}" for n in itertools.count(2))) if id not in ids.values())
+
+
+def ordered(frame, order):
+    """The frame for a strip whose user saw the colors in this order, one of ORDERS, or None if it is as it should be."""
+    if not order:
+        return frame
+    sent = bytearray(frame)
+    for at, color in enumerate(order):
+        sent[at::3] = frame["RGB".index(color)::3]
+    return bytes(sent)
 
 
 class NotReady(Exception):
