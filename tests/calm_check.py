@@ -102,7 +102,7 @@ time.sleep(3)
 check("told", 2 <= len(written) <= 4, f"{len(written)} times in 3 s")
 
 live, ages, seen = ipc.Live(), [], len(steps)
-back = after(live.read)
+back = after(lambda: live.read(True))
 end = time.monotonic() + 1
 seen = len(steps)
 while time.monotonic() < end:
