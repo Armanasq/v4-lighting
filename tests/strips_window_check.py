@@ -6,7 +6,7 @@
 Pass criteria, written before the first run:
   group     the shelf of effects has a group "Made for strips" with the twelve of native/strips.h, each once and each with words about it
   apt       on the page of a strip that group is the first one, on that of a keyboard "Made for keys" is, and each offers every effect once, the same ones. A mousepad gets the usual order
-  ready     the ready-made profiles have a group "Strips"; taking one of each makes a profile of the user's own that the file keeps as it is
+  ready     the ready-made profiles have a group "Strips"; taking one of each makes a profile of the user's own that the file keeps as it is, and one for the whole place says so ("whole_desk")
   settings  "Moving Line" shows "Direction" and "Tilt upward" only while "Moves" is "Turned", and what was set there is still known after another choice. Every setting
             that shows has its name for a screen reader, and where the line goes comes first
   undo      Undo takes back a change of "Moves" and names it
@@ -123,7 +123,7 @@ def main():
     profiles.take("Light Curtain")
     spin()
     mine = looks.find(bridge.store.data, "Light Curtain")
-    check("ready", not wrong and "Strips" in profiles.categories and mine and mine["layers"][0]["pattern"] == "line", f"{len(ready)} profiles {wrong or ''}")
+    check("ready", not wrong and "Strips" in profiles.categories and mine and mine["layers"][0]["pattern"] == "line" and mine.get("whole_desk") is True, f"{len(ready)} profiles {wrong or ''}")
 
     bridge.show("Light Curtain")
     view.rootObject().setProperty("place", "studio")
