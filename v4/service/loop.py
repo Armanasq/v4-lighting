@@ -558,7 +558,7 @@ class Service:
         frame.update(ready=self.ready, status=status, why=self.hub.dark(), info=" ".join(filter(None, (s.info for s in self.engine.sources.values()))),
                      colors={id: b64encode(colors).decode() for id, colors in frames.items()}, fix=fix)
         if sound:
-            frame.update(bands=[round(float(v), 3) for v in sound.bands], peak=sound.peak)
+            frame.update(bands=[round(float(v), 3) for v in sound.bands], peak=sound.peak, hears=sound.open)
         if self.hotkeys.taken:
             frame["shortcuts_taken"] = self.hotkeys.taken
         if not self.idle:

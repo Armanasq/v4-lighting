@@ -46,10 +46,12 @@ class Profiles(QObject):
 
     @Property("QVariantList", notify=changed)
     def mine(self):
+        """Those of single devices come last, with whose they are."""
+        single = looks.singles(self.data)
         return [{"name": l["name"], "what": f"look/{l['name']}", "category": l["category"],
-                 "favorite": l["favorite"], "on": l["name"] == self.bridge.current,
-                 "note": l.get("vendor_note") or ("One of your favorites" if l["favorite"] else "Comes by itself" if "when" in l else "")}
-                for l in looks.in_order(self.data)]
+                 "favorite": l["favorite"], "on": l["name"] == self.bridge.current, "about": "The list at the top and the arrows beside it leave it out" if l["name"] in single else "",
+                 "note": l.get("vendor_note") or ("One of your favorites" if l["favorite"] else f"Only for {self.bridge.name(single[l['name']])}" if l["name"] in single else "Comes by itself" if "when" in l else "")}
+                for l in sorted(looks.in_order(self.data), key=lambda l: l["name"] in single)]
 
     @Property("QVariantList", notify=changed)
     def sources(self):
@@ -143,13 +145,19 @@ class Profiles(QObject):
         look = looks.find(self.data, self.bridge.current)
         if not look:
             return {}
-        group = [l["name"] for l in looks.in_order(self.data) if l["favorite"] == look["favorite"]]
+        group = self._group(self.data, look)
         alone = [self.bridge.name(id) for id, entry in self.data["devices"].items() if entry["mode"] == "own" and entry["look"].casefold() == look["name"].casefold() and id in self.bridge.devices]
         apps = [app for app, rule in self.data["rules"].items() if look["name"].casefold() in {str(name).casefold() for name in (rule.get("look"), *rule.get("devices", {}).values())}]
         whole = "Uses all your lights. One that you set on its own afterwards leaves it. " if look.get("whole_desk") else ""
         return {"name": look["name"], "changed": looks.changed(look), "favorite": look["favorite"], "tempo": round(look["tempo"] * 100), "first": group[0] == look["name"], "last": group[-1] == look["name"],
                 "single": len(self.data["looks"]) == 1, "layers": len(look["layers"]),
                 "used": whole + (f"Shown by {', '.join(alone)} also on its own. " if alone else "") + (f"Used by {len(apps)} app rule{'s' * (len(apps) != 1)}." if apps else "")}
+
+    @staticmethod
+    def _group(data, look):
+        """The names among which it can be moved, see mine()."""
+        single = looks.singles(data)
+        return [l["name"] for l in looks.in_order(data) if l["favorite"] == look["favorite"] and (l["name"] in single) == (look["name"] in single)]
 
     def _change(self, text, change, drag=None):
         """`change` gets the data and the profile that shows."""
@@ -217,7 +225,7 @@ class Profiles(QObject):
     def move(self, by):
         """One place earlier or later, among the favorites or among the others."""
         def change(data, look):
-            group = [l["name"] for l in looks.in_order(data) if l["favorite"] == look["favorite"]]
+            group = self._group(data, look)
             to = group.index(look["name"]) + by
             if 0 <= to < len(group):
                 a, b = ([l["name"] for l in data["looks"]].index(name) for name in (look["name"], group[to]))

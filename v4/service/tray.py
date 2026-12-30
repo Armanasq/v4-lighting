@@ -41,8 +41,9 @@ LINE = Item()
 
 
 def state(data):
-    """What the menu shows of looks.json."""
-    return State(tuple((look["name"], look["favorite"]) for look in looks.in_order(data)), data["showing"]["look"], data["showing"]["off"])
+    """What the menu shows of looks.json. Looks of single devices only while one of them shows on all."""
+    single = looks.singles(data).keys() - {data["showing"]["look"]}
+    return State(tuple((look["name"], look["favorite"]) for look in looks.in_order(data) if look["name"] not in single), data["showing"]["look"], data["showing"]["off"])
 
 
 def menu(state):

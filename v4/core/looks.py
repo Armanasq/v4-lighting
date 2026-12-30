@@ -47,6 +47,7 @@ from .settings import DEFAULTS, NAME_LENGTH, STEPS, _merge
 VERSION, LAYERS, MODES = 2, 16, ("flow", "mirror", "own")
 AMBIENT = "Ambient"  # the category of the kinds of ambient light, engine/kinds.py, and of the user's own that were made from them
 IDLE = 60  # seconds until an idle layer shows, if it doesn't say
+COPIED = re.compile(r" \([a-z ]+\)( \d+)?$")  # how the names of copies for some devices end, see for_devices()
 RESERVED = {"next", "off", *STEPS}  # what --select takes besides names
 BLENDS = ("normal", "add", "lighten", "multiply", "screen")
 CHANGE = {"spread": True, "speed": 1000}  # to the corner of a desk of 1200 x 900 in about a second
@@ -355,10 +356,19 @@ def in_order(data):
     return sorted(data["looks"], key=lambda look: not look["favorite"])
 
 
+def singles(data):
+    """{name: device id} of the looks that for_devices() made for one device or some, and that they still use or keep for later. They are no choice for
+    all devices, unless the user made one a favorite."""
+    used = {entry["look"].casefold(): id for id, entry in data["devices"].items()}
+    return {look["name"]: used[look["name"].casefold()] for look in data["looks"]
+            if look["name"].casefold() in used and not look["favorite"] and COPIED.search(look["name"])}
+
+
 def neighbor(data, step):
-    """The look after (1) or before (-1) the one showing, among the favorites if there are several."""
+    """The look after (1) or before (-1) the one showing, among the favorites if there are several. Not those of single devices, unless there is nothing else."""
+    alone = singles(data)
     ring = [look for look in data["looks"] if look["favorite"]]
-    ring = ring if len(ring) > 1 else data["looks"]
+    ring = ring if len(ring) > 1 else [look for look in data["looks"] if look["name"] not in alone] or data["looks"]
     place = next((i for i, look in enumerate(ring) if look["name"] == data["showing"]["look"]), -1 if step > 0 else 0)
     return ring[(place + step) % len(ring)]["name"]
 
@@ -591,7 +601,7 @@ def for_devices(data, name, kind):
     """A copy of a look for some devices only, so that what is changed there changes nothing elsewhere. `kind`: what they are. Returns its name."""
     look = _required(data, name)
     copied, end = duplicate(data, name), f" ({kind})"
-    base = re.sub(r" \([a-z ]+\)( \d+)?$", "", look["name"])[:NAME_LENGTH - len(end)].rstrip()
+    base = COPIED.sub("", look["name"])[:NAME_LENGTH - len(end)].rstrip()
     new = rename(data, copied, free_name([entry["name"] for entry in data["looks"] if entry["name"] != copied], base + end))
     find(data, new).pop("whole_desk", None)
     find(data, new)["tried"] = True

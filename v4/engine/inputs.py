@@ -175,7 +175,7 @@ def _default_output():
 class Sound:
     """Analyzes system playback. It never opens a microphone and never stores audio."""
     def __init__(self):
-        self.info, self.fix = "Opening playback...", None
+        self.info, self.fix, self.open = "Opening playback...", None, False  # open: whether it can be read, also while nothing plays
         self.bands, self.peak, self.music, self.heard = np.zeros(110), None, Music(), 0.
         self.gain, self.release = 0, .14
         self.chunks, self.fresh = collections.deque(maxlen=40), threading.Event()
@@ -202,7 +202,7 @@ class Sound:
             except Exception as error:
                 self.info = "Playback unavailable. Retrying..."
                 logging.warning("Playback: %s", error)
-            self.bands, self.peak, self.music = np.zeros(110), None, Music()
+            self.bands, self.peak, self.music, self.open = np.zeros(110), None, Music(), False
             self.stop.wait(2)
 
     def _linux(self):
@@ -252,7 +252,7 @@ class Sound:
         """Until the stream ends, or moved() says that the sound goes to another device now. It is asked once a second."""
         analyzer, listener = Analyzer(rate), Listener(rate, channels)
         self.info, self.fix = f"{rate / 1000:g} kHz, {channels} channels", None
-        last = asked = time.monotonic()
+        last = asked = began = time.monotonic()
         shown, pause = 0., .09  # pause: seconds without samples after which nothing plays
         while not self.stop.is_set():
             self.fresh.wait(.012)
@@ -264,6 +264,7 @@ class Sound:
                 if moved():
                     return  # _run() starts over, on the new one
             now = time.monotonic()
+            self.open = now - began > 1  # without a sound server the stream begins and ends at once, again and again
             if self.chunks:
                 part = np.frombuffer(b"".join(self.chunks.popleft() for _ in range(len(self.chunks))), dtype=np.float32).reshape(-1, channels)
                 pause = .09
