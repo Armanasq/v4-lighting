@@ -3,13 +3,15 @@
 The devices in the pages show the real colors that the service sends. Only the small previews are drawn here, by
 the same engine as the lights, each with its own copy because an engine fades from one look to the next.
 """
+import functools
 import math
 
 import numpy as np
 
-from ..core import looks, scene
+from ..core import ambient, looks, scene
 from ..core.layout import GROUPS, NAMES
 from ..engine import native
+from ..system import screen
 
 AROUND = 420.  # mm beside a device that its light reaches
 TYPED = "THEQUICKBROWNFOXJUMPSOVERTHELAZYDOG"  # for previews of effects that react to keys, 5 a second
@@ -113,12 +115,27 @@ def test_pointer(now):
     return .5 + .45 * math.sin(1.1 * way), .5 + .42 * math.sin(1.7 * way + 1)
 
 
+@functools.lru_cache(maxsize=2)
+def test_screen(count):
+    """A made-up picture of a monitor, never what is on the real one: an evening sky with a sun that wanders over a dark hill. Ten of them are a second."""
+    monitor = screen.Monitor(0, 0, 1920, 1080, 597, 336)
+    columns, rows = monitor.grid
+    x, y = np.meshgrid(np.linspace(0, 1, columns), np.linspace(0, 1, rows))
+    at = .5 + .42 * math.sin(count / 23)
+    sky = np.stack([.2 + .8 * y, .1 + .35 * y, .55 - .2 * y], axis=2) + np.exp(-((x - at) ** 2 * 3 + (y - .55) ** 2) * 25)[..., None] * (1, .75, .3)
+    picture = np.where((y > .8 + .1 * np.sin(4 * x + 1))[..., None], (.02, .12, .1), sky)
+    colors = np.zeros((rows, columns, 4), np.uint8)
+    colors[..., :3] = np.clip(picture[..., ::-1], 0, 1) * 255
+    return screen.Seen((monitor,), (colors.tobytes(),), 0., count)
+
+
 class Preview:
     """Layers playing in small on the user's devices, typed on and fed with sound where they react to that. `stage`: what else
     native.Engine should know of the desk."""
     def __init__(self, data, layers, devices, places, found=None, stage=None):
         self.devices, self.cells, self.typed = devices, [frame_cells(d) for d in devices], None
         self.look = looks.drawable(data, {"tempo": 1., "layers": [{**layer, "when": ""} for layer in layers]}, found=found)
+        self.standing = functools.lru_cache(maxsize=2)(lambda monitors, shows: ambient.placed(data, monitors, shows))
         self.engine = native.Engine(devices, places, layers=max(1, len(layers)), **stage or {})
         known = native.patterns()
         self.reacts = {kind for layer in layers if layer["pattern"] in known for kind in known[layer["pattern"]].hears}
@@ -128,6 +145,8 @@ class Preview:
         key = int(now * 5)
         if "pointer" in self.reacts:  # not the real one, which only the service reads
             self.engine.point(test_pointer(now), now)
+        if "screen" in self.reacts:
+            self.engine.see(test_screen(int(now * 10)), self.standing)
         if "sound" in self.reacts:
             self.engine.bands(test_sound(now))
             self.engine.music(test_music(now))

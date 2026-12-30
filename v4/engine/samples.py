@@ -28,6 +28,8 @@ def _told(about, sample):
 
 
 SAMPLES = [
+    _told("Your screen goes on over the lights. A strip behind a monitor shows on the wall what is at the edge of the picture, and lights farther away glow in its colors.",
+          _sample("Screen", "Beyond the Screen", "screen")),
     _sample("Classic", "Synced Rainbow", "sync", colors=[0xFF0000, 0xFFFF00, 0x00FF00, 0x00FFFF, 0x0000FF, 0xFF00FF],
             seconds=11),
     _sample("Classic", "Per-Key Aurora", "drift", colors=[0xFF0000, 0xFFFF00, 0x00FF00, 0x00FFFF, 0x0000FF, 0xFF00FF],

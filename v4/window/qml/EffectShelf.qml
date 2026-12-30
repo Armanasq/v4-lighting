@@ -3,7 +3,7 @@ import QtQuick
 // Not a GridView: that builds what is out of sight bit by bit, and a screen reader met tiles without a name
 Scroll {
     id: root
-    property string shelf: "moving"  // moving, sound or keys
+    property string shelf: "moving"  // moving, which has those from the screen too, sound, pointer or keys
     property bool keyed: true        // whether the lights are keys: "Key Map" says nothing to others, whose single lights are painted instead
     property bool wide: false        // under "keys" also what moves by itself and answers presses too
     property string chosen           // the name of the one that is marked
@@ -15,7 +15,7 @@ Scroll {
     readonly property int columns: Math.max(1, Math.floor(width / least))
     readonly property var all: D.effects    // held here: Qt reads a list of the app anew for every entry that is taken out of it
     readonly property var entries: {
-        const own = all.filter(p => shelf === (p.reacts || "moving") && (root.keyed || p.name !== "map"))
+        const own = all.filter(p => shelf === (!p.reacts || p.reacts === "screen" ? "moving" : p.reacts) && (root.keyed || p.name !== "map"))
         return shelf === "keys" && wide ? own.concat(all.filter(p => p.keys && !p.reacts).map(p => Object.assign({}, p, {group: "Move by themselves, and answer your keys"}))) : own
     }
     readonly property var laid: {    // {spots: [{x, y}] of each entry, titles: [{text, y}], height}

@@ -1,7 +1,7 @@
 """What each light shows of a screen: where the screens stand, which part of the picture each light continues, and how that changes over time.
 
     stands = placed(data, monitors, 0)             [(Stand, number of the monitor), ...]
-    table = Table(stand, points, reach, wall, columns, rows)      once for a layout: which cells of the small picture each light takes, and how much of each
+    table = Table(stand, points, depth, columns, rows)      once for a layout: which cells of the small picture each light takes, and how much of each
     calm = Calm(.3);  calm.step(light, now)        what they show now: cuts at once, small changes slowly
 
 The picture comes as a small raster of cells with the mean light of each (native/engine.c, v4e_cells). A light takes a weighted mean of cells, so all the
@@ -14,7 +14,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from . import desk, room
+from . import desk, pictures, room
 
 SIDE = 3                    # pixels of the small picture in a cell, each way
 USUAL = 597., 336.          # mm of a picture whose monitor does not say: 27 inches and 16:9
@@ -22,15 +22,22 @@ RAISED, BACK, GAP = 110., 100., 20.  # mm from the desk to the picture, from the
 AROUND = 40.                # mm beyond its outline that still count as behind a monitor
 BEHIND = -400., 60.         # mm from the plane of the picture to such a light, negative: away from the user
 FADES = .25                 # a light elsewhere shows a mean this much wider for each mm that it is away from the picture
-FINEST = 8.                 # mm: the sharpest that a light looks
+FINEST = 8.                 # mm: the sharpest that a light looks, half the way from one to the next at 60 a metre
+SPOT = .1                   # of the way to the wall: how wide a light behind a monitor looks. Its spot there is .64 of it to each side where it has half its strength
+WALL, WHITE = 70., 0xFFFFFF  # mm from a strip behind a monitor to the wall, and its color, where nobody said it
+LEAST = .2                  # of its strongest color part that a wall is taken to give back at least of the others: a light can't make up for more
 BLACK, BARS = .002, (.03, .4)  # light of a cell that counts as black, and the least and most of the height or width that is a bar
-SETTLES = 1.                # seconds that new bars must stay the same
+SETTLES, SLIP = 1., .2      # seconds that new bars must stay the same, and how long they may look different meanwhile
+DARK = .01, .02             # red, green and blue of a light together, at most 3: goes out below the first, and on above the second. In less than that an LED has
+                            # one or two steps of each color, and gray turns blue or green
+STILL, THERE = .01, .002    # in the square root of light: less than that is no change, and so near to it a change has arrived. 1 / 255 on a screen is .003 to .013
+GLOW = .06                  # the most light of a light that glows where the screen is black
 
 
 @dataclass(frozen=True)
 class Stand:
-    """The picture of a monitor: the middle of its lower edge, where it looks (0: to the user, clockwise from above), its size, and the light that is
-    fixed to its back, "" if none is known."""
+    """The picture of a monitor: the middle of its lower edge, where it looks (0: to the user, clockwise from above), its size, the light that is
+    fixed to its back, "" if none is known, and how far that is from the wall and the color of the wall."""
     x: float
     y: float
     z: float
@@ -38,13 +45,14 @@ class Stand:
     width: float
     height: float
     light: str = ""
+    wall: float = WALL
+    color: int = WHITE
 
     def seen(self, points):
         """(across from its middle, up from its lower edge, in front of it) of points (x, y, z)."""
         points = np.asarray(points, float).reshape(-1, 3) - (self.x, self.y, self.z)
         c, s = math.cos(math.radians(self.angle)), math.sin(math.radians(self.angle))
         return points[:, 0] * c + points[:, 1] * s, points[:, 2], points[:, 1] * c - points[:, 0] * s
-
 
     def corners(self):
         """(x, y, z) of the picture's corners as seen from the front: lower left, lower right, upper right, upper left."""
@@ -58,7 +66,7 @@ def stands(data):
     for entry in data["desk"]["arrangements"][data["desk"]["current"]]["devices"]:
         screen = entry.get("screen")  # see desk.behind_screen()
         if isinstance(screen, dict):
-            found.append(Stand(entry["x"], entry["y"], screen["z"], entry.get("angle", 0), *screen["size"], entry["id"]))
+            found.append(Stand(entry["x"], entry["y"], screen["z"], entry.get("angle", 0), *screen["size"], entry["id"], screen.get("wall", WALL), screen.get("wall_color", WHITE)))
             known.add(screen.get("on"))
     now, at = room.now(data), room.desk_at(data)
     if now and at:
@@ -108,18 +116,21 @@ def _away(stand, points):
 
 class Table:
     """The cells that each light takes: `first`, `cell` and `weight` as v4e_weigh() wants them. `lights`: [[(x, y, z), ...] of each light]. `depth`: how
-    far into the picture they look, as a share of its height. `wall`: mm from a strip behind the monitor to the wall. `inside`: the part of the picture that
+    far into the picture they look, as a share of its height. `back`: for each light the color of the wall that it shines at. `inside`: the part of the picture that
     is not black bars, (left, top, right, bottom) from 0 to 1."""
-    def __init__(self, stand, lights, depth, wall, columns, rows, inside=(0., 0., 1., 1.)):
+    def __init__(self, stand, lights, depth, columns, rows, inside=(0., 0., 1., 1.)):
         self.first, cells, weights = np.zeros(len(lights) + 1, np.int32), [], []
         across, up = (np.arange(columns) + .5) / columns, 1 - (np.arange(rows) + .5) / rows
         # where each cell is in mm if what is between the bars were the whole picture
         x = ((across - inside[0]) / (inside[2] - inside[0]) - .5) * stand.width
         y = (up - (1 - inside[3])) / (inside[3] - inside[1]) * stand.height
         within = (np.abs(x) <= stand.width / 2 + 1e-6, (y >= -1e-6) & (y <= stand.height + 1e-6))
+        color = np.array([stand.color >> 16 & 255, stand.color >> 8 & 255, stand.color & 255]) / 255
+        self.back = np.ones((len(lights), 3))
         for i, points in enumerate(lights):
             sum_ = 0.
-            for middle, spread in _parts(stand, points, depth * stand.height, wall):
+            for middle, spread, behind in _parts(stand, points, depth * stand.height):
+                self.back[i] = pictures.linear(color) if behind else 1
                 a, b = (np.where(ok, np.exp(-.5 * ((at - m) / s) ** 2), 0) for at, ok, m, s in zip((x, y), within, middle, spread))
                 sum_ = sum_ + np.outer(b / max(b.sum(), 1e-12), a / max(a.sum(), 1e-12))
             flat = (sum_ / len(points)).ravel()
@@ -130,26 +141,26 @@ class Table:
         self.cell, self.weight = np.concatenate(cells).astype(np.int32), np.concatenate(weights).astype(np.float32)
 
 
-def _parts(stand, points, depth, wall):
-    """((across, up), (spread across, spread up)) in mm of the bell that each point of a light sees the picture through."""
+def _parts(stand, points, depth):
+    """((across, up), (spread across, spread up), whether it is behind the monitor) in mm of the bell that each point of a light sees the picture through."""
     u, h, front = stand.seen(points)
     away, a, b = _away(stand, points)
     for i in range(len(u)):
         if abs(u[i]) <= stand.width / 2 + AROUND and -AROUND <= h[i] <= stand.height + AROUND and BEHIND[0] <= front[i] <= BEHIND[1]:
             sides = stand.width / 2 - abs(u[i]), h[i], stand.height - h[i]  # to the edge beside it, below it and above it
-            side, along = min(sides), max(FINEST, .5 * wall)
+            side, along = min(sides), max(FINEST, SPOT * stand.wall)
             at = [math.copysign(stand.width / 2, u[i]) if sides[0] == side else a[i], (0. if sides[1] == side else stand.height) if side != sides[0] else b[i]]
-            yield at, (max(depth / 2, FINEST), along) if side == sides[0] else (along, max(depth / 2, FINEST))
+            yield at, (max(depth / 2, FINEST), along) if side == sides[0] else (along, max(depth / 2, FINEST)), True
         else:
             along = max(FINEST, FADES * away[i])
             inward = max(depth / 2, along)
-            yield (a[i], b[i]), (inward if abs(u[i]) > stand.width / 2 else along, inward if not 0 < h[i] < stand.height else along)
+            yield (a[i], b[i]), (inward if abs(u[i]) > stand.width / 2 else along, inward if not 0 < h[i] < stand.height else along), False
 
 
 class Bars:
     """The black bars of a film, which are not what a light should show. New ones count once they stayed the same for a while, as a dark scene has some too."""
     def __init__(self):
-        self.now, self.new, self.since = (0, 0, 0, 0), None, 0.
+        self.now, self.new, self.since, self.same = (0, 0, 0, 0), None, 0., 0.
 
     def look(self, cells, now):
         """The part of the picture (rows, columns, 3) between them, as Table() takes it."""
@@ -157,10 +168,12 @@ class Bars:
         if lit.any():
             rows, columns = np.flatnonzero(lit.any(axis=1)), np.flatnonzero(lit.any(axis=0))
             found = _pair(rows[0], len(lit) - 1 - rows[-1], len(lit)) + _pair(columns[0], lit.shape[1] - 1 - columns[-1], lit.shape[1])
-            if found != self.new:
-                self.new, self.since = found, now
-            if now - self.since >= SETTLES or not any(found):
-                self.now = found
+            if found == self.new:
+                self.same = now
+            elif self.new is None or now - self.same >= SLIP:
+                self.new, self.since, self.same = found, now, now
+            if now - self.since >= SETTLES:
+                self.now = self.new
         above, below, left, right = self.now
         return left / lit.shape[1], above / lit.shape[0], 1 - right / lit.shape[1], 1 - below / lit.shape[0]
 
@@ -172,30 +185,32 @@ def _pair(one, other, count):
 
 class Calm:
     """Follows what the lights should show: a change that is seen at once is shown at once, and small ones, as from noise or a slow film, take up to a second.
-    In the square root of light, in which equal steps look about equal."""
+    It never goes past its aim, and a light goes out as a whole and not one color after the other. In the square root of light, in which equal steps look about equal."""
     def __init__(self, amount):
         self.slow, self.shown, self.last = amount, None, None
 
     def step(self, wanted, now):
-        wanted = np.sqrt(np.clip(wanted, 0, 1))
         if self.shown is None or self.shown.shape != wanted.shape:
-            self.shown = wanted
-        else:
-            off = np.abs(wanted - self.shown).max(axis=1, keepdims=True)
-            takes = self.slow / (1 + (off / .08) ** 2)  # seconds
-            part = 1 - np.exp(-max(now - self.last, 0.) / np.maximum(takes, 1e-6))
-            self.shown = np.where(off < .002, wanted, self.shown + (wanted - self.shown) * part)  # half a step of 255: it arrives, so that the service can rest
-        self.last = now
-        return self.shown ** 2
+            self.shown, self.last = np.zeros_like(wanted), None
+            self.out = self.moves = np.ones((len(wanted), 1), bool)
+        self.out = wanted.sum(axis=1, keepdims=True) < np.where(self.out, DARK[1], DARK[0])
+        wanted = np.where(self.out, 0, np.sqrt(np.clip(wanted, 0, 1)))
+        off = np.abs(wanted - self.shown).max(axis=1, keepdims=True)
+        takes = self.slow / (1 + (off / .08) ** 2)  # seconds
+        part = 1 - np.exp(-max(now - self.last, 0.) / np.maximum(takes, 1e-6)) if self.last is not None else np.ones_like(off)
+        self.moves = self.moves | (off >= STILL)
+        self.shown = np.where(self.moves, np.where(off < THERE, wanted, self.shown + (wanted - self.shown) * part), self.shown)
+        self.moves, self.last = self.moves & (off >= THERE), now  # it arrives and stays, so that the service can rest
+        light = self.shown ** 2
+        return np.where(light.sum(axis=1, keepdims=True) < DARK[0], 0, light)
 
 
-def tinted(light, vivid, wall):
-    """The colors for the lights: stronger or weaker than on the screen, and so that they look right on a wall of this color (0xRRGGBB). Too much light keeps its hue."""
-    if vivid != 1:
-        gray = light @ (.2126, .7152, .0722)
-        light = gray[:, None] + (light - gray[:, None]) * vivid
-    if wall != 0xFFFFFF:
-        back = np.maximum(((np.array([wall >> 16 & 255, wall >> 8 & 255, wall & 255]) / 255) ** 2.2), .05)
-        light = light * back.min() / back
-    light = np.maximum(light, 0)
-    return light / np.maximum(light.max(axis=1, keepdims=True), 1)
+def tinted(light, vivid, back, glow=0.):
+    """The light that the lights give: with stronger or weaker colors than the screen, and so that it looks right on a wall that gives back `back` of it (linear).
+    That never takes more current than without, and too much light keeps its hue. `glow`, 0 to 1: how much of a white glow stays where the screen is black."""
+    if vivid != 1 or glow:
+        gray = (light @ (.2126, .7152, .0722))[:, None]
+        light = np.maximum(gray + (light - gray) * vivid, 0) + np.maximum(glow * GLOW - gray, 0)
+    given = light / np.maximum(back / np.maximum(back.max(axis=1, keepdims=True), 1e-6), LEAST)
+    given = given * light.sum(axis=1, keepdims=True) / np.maximum(given.sum(axis=1, keepdims=True), 1e-9)
+    return given / np.maximum(given.max(axis=1, keepdims=True), 1)

@@ -1898,8 +1898,7 @@ static const struct v4e_parameter PARAMETERS[V4E_PARAMETERS] = {
     [V4E_DEPTH] = {"depth", "Depth of the edge", "", V4E_NUMBER},  /* how far into the picture the lights look, as a share of its height */
     [V4E_SMOOTH] = {"smooth", "Calm", "", V4E_NUMBER},
     [V4E_VIVID] = {"vivid", "Strength of the colors", "", V4E_NUMBER},
-    [V4E_WALL] = {"wall", "From the strip to the wall", "mm", V4E_NUMBER},
-    [V4E_WALL_COLOR] = {"wall_color", "Color of the wall", "", V4E_COLOR},
+    [V4E_GLOW] = {"glow", "Light when the screen is black", "part"},
 };
 
 /* Order is the pattern's number while running. Save names, not numbers. */
@@ -2087,7 +2086,7 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
     {{"paint", "Paint", "The pointer is a brush. Its color changes along the way, and what it painted slowly fades.", V4E_TO_POINTER, V4E_LOOP,
       COLORS(0xFF0050, 0xFFB400, 0x00DC78, 0x0064FF, 0xC800FF), {DESK, SCALE(30, 600, 95), PART(SOFTNESS, .6), R(DECAY, 1, 120, 9), BACKGROUND(0)}}, paint_, 0},
     {{"screen", "Screen", "Your screen goes on over the lights: each shows what is on the edge next to it.", V4E_TO_SCREEN, V4E_UNUSED, COLORS(0xFFFFFF),
-      {R(SHOWS, 0, 4, 0), R(DEPTH, .02, 1, .15), PART(SMOOTH, .3), R(VIVID, 0, 2, 1), R(WALL, 10, 500, 80), R(WALL_COLOR, 0, 0xFFFFFF, 0xFFFFFF)}}, picture, ENDLESS},
+      {R(SHOWS, 0, 4, 0), R(DEPTH, .02, 1, .05), PART(SMOOTH, .3), R(VIVID, 0, 2, 1), PART(GLOW, 0)}}, picture, ENDLESS},
 };
 enum { PATTERN_COUNT = sizeof PATTERNS / sizeof *PATTERNS };
 

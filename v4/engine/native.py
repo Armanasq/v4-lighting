@@ -56,7 +56,7 @@ FLAGS = ["-std=c11", "-O3", "-Wall", "-Wextra", "-Werror", "-ffp-contract=off", 
          "-fvisibility=hidden", "-shared"]
 PREBUILT = NATIVE / "prebuilt"  # for Windows, which seldom has a C compiler
 SHIPPED = "-target", "x86_64-windows-gnu", "-mcpu=x86_64_v2", "-s"  # for 64-bit processors since 2009, and no path of who built it inside
-COLORS, PARAMETERS, LAYERS, DEVICES, POINTS = 64, 55, 16, 32, 4096
+COLORS, PARAMETERS, LAYERS, DEVICES, POINTS = 64, 54, 16, 32, 4096
 FARTHEST = 30000  # mm from the middle of the desk. A light farther away counts as there
 BLENDS = "normal", "add", "lighten", "multiply", "screen"
 SHOWN, BELOW = -1, -2  # on a light: the pattern, or what is below
@@ -563,7 +563,7 @@ class Engine:
 def _shown():
     """[(number in a look's values, name), ...] of what Watching() is told."""
     names = [p.name.decode() for p in _parameters()]
-    return [(names.index(name), name) for name in ("shows", "depth", "smooth", "vivid", "wall", "wall_color")]
+    return [(names.index(name), name) for name in ("shows", "depth", "smooth", "vivid", "glow")]
 
 
 LIGHT = pictures.linear(np.arange(256) / 255).astype(np.float32)  # of each value of a byte
@@ -582,9 +582,9 @@ class Watching:
     """What the lights of an engine show of the screens, for one layer. The table of core/ambient.py is worked out anew when a light, a monitor or a black
     bar moved, and a picture that is the same as the last one is not looked at again."""
     def __init__(self, engine, said):
-        self.shows, self.depth, smooth, self.vivid, self.wall, tint = said
+        self.shows, self.depth, smooth, self.vivid, self.glow = said
         self.lights = [(device, engine.points[device.id]) for device in engine.devices]
-        self.calm, self.tint, self.count = ambient.Calm(smooth), int(tint), sum(len(points) for _, points in self.lights)
+        self.calm, self.count = ambient.Calm(smooth), sum(len(points) for _, points in self.lights)
         self.seen = self.where = self.wanted = None
         self.parts, self.bars = [], {}  # parts: [(number of the monitor, the numbers of its lights, Table)]
 
@@ -609,8 +609,8 @@ class Watching:
             self.where, self.parts = (placed, inside), self.arrange(placed, {n: (one.shape[1], one.shape[0]) for n, one in shown.items()}, inside)
         light = np.zeros((self.count, 3), np.float32)
         for n, numbers, table in self.parts:
-            light[numbers] = table.of(shown[n])
-        return ambient.tinted(light, self.vivid, self.tint)
+            light[numbers] = ambient.tinted(table.of(shown[n]), self.vivid, table.back, self.glow)
+        return light
 
     def arrange(self, placed, grids, inside):
         stands, first, lights = [stand for stand, _ in placed], 0, {}
@@ -618,7 +618,7 @@ class Watching:
             for i, light in enumerate(points):
                 lights.setdefault(ambient.nearest(stands, light, device.id.removesuffix(scene.ONE)), []).append((first + i, light))
             first += len(points)
-        return [(placed[k][1], [number for number, _ in some], Weighed(stands[k], [light for _, light in some], self.depth, self.wall, *grids[placed[k][1]], inside[placed[k][1]]))
+        return [(placed[k][1], [number for number, _ in some], Weighed(stands[k], [light for _, light in some], self.depth, *grids[placed[k][1]], inside[placed[k][1]]))
                 for k, some in lights.items()]
 
 
