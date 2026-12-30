@@ -49,6 +49,7 @@ import numpy as np
 from ..core import ambient, paths, pictures, scene
 from ..core.layout import GROUPS, NAMES
 from ..core.waves import Front
+from . import made
 
 NATIVE = Path(__file__).resolve().parent.parent / "native"
 SOURCES = [NATIVE / "engine.c", NATIVE / "engine.h", NATIVE / "storm.h", NATIVE / "games.h", NATIVE / "scenes.h", NATIVE / "music.h", NATIVE / "pointer.h", NATIVE / "strips.h"]
@@ -318,6 +319,7 @@ class Engine:
         self._lib, self.devices, self._slots, self._together, self.led = library(), [], [None] * layers, [], False
         self._pictures, self._played, self._moment = {}, {}, None  # {slot: (the layer's name in _slots, its "picture")}, {that name: [seconds, turns]}
         self._screens, self._seen, self._stands, self._watching = {}, None, None, {}  # {slot: the settings of its Screen pattern}, what see() was given, {slot: Watching}
+        self._made, self.locked = {}, False  # {slot: (pattern, its Show)}, see made.py. locked: whether the screen is, which some of them answer
         self._engine = self._lib.v4e_create(layers)
         if not self._engine:
             raise MemoryError("There is not enough memory for the lighting engine")
@@ -406,16 +408,22 @@ class Engine:
                                                 for r in range(device.rows) for c in range(device.columns)], np.intp) for device in devices}
             self._ours = [device.id for device in devices if _has_our_keys(device)]
             self.devices, self._given, self._masks = list(devices), None, {}  # masks: {slot: what overlay it has}, while timelines run
+        for _, show in self._made.values():
+            show.arrange(self.stage())
 
     def press(self, device, row, column, now):
         """A key went down."""
         led = self._index.get((device, row, column))
         if led is not None:
             self._lib.v4e_press(self._engine, led, now)
+            for _, show in self._made.values():
+                show.touch(*self.spots[led][0][:3], 1., now)
 
     def touch(self, x, y, now, strength=1., z=0.):
         """The same anywhere, in mm from the middle of the desk's top: a mouse click, or a test from the window."""
         self._lib.v4e_touch(self._engine, x, y, z, strength, now)
+        for _, show in self._made.values():
+            show.touch(x, y, z, strength, now)
 
     def point(self, place, now):
         """The mouse pointer is at (x, y), 0 to 1 over all screens together, or None if nobody knows."""
@@ -432,6 +440,8 @@ class Engine:
     def music(self, now):
         """The latest Music, for all layers. It stays until the next."""
         self._lib.v4e_music(self._engine, byref(now))
+        for _, show in self._made.values():
+            show.music(now)
 
     def render(self, look, now, brightness=1., leader=None):
         """One frame: {device id: bytes, rows x columns x 3}. `leader` is the clock of another light, see engine/leader.py: layers that go
@@ -448,6 +458,9 @@ class Engine:
             self._watch(now)
         if self._pictures:
             self._show(now, _number(look.get("tempo"), 1.))
+        for slot, (_, show) in self._made.items():
+            colors = show.colors(now, self.locked).astype(np.float32)
+            self._lib.v4e_picture(self._engine, slot, colors.ctypes.data_as(POINTER(c_float)), len(self._index))
         level = brightness * _number(look.get("brightness"), 1.)
         if self._lib.v4e_render(self._engine, self._looks, len(self._looks), _number(look.get("tempo"), 1.), level, now,
                                 self._out, len(self._out)):
@@ -500,6 +513,13 @@ class Engine:
         if screens != self._screens:
             self._watching = {slot: one for slot, one in self._watching.items() if screens.get(slot) == self._screens.get(slot)}
             self._screens = screens
+        before, self._made = self._made, {}
+        for raw, name, layer in zip(self._looks, names, layers):
+            if layer["pattern"] in made.SHOWS:
+                pattern, old = known[layer["pattern"]], before.get(raw.slot, ("", None))
+                show = old[1] if old[0] == (name, layer["pattern"]) else made.show(layer["pattern"], self.stage())
+                show.tell({p.name: min(max(_number(layer.get(p.name), p.default), p.low), p.high) for p in pattern.parameters.values()}, layer.get("colors") or pattern.colors, _number(look.get("tempo"), 1.))
+                self._made[raw.slot] = (name, layer["pattern"]), show
         self._played = {name: played for name, played in self._played.items() if name in names}
         if shown != self._pictures:
             self._pictures, self._lying = shown, None
@@ -507,6 +527,12 @@ class Engine:
         for slot, _ in before:
             if not runs or slot not in dict(self._together):  # that it follows anew is a change, which fades
                 self._lib.v4e_follow(self._engine, slot, None, 0)
+
+    def stage(self):
+        """Where all lights are, for the patterns of made.py."""
+        numbers = [number for number, device in enumerate(self.devices) for _ in device.leds]
+        return made.Stage([self.devices[n].kind for n in numbers], [self.devices[n].id for n in numbers], np.array([np.mean([p[:3] for p in spot], axis=0) for spot in self.spots]),
+                          np.array([self._early[n] for n in numbers]), self._desk.get("width", 0.) or 1200., self._desk.get("height", 0.) or 600.)
 
     def _show(self, now, tempo):
         """Give each layer with a picture what the lights show of it at this moment."""

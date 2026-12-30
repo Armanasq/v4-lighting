@@ -31,7 +31,7 @@ def plain(layers):
     return result
 
 
-ORDER = looks.AMBIENT, "Screen", "Scenes", "Simulated", "Games", "Pointer", "Nature", "Strips", "Music", "Typing", "Gaming", "Vivid", "Calm", "Focus", "Seasonal", "Retro", "Classic"  # of the ready-made ones: what shows most comes first
+ORDER = "Wonders", looks.AMBIENT, "Screen", "Scenes", "Simulated", "Games", "Pointer", "Nature", "Strips", "Music", "Typing", "Gaming", "Vivid", "Calm", "Focus", "Seasonal", "Retro", "Classic"  # of the ready-made ones: what shows most comes first
 
 
 class Profiles(QObject):
