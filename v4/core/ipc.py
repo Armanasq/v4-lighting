@@ -147,7 +147,7 @@ def _shared(name, size):
 
 class Live:
     """The newest message from one process to another: by default the frame now on the lights, for the window.
-    The end of the memory says when somebody last read it, so that the other side need not write what nobody looks at."""
+    The end of the memory says when somebody last looked at it, so that the other side need not write what nobody looks at."""
     def __init__(self, name="live"):
         self.memory, self.raw, self.last = _shared(name, SIZE), None, None
 
@@ -156,7 +156,7 @@ class Live:
         self.memory[:len(data)] = data
 
     def watched(self):
-        """Whether somebody has read it within the last second."""
+        """Whether somebody has looked at it within the last second."""
         return 0 <= time.monotonic() - struct.unpack_from("<d", self.memory, SIZE - 8)[0] < 1
 
     def version(self):
@@ -166,8 +166,9 @@ class Live:
         except (ValueError, KeyError, TypeError, RecursionError):
             return None
 
-    def read(self, watching=True):
-        """The latest frame, or None if there is none, it is damaged, or another version wrote it. Not `watching`: one a second is enough."""
+    def read(self, watching=False):
+        """The latest frame, or None if there is none, it is damaged, or another version wrote it. `watching`: somebody looks at it, so
+        one a second is not enough. Only then is anything written into the memory."""
         if watching:
             struct.pack_into("<d", self.memory, SIZE - 8, time.monotonic())
         for _ in range(5):  # one that is just being written can't be read, and is whole some microseconds later

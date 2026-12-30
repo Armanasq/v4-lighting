@@ -97,6 +97,8 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 
 ### Fixed
 
+- A strip whose length was typed far too short, such as 5 cm, counted as one that takes almost no current, so it was not dimmed to what its supply can
+  give. Such a length no longer counts, and the page asks for it.
 - Desk: the round handle that turns a device did not work where it was drawn: it answered only at a place to the lower right of it. Now it can be
   taken anywhere on it, the device no longer jumps when you do, and it stays inside the picture, also for a device at its edge.
 - Two strips with the same controller could not be set separately without knowing how. Both had the same name, an effect chosen for one changed both, and a profile made for one
