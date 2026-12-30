@@ -9,7 +9,7 @@ Item {
     readonly property var body: way.thing || {}      // what it is on or round
     property var way: Y.now
     readonly property var view: way.view || {runs: [], first: 0, seen: 1, tape: 10}
-    readonly property real s: Math.max(.001, Math.min((width - 64) / (way.wide || 1), (height - (large ? 60 : 84)) / ((way.high || 1) + (stands ? 50 : 0))))
+    readonly property real s: Math.max(.001, Math.min((width - 64) / (way.wide || 1), (height - (stands ? 60 : large ? 120 : 84)) / ((way.high || 1) + (stands ? 50 : 0))))
     readonly property real foot: stands ? 50 * s : 0     // the stand below it, so that it is seen to be a monitor
     readonly property point origin: Qt.point(width / 2, (large ? 0 : 24) + (height - (large ? 0 : 24) - foot) / 2)
     Accessible.role: Accessible.Graphic; Accessible.name: way.says || ""
