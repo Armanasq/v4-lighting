@@ -12,9 +12,9 @@ Item {
         Txt { width: parent.width; wrapMode: Text.WordWrap; color: T.muted; size: 15; text: "Pick an effect, and its settings appear here." }
     }
     Txt { text: how.shown.label; size: 23; strong: true; height: 28; width: parent.width }
-    Txt { y: 30; width: parent.width; height: 38; wrapMode: Text.WordWrap; maximumLineCount: 2; verticalAlignment: Text.AlignTop; text: how.shown.about; size: 14; color: T.muted }
+    Txt { id: about; y: 30; width: parent.width; height: Math.max(38, implicitHeight); wrapMode: Text.WordWrap; verticalAlignment: Text.AlignTop; text: how.shown.about; size: 14; color: T.muted }
     Scroll {
-        visible: how.shown.id >= 0; y: 76; width: parent.width + 12; height: parent.height - y; contentHeight: settings.height   // 12: for its bar
+        visible: how.shown.id >= 0; y: about.y + about.height + 8; width: parent.width + 12; height: parent.height - y; contentHeight: settings.height   // 12: for its bar
         Column {
             id: settings
             width: how.width; spacing: 9
