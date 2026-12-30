@@ -87,8 +87,10 @@ Its distance is typed, chosen from four usual ones, or follows from the number o
 
 ## The page of a device
 
-- What is done daily is in sight at once: the picture with its live light, brightness, the parts of the profile, the effects and their settings. For a strip, what is set once
-  has a part of its own, "Place and hardware", in which the picture is larger: where it lies, and its length, supply and controller. Two halves, so that nothing is searched for.
+- What is done daily is in sight at once: the picture with its live light, brightness, the parts of the profile, the effects and their settings. What is set
+  once has a part of its own, in which the picture is larger. For a strip that is "Place and hardware", in two halves: where it lies, and its length, supply and controller.
+  For others it is "Device settings": key test, supply, and what the device keeps itself. A device without any of that has no such part.
+- "More settings" of an effect holds what few people use: mixing, signals, timing. Once one of them is used it is open, as it must be seen. In the Studio it always is.
 - Where a mistake can be seen it is said: at the field, and on the first view as well, with one button that puts it right.
 - No text lies on the glow of the lights. Over it words have a dark plate (Plate.qml), so that 4.5 to 1 holds also while everything is white.
 - A small picture of an effect shows the device as it lies, also the frame of a strip.

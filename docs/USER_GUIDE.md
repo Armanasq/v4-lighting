@@ -71,13 +71,14 @@ Click a device in the picture or in the list.
 - **This device**: whether it follows the desk, mirrors it or runs on its own, and its brightness. On its own it can have any profile. It gets a copy, so
   what you change there changes nothing on the other devices.
 - **A strip** is shown large, as it lies: along the desk, or behind a monitor seen from the front. Click or drag on it to choose lights, or go through them with the arrow keys.
-  Pull its **Start** and **End**. What you set once is in **Place and hardware**, above the picture:
+  Pull its **Start** and **End**. What you set once is in **Place and hardware**, below its name:
   - **Where it lies**: along the desk, behind a monitor or in segments, see [Where a strip runs](#where-a-strip-runs).
   - **Strip and supply**: its length, volts, amps and watts per metre, and what its controller can do. The app keeps to what the supply can give. If the length can't be right for
     so many lights, the page says so and offers the one that is most likely.
 - **Built-in effect**, for lights whose controller has effects: let it run one of them with its speed and brightness, or let it follow the profile.
+- **Device settings**, below the name of a device that has any: the key test, its power supply, and the next three.
 - **Moving pictures**: for a device where nobody knows whether it stores what it gets. Off, it gets still pictures only.
-- **Kept in the device** (on Linux), for many Razer mice and some keyboards, at the end of the left column: resolution (DPI) and its stages, how often the
+- **Kept in the device** (on Linux), for many Razer mice and some keyboards: resolution (DPI) and its stages, how often the
   device reports, when it sleeps, when it warns of a low battery, and how the wheel turns. A device shows only what it has. **Allow changes** first: the
   device may store them for good. Type a resolution as `800`, or `800 x 600` for across and along, and press Enter. At most 40 changes a day.
   Switched off or on, the lights change none of it. The battery is on the card of the device too, read every five minutes.
@@ -88,14 +89,14 @@ Click a device in the picture or in the list.
   for a few seconds, which stores nothing, and then **Keep in the device**. That needs **Allow changes** too, and counts to the same 40 changes a day.
   The device holds one such light, and not your whole profile. It can't tell what it holds, so the app shows what it stored last.
 - **Effects**, in groups such as *Movement*, *Nature*, *Scenes*, *From sound*, *From the mouse* and *Your keys start them*. Each has its colors and settings, a
-  strength, and a way to blend with what is under it.
+  strength, and under **More settings** a way to blend with what is under it, what it follows and how it changes by itself.
 
 **Back to how it was** undoes what you changed on this page, and **Reset to default** returns to the first settings: a profile that came
 with the app is again as it came, and one of your own is as it was before its first change.
 
 ## Test the keys
 
-On a keyboard's page. Press each key once: the picture shows which were seen, which never came, which fired twice within 30 ms (chatter) and
+On a keyboard's page, in **Device settings**. Press each key once: the picture shows which were seen, which never came, which fired twice within 30 ms (chatter) and
 which are stuck. You can light all keys red, green, blue or white to find a dead light. Hold Esc for two seconds to stop.
 
 ## Add lights
@@ -357,7 +358,7 @@ Your own programs can send signals too, see [Command line](COMMAND_LINE.md#signa
 
 ### Effects that change by themselves
 
-**Changes by itself**, at the very end of an effect's settings, says when:
+**Changes by itself**, at the very end of an effect's settings (on the page of a device under **More settings**), says when:
 
 | | |
 |---|---|

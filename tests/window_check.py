@@ -639,7 +639,7 @@ def looks():
     red = w.spin(3, lambda: lights.all("keyboard", (255, 0, 0)))
     check("own", alone and red and lights.all("pad", ICE), f"keyboard {set(lights.frame('keyboard').values())}, pad {lights.frame('pad')}")
     w.click("All gear")
-    w.click("With the others again")
+    w.click(next(text for text, *_ in w.controls() if text.endswith(", with the others again")))  # after the name of its device
     check("back", w.spin(3, lambda: lights.all("pad", (255, 0, 0))), f"pad {lights.frame('pad')}")
 
     w.click("Turn the lights off")
@@ -753,7 +753,7 @@ def apart():
     w.spin(.4)
     alone = saved()["devices"][mouse]["mode"], f"{name} has a profile of its own" in words(), "Profile of its own" in words()
     w.shot("apart-own")
-    w.click("With the others again")
+    w.click(next(text for text, *_ in w.controls() if text.endswith(", with the others again")))  # after the name of its device
     back = saved()["devices"][mouse]["mode"], [t for t in words() if "of its own" in t]
     check("own", quiet and alone == ("own", True, True) and back == ("flow", []), f"{alone}, after one click {back}")
     said["beside"], other = "OpenRGB is running, and two programs must not light one device. Close OpenRGB", []
@@ -1029,6 +1029,7 @@ def adding():
     w.bridge.open(steady)
     w.spin(.5)
     risk, name = "Nobody knows whether this light stores each color. If it does, moving pictures wear out its memory for good.", w.bridge.name(steady)
+    w.click("Choose what it gets")
     w.shot("moving")
     first = risk in words()
     w.click("Moving pictures on " + name)
@@ -1539,7 +1540,7 @@ def inside():
         w.spin(1.6)
         return [(kind, command, data[:7].hex()) for kind, command, data in sent()[old:]]
     fresh = sent(False)
-    w.click("Open Razer Basilisk V3 Pro (Wireless)", seconds=.6)
+    w.click("Open Razer Basilisk V3 Pro (Wireless)", seconds=.6), w.click("Device settings")
     shown = ["Resolution: 800 DPI", "Stage 1: 400 DPI", "Stage 2, in use: 800 DPI", "Stage 3: 1600 DPI", "Reports: 1000 a second", "Sleeps after: 5 minutes", "Battery low at: 15 %", "Wheel spins freely: off",
              "Free by itself when spun fast: on", "Battery 50 %, charging"]
     w.spin(8, lambda: all(heard(text) for text in shown))
@@ -4992,7 +4993,7 @@ def sizes(page=""):
         for size in WIDE:
             w.view.resize(*size)
             w.spin(.4)
-            w.click("Test the keys", seconds=.5)
+            w.click("Device settings"), w.click("Test the keys", seconds=.5)
             look(f"tester new {size[0]}")
             by_name = sorted(E.places, key=lambda place: -len(testing.NAMES[place]))
             faulty = by_name[20:]  # the 20 longest names are missing, the next ones have every fault
@@ -5205,7 +5206,7 @@ def sizes(page=""):
     w.bridge.gear.emit()
     look("gear own pace 1100")
     w.bridge._lit = look_of
-    w.click("With the others again")
+    w.click(next(text for text, *_ in w.controls() if text.endswith(", with the others again")))  # after the name of its device
     for size in WIDE:
         w.view.resize(*size)
         look(f"gear {size[0]}")

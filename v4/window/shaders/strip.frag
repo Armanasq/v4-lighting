@@ -29,8 +29,13 @@ void main() {
     if (before != vec2(0.)) share *= clamp(side(p, before) - d + .5, 0., 1.);
     if (after != vec2(0.)) share *= clamp(side(p - vec2(len, 0.), after) - d + .5, 0., 1.);
     float at = mix(from, to, clamp(p.x / max(len, .001), 0., 1.)) - .5;
-    vec3 c = mix(one(floor(at)), one(floor(at) + 1.), fract(at));
-    float n = (at + .5), piece = len / max(to - from, .001);  // each chip lights its stretch evenly, with a gap to the next to tell them apart
+    float n = (at + .5), piece = len / max(to - from, .001);
+    vec3 c = vec3(0.);
+    if (tapes > 0.) c = mix(one(floor(at)), one(floor(at) + 1.), fract(at));
+    else for (int i = -4; i <= 4; i++) {   // farther away the light of more chips meets, as it leaves each to all sides
+        float beyond = at + float(i) * .3 * max(d - tape, 0.) / max(piece, .001);
+        c += mix(one(floor(beyond)), one(floor(beyond) + 1.), fract(beyond)) / 9.;
+    }  // each chip lights its stretch evenly, with a gap to the next to tell them apart
     if (tapes > 0. && lights > 1. && piece > 6.)
         c = one(floor(min(n, high - .001))) * smoothstep(.4, 1.6, min(fract(n), 1. - fract(n)) * piece);
     float on = clamp(tape + .5 - d, 0., 1.) * tapes, beside = max(d - tape, 0.) / around, fade = 1. - smoothstep(.55, 1., beside);

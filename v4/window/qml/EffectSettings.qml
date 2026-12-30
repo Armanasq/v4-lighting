@@ -3,6 +3,9 @@ import QtQuick
 Item {
     id: how
     readonly property var shown: D.chosen
+    readonly property bool used: shown.blend !== "normal" && shown.blend !== undefined || F.chosen.name !== "Nothing" || F.chosen.only !== "Always" || W.chosen.kind !== "No"   // then it must be seen
+    property bool full                 // where there is nothing else to do, all of it is shown at once
+    readonly property bool deep: used || full || window.deep
     Column {
         visible: how.shown.id < 0; width: parent.width; spacing: 8
         Txt { text: "Nothing here yet"; size: 21; strong: true }
@@ -29,12 +32,13 @@ Item {
                 Txt { text: "Strength"; size: 14; color: T.muted; height: 22 }
                 Txt { anchors.right: parent.right; height: 22; size: 14; strong: true; text: Math.round(how.shown.opacity * 100) + " %" }
                 Fader { y: 22; width: parent.width; from: 0; to: 1; value: how.shown.opacity; say: "Strength"; onChanged: (v, drag) => D.setOpacity(v, drag) } }
-            Txt { text: "Over what is below"; size: 14; color: T.muted; height: 20 }
-            Flow { width: parent.width; spacing: 6; bottomPadding: 8
+            Btn { visible: !how.used && !how.full; height: 32; size: 14; flat: true; sign: window.deep ? "chevron-up" : "chevron-down"; iconSize: 15; text: window.deep ? "Fewer settings" : "More settings"; hint: "How it mixes with what is below, what it follows, and how it changes by itself"; onClicked: window.deep = !window.deep }
+            Txt { visible: how.deep; text: "Over what is below"; size: 14; color: T.muted; height: 20 }
+            Flow { visible: how.deep; width: parent.width; spacing: 6; bottomPadding: 8
                 Repeater { model: ["normal", "lighten", "add", "screen", "multiply"]
                     Btn { required property string modelData; height: 32; size: 14; text: D.blends[modelData]; checked: how.shown.blend === modelData; onClicked: D.setBlend(modelData) } } }
-            Following { width: parent.width; bottomPadding: 8 }
-            Timing { width: parent.width; bottomPadding: 8 }
+            Following { visible: how.deep; width: parent.width; bottomPadding: 8 }
+            Timing { visible: how.deep; width: parent.width; bottomPadding: 8 }
         }
     }
 }

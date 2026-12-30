@@ -7,8 +7,11 @@ Rectangle {
     property var before: ["gear", ""]  // where the settings were opened from: the page, and the device on it
     property string last              // the card that the keyboard opened a device from: it gets the keyboard back
     property string opener: "profiles"  // where the Studio was opened from
+    property bool deep                // the settings of an effect that are used seldom are open
     property string asked              // the device that a notice wants answers about: its page opens at the questions
+    property string tested            // the keyboard whose keys were tested from its page, to which it goes back
     function go(where) {
+        tested = ""
         if (where === "settings" && place !== where) before = [place, D.page.id || ""]
         if (where === "studio" && ["desk", "room", "profiles"].includes(place)) opener = place
         D.quiet(); D.open(""); place = where

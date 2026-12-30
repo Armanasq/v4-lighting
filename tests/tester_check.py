@@ -116,7 +116,7 @@ def begin(page=True, *more):
     w.click("Open BlackWidow V4", seconds=.6)
     w.E = next(c for c in w.bridge.children() if type(c).__name__ == "Testing")
     if page:
-        w.click("Test the keys", seconds=.4)
+        w.click("Device settings"), w.click("Test the keys", seconds=.4)
     return lights, w, Hands()
 
 
@@ -405,13 +405,13 @@ def boards():
     w.click("Gear", seconds=.5)
     left = not E.on
     w.bridge.open(scene.TITAN_KEYBOARD.id), w.spin(.5)
-    w.click("Test the keys", seconds=.4)
+    w.click("Device settings"), w.click("Test the keys", seconds=.4)
     hands.tap(43), w.spin(.2)
     marked = [led.column for led, mark in zip(scene.TITAN_KEYBOARD.leds, E.now["marks"]) if mark]
     w.shot("tester-laptop")
     check("laptop", left and E.now["count"] == "1 of 97 keys arrived" and marked == [0x0B], f"{E.now['count']}, light {marked}, {E.now['silent']}")
     w.bridge.open("feed:1"), w.spin(.5)
-    check("unknown", not E.on and w.bridge.device == "feed:1" and not says(w, "Test the keys"), f"on {E.on}")
+    check("unknown", not E.on and w.bridge.device == "feed:1" and not says(w, "Test the keys") and not says(w, "Device settings"), f"on {E.on}")
     w.quiet()
 
 
@@ -458,7 +458,7 @@ def lights():
     look = w.bridge._lit
     w.bridge._lit = lambda: {id: {**light, "steady": True} for id, light in look().items()}
     w.bridge.open(KEYBOARD), w.spin(.5)
-    w.click("Test the keys", seconds=.4)
+    w.click("Device settings"), w.click("Test the keys", seconds=.4)
     none = says(w, "few changes") and "Red" not in [name for name, *_ in w.controls()]
     w.shot("tester-steady")
     w.bridge._lit = look
@@ -490,7 +490,7 @@ def child(what=""):
     w = wc.Window()
     w.spin(8, lambda: w.bridge.frame and w.bridge.frame["ready"])
     w.click("Open BlackWidow V4", seconds=.5)
-    w.click("Test the keys", seconds=.3)
+    w.click("Device settings"), w.click("Test the keys", seconds=.3)
     w.click("Red")
     w.spin(60)
 

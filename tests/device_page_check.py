@@ -19,6 +19,9 @@ monitor, each with its light and with its place and hardware open; a controller 
   keyboard  Tab reaches every control of the page, in its light and in both halves of its place, and each has a name. In the picture the arrow keys choose one light after the other
   large     what the page is about is large: the frame round the lit strip takes at least a third of the page's middle in width and in height at 1440 x 900, along the desk and
             behind a monitor. A laptop opened straight from the page of a strip is as large as one opened from the list of all devices
+  sight     the parts "Base", "When you type" and "When idle", and the switch to what is set once, are in the window at both sizes for every kind of device without scrolling;
+            at 1440 x 900 speed and strength of the effect are too. (Before the page of a keyboard had a part for what is set once, "When idle" and
+            "Test the keys" of a laptop lay below the window at 820 x 520)
   quick     a length typed while the page is open is in the picture within a second, half of the time (the median of 5; .14 s on a busy computer. Before the small pictures
             of the effects shared one answer of the desk it was 3.5 s)
   quiet     Qt and QML report nothing during all of this
@@ -229,13 +232,17 @@ def page():
 
 
 def halves():
-    """The parts of the page of a strip, each open in its turn: its light, and both halves of its place and hardware."""
+    """The parts of the page, each open in its turn: the light, and for a strip both halves of its place and hardware, for others the settings of the device."""
     yield "light"
     if any(name == "Place and hardware" for name, _ in controls()):
         for label in ("Where it lies", "Strip and supply"):
             activate("Place and hardware")
             activate(label)
             yield label
+        activate("Light")
+    elif any(name == "Device settings" for name, _ in controls()):
+        activate("Device settings")
+        yield "settings"
         activate("Light")
 
 
@@ -269,7 +276,7 @@ def states(each=("free", "desk", "segments", "screen", "place", *KINDS)):
     for name in each:
         opened(name)
         for half in halves():
-            yield f"{name}, {half}" if name not in KINDS else name
+            yield f"{name}, {half}" if half != "light" or name not in KINDS else name
 
 
 def contrast():
@@ -403,7 +410,7 @@ def kept():
     for state in states():
         there = now.setdefault(state.partition(",")[0], set())
         there |= {plain(name) for name, _ in controls()}
-        for more in ("Change", "Choose another place"):  # what opens over the page
+        for more in ("More settings", "Change", "Choose another place"):  # what opens on the page and over it
             if any(name == more for name, _ in controls()):
                 activate(more)
                 there |= {plain(name) for name, _ in controls()}
@@ -512,6 +519,22 @@ def large():
     check("large", wrong, f"{sizes}, a laptop at {alone} pixels a mm both ways")
 
 
+def sight():
+    wrong = []
+    for size in SIZES:
+        view.resize(*size)
+        for name in ("desk", "screen", *KINDS):
+            opened(name)
+            once = "Place and hardware" if name not in KINDS else "Device settings" if name in ("keyboard", "laptop") else None
+            for part in ("Base", "When you type", "When idle", *([once] if once else []), *(("Speed", "Strength") if size == SIZES[0] and name != "one" else ())):
+                item = next((item for called, item in controls() if called == part or called.startswith(part + ",")), None)
+                whole = item and item.mapRectToScene(QtCore.QRectF(0, 0, item.width(), item.height()))
+                if not item or seen(item).width() * seen(item).height() < .98 * whole.width() * whole.height():
+                    wrong.append(f"{part!r} of {name} at {size[0]}")
+            shot(f"sight-{size[0]}-{name}")
+    check("sight", wrong, "at both sizes")
+
+
 def quick():
     view.resize(*SIZES[0])
     opened("desk")
@@ -580,7 +603,7 @@ if __name__ == "__main__":
     view.show()
     spin(20, lambda: bridge.lamps.known and STRIP in {d["id"] for d in bridge.devicesFound})
     bridge.show("Synced Rainbow")
-    for part in (contrast, apart, clicks, kept, length, keyboard, large, quick):
+    for part in (contrast, apart, clicks, kept, length, keyboard, large, sight, quick):
         if not parts or part.__name__ in parts:
             part()
     check("quiet", complaints, "nothing from Qt")

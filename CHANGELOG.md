@@ -83,6 +83,8 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 - A length that can't be right is pointed out on the page of the strip, with the length that is most likely, such as 100 lights on 5 cm.
 - The page of a device says when the device can't be reached, such as while Bluetooth is off. No text of the page lies on the glow of the lights any more. Its lights can be chosen with
   the arrow keys. "Own effect" is now called "Built-in effect".
+- What you set once for a keyboard, mouse or mat is together in "Device settings", so that its colors and effects are in sight also in a small window. The seldom used settings of an
+  effect are behind "More settings".
 - Desk: the handle that turns a device follows the mouse to 0.1°, shows the angle beside it, and can be used with the keyboard: the arrow keys turn by 1°,
   with Shift by 15°. With Snap on it turns in steps of 15° (before: whole degrees, and it caught only near 90°); hold Alt for any angle, or with Snap off
   hold Shift for the steps.

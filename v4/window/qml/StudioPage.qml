@@ -118,6 +118,6 @@ Item {
             Segment { anchors.right: parent.right; height: 30; size: 13; pad: 11; value: "" + D.chosen.after; options: [{name: "1", label: "1"}, {name: "5", label: "5"}, {name: "15", label: "15"}, {name: "30", label: "30 min"}]; onPicked: n => D.setAfter(Number(n)) } }
         Rectangle { width: parent.width; height: 1; color: "#2effffff" }
     }
-    EffectSettings { x: side.x + 18; y: when.visible ? when.y + when.height + 12 : side.y + 18; width: side.width - 36; height: side.y + side.height - y - 14 - (note.visible ? note.height + 8 : 0) }
+    EffectSettings { full: true; x: side.x + 18; y: when.visible ? when.y + when.height + 12 : side.y + 18; width: side.width - 36; height: side.y + side.height - y - 14 - (note.visible ? note.height + 8 : 0) }
     Txt { id: note; visible: D.message !== ""; x: side.x + 18; y: side.y + side.height - height - 12; width: side.width - 36; wrapMode: Text.WordWrap; size: 13; color: D.messageIsTrouble ? T.warn : T.muted; text: D.message }
 }
