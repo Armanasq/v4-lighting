@@ -429,7 +429,7 @@ class Bridge(QObject):
             kind = "Light" if said == "other" else said.capitalize()
         if id in self.strips:
             kind = "Strip"
-        showing = self._shown().get(id)
+        showing = self._shown(on=True).get(id)  # the profile it has, also while the lights are off
         own = self.own(id)
         dark = id in self._dark()
         waits = self.waits(id) if lit and not dark else ""

@@ -83,7 +83,7 @@ class Desk(QObject):
         self.now, placed = copy.deepcopy(saved), {e["id"] for e in saved["devices"]}
         desk.fill(self.now, list(self.known.values()))
         self.chosen = [id for id in self.chosen if id in self.known]
-        shown = self.bridge._shown()
+        shown = self.bridge._shown(on=True)
         self.all = [self._thing(level, e, e["id"] in placed, shown[e["id"]]) for level, e in enumerate(self.now["devices"]) if e["id"] in self.known]
         self.all.sort(key=lambda thing: thing["number"])
         self._fit()
