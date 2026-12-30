@@ -40,7 +40,7 @@ Scroll {
         return {spots: spots, titles: titles, height: Math.max(0, y - 8)}
     }
     function stop() { current = Math.max(0, entries.findIndex(e => e.name === chosen)) }
-    onEntriesChanged: stop()
+    onEntriesChanged: if (!inner.activeFocus || current >= entries.length) stop()
     onChosenChanged: if (!inner.activeFocus) stop()   // while the keyboard is in here it stays where it is
     function go(e) {
         const spots = laid.spots, here = spots[current], last = spots.length - 1
