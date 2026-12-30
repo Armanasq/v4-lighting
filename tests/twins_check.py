@@ -175,7 +175,10 @@ def window():
         spin(.2)
         adding.fill(id.partition(":")[0], id, 0)
         adding.add(id, {})
-        spin(.5)
+        end = time.monotonic() + 30  # on a busy computer the answer comes later. The check is what follows from it
+        while adding.net["busy"] and time.monotonic() < end:
+            spin(.05)
+        spin(.2)
         return dict(data()["devices"].get(id, {}))
     with bridge.store.edit("Start") as fresh:
         fresh["devices"].clear()

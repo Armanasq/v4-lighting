@@ -456,7 +456,7 @@ class Bridge(QObject):
 
     def waits(self, id):
         """Why a light that is well stays dark: all that it shows follows sound, and there is none. Else ""."""
-        if self.off or not self.silent:
+        if self.off or not self.silent or self.own(id):
             return ""
         shown = [layer for layer in self._layers(id) if layer["on"] and layer["role"] == "base"]
         if not shown or any(layer["reacts"] != "sound" for layer in shown):
