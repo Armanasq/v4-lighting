@@ -71,14 +71,19 @@ C.AbstractButton {
                         back()
                         if (fresh) { root.picked(said, ""); root.settled(said); picker.start(Qt.color(said)) }
                     }
+                    property bool wrong: false       // Return was pressed on what is no color
+                    onTextChanged: wrong = false
                     onAccepted: done()
+                    Keys.onReturnPressed: e => { wrong = !acceptableInput; e.accepted = wrong }
+                    Keys.onEnterPressed: e => { wrong = !acceptableInput; e.accepted = wrong }
                     onActiveFocusChanged: if (!activeFocus) done()
                     Keys.onShortcutOverride: e => { if (e.key === Qt.Key_Escape) back() }   // Escape also closes the picker, and then nothing typed counts
                 }
             }
+            Txt { visible: hex.wrong; width: 212; wrapMode: Text.WordWrap; size: 13; color: T.warn; text: "Three or six digits, from 0 to 9 and A to F, such as FF8800"; Accessible.role: Accessible.AlertMessage; Accessible.name: text }
             Row {
                 spacing: 8
-                Btn { width: root.removable ? 104 : 212; height: 34; size: 14; text: root.removable ? "Take" : "Take from the window"; sign: "pipette"; iconSize: 15; hint: "Take a color that the window shows"
+                Btn { width: root.removable ? 104 : 212; height: 34; size: 14; text: root.removable ? "Take" : "Take from the window"; sign: "pipette"; iconSize: 15; hint: root.removable ? "Take a color that the window shows" : ""
                     onClicked: { const to = root; picker.close(); window.takeColor(to, c => { to.picked(c, ""); to.settled(c) }) } }
                 Btn { visible: root.removable; width: 100; height: 34; size: 14; text: "Remove"; sign: "trash-2"; iconSize: 15; onClicked: { picker.close(); root.removed() } }
             }
