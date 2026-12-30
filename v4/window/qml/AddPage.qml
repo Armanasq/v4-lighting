@@ -32,8 +32,24 @@ Item {
             AddEntry { visible: A.canSerial; width: 288; name: "Strip on a serial port"; line: root.again ? root.again.name + ": choose its port again" : "Arduino, ESP32, Pico, Skydimo"; warn: !!root.again; sign: "usb"; on: A.at === "serial"; onClicked: A.open("serial") }
         }
     }
-    AddNetwork { visible: A.at === "network" && !root.described; x: 336; y: 128; width: root.width - x - 14; height: root.height - y - 16; wide: root.wide }
-    AddSerial { visible: A.at === "serial" && !root.described; x: 336; y: 128; width: root.width - x - 14; height: root.height - y - 16; wide: root.wide }
+    readonly property real top_: next.visible ? next.y + next.height + 12 : 128
+    Item {   // a strip was just set up behind a monitor: what it is there for is one click away
+        id: next
+        visible: !!A.beyond.id && !root.described; x: 336; y: 128; width: root.width - x - 24; height: words.height + 32
+        Panel { anchors.fill: parent; lit: true }
+        Column {
+            id: words
+            x: 18; y: 16; width: parent.width - 36; spacing: 8
+            Txt { width: parent.width; wrapMode: Text.WordWrap; size: 17; strong: true; text: "Let the screen go on at the wall?"; Accessible.role: Accessible.Heading; Accessible.name: text }
+            Txt { width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; Accessible.role: Accessible.StaticText; Accessible.name: text
+                text: "With “" + (A.beyond.profile || "") + "” " + (A.beyond.name || "") + " shows on the wall what is at the edge of the picture. The screen is read only while this shows, and never saved or sent. The other lights stay as they are." }
+            Row { spacing: 8
+                Btn { primary: true; text: "Switch on " + (A.beyond.profile || ""); onClicked: A.lightWall(true) }
+                Btn { text: "Not now"; hint: "It is among the ready-made profiles too"; onClicked: A.lightWall(false) } }
+        }
+    }
+    AddNetwork { visible: A.at === "network" && !root.described; x: 336; y: root.top_; width: root.width - x - 14; height: root.height - y - 16; wide: root.wide }
+    AddSerial { visible: A.at === "serial" && !root.described; x: 336; y: root.top_; width: root.width - x - 14; height: root.height - y - 16; wide: root.wide }
     SetUp { visible: root.described; x: 336; y: 128; width: root.width - x - 14; height: root.height - y - 16; wide: root.wide; one: root.described ? root.setup : ({}) }
     Scroll {
         visible: root.one.id !== ""

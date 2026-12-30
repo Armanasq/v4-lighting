@@ -67,8 +67,9 @@ class Adding(QObject):
 
     def __init__(self, bridge):
         super().__init__(bridge)
-        from .plan import Plan  # not above: it needs desk.py, which needs bridge.py, which needs this file
-        self.Plan = Plan
+        from . import plan  # not above: it needs desk.py, which needs bridge.py, which needs this file
+        self.plans, self.Plan = plan, plan.Plan
+        self.behind = ""  # the strip that was just set up behind a monitor
         self.bridge, self.chosen, self.since, self.asked = bridge, "", {}, set()
         self.last = {"id": ""}  # the open device as it was, for when it is gone
         self.ports, self.looked = None, (None, 0.)  # of catalog.serial(); for which strips it was read, and when
@@ -234,7 +235,24 @@ class Adding(QObject):
             self.busy = ""
         if new:
             self.bridge.lamps.ask(do="cancel")
-        self.form, self.offers, self.plan = {}, [], None
+        self.form, self.offers, self.plan, self.behind = {}, [], None, ""
+
+    def _finished(self):
+        """It is set up. One behind a monitor is there for the wall, and nothing but the light of the screen brings that there by itself."""
+        plan, self.plan = self.plan, None
+        self.behind = plan.id if plan and plan.lies == "screen" and not self.plans.wall_lit(self.bridge, plan.id) else ""
+
+    @Property("QVariantMap", notify=changed)
+    def beyond(self):
+        """What can come next for a strip behind a monitor, or {}."""
+        return {"id": self.behind, "name": self.bridge.name(self.behind), "profile": self.plans.BEYOND} if self.behind in (*self.bridge.lamps.known, *self.bridge.serial()) else {}
+
+    @Slot(bool)
+    def lightWall(self, on):
+        id, self.behind = self.behind, ""
+        if on and id and self.plans.light_wall(self.bridge, id):
+            self.bridge.say(f"{self.bridge.name(id)} shows {self.plans.BEYOND} now. Its page has the settings.", False)
+        self.changed.emit()
 
     def _answered(self, question, answer):
         if not self.busy or question != self.question:
@@ -253,12 +271,13 @@ class Adding(QObject):
         elif question["do"] == "setup" and "added" in answer and not question["new"]:  # it was there before
             if self.plan and self.plan.save():
                 self.bridge.say("Saved.", False)
-                self.plan = None
+                self._finished()
         elif "added" in answer:
             asked = {**self.form, **question}
             if self.plan:
                 self.plan.save()
-            self.form, self.offers, self.plan = {}, [], None
+            self._finished()
+            self.form, self.offers = {}, []
             self.found = [{**one, "added": one["added"] or (one["family"], one["address"]) == (asked["family"], asked["address"])} for one in self.found or []]
             new = answer["added"]
             new = [new] if isinstance(new, str) else new
@@ -432,6 +451,16 @@ class Adding(QObject):
         self.plan = self.Plan(self.bridge, one, at is None, strip, at)
         self.changed.emit()
 
+    @Slot(str)
+    def describe(self, id):
+        """Set up a strip that is there already, from its page or its card."""
+        at = next((at for at, one in enumerate(self._strips()) if self._id(one) == id), None)
+        self.chosen = "network" if at is None else "serial"
+        if at is not None:
+            self.changeStrip(at)
+        elif id in self.bridge.lamps.known:
+            self.change(id)
+
     @Slot(int)
     def changeStrip(self, at):
         """Set up a strip on a serial port again."""
@@ -454,7 +483,7 @@ class Adding(QObject):
                 entry = self._strips(data)[plan.at]
                 entry.clear(), entry.update(strip)
         if plan.save(change):
-            self.plan = None
+            self._finished()
             self.bridge.say("Added." if plan.new else "Saved.", False)
             self.changed.emit()
 

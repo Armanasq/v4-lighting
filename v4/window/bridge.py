@@ -439,7 +439,7 @@ class Bridge(QObject):
         controller = {"Playing the active SteelSeries GG profile": "SteelSeries GG",
                       "Controlled by Razer Synapse and Chroma Studio": "Razer Chroma"}.get(note, "")
         return {"id": id, "name": self.name(id), "reported": self.reported(id), "kind": kind, "link": link, "lit": bool(lit), "unlit": bool(kept), "controller": controller, "charge": self._charge(id) if lit or kept else "",
-                "state": "" if not lit else self.state(id, dark), "dark": bool(lit) and dark, "own": own, "ownEffects": self.own_effects(id), "number": self._number(id), "slow": bool((lit or {}).get("steady")), "because": (lit or {}).get("because") or "it may store each color", "keeps": str((lit or {}).get("keeps", False)), "waits": waits, "moves": id in self._moving(), "power": (lit or {}).get("power", ""), "feeds": self._feeds(id), "assumed": bool(device and device.assumed),
+                "state": "" if not lit else self.state(id, dark), "dark": bool(lit) and dark, "own": own, "ownEffects": self.own_effects(id), "number": self._number(id), "slow": bool((lit or {}).get("steady")), "because": (lit or {}).get("because") or "it may store each color", "keeps": str((lit or {}).get("keeps", False)), "waits": waits, "moves": id in self._moving(), "power": (lit or {}).get("power", ""), "feeds": self._feeds(id), "undescribed": self._undescribed(id), "assumed": bool(device and device.assumed),
                 "switch": self.switchable(id), "on": self._switched_on(id), "trying": self.trying(id), "setup": not lit and not self.trying(id) and bool(listed and adding.untried(listed)),
                 "back": {"own": ", back to its own lighting", "start": ", soft white until the computer starts again", "kept": ", it gets back the effect it had before"}.get(self.after(id, listed), ""),
                 "note": note, "fix": self._fix() if not lit and not kept and id in self._fixable() else "",
@@ -577,6 +577,14 @@ class Bridge(QObject):
             doubt["text"] += f" Is it {doubt['say']}?"
         return {**{key: f"{said[key]:g}" if key in said else "" for key in power.ASKS}, "plug": {True: "yes", False: "no"}.get(said.get("plug"), ""), "length": length, "doubt": doubt,
                 "strip": bool(strip) or lamp.get("kind") == "strip", **self.follows(*((its.tells(), its.odd) if (its := self._fed_there(strip)) else (lamp.get("tells", ""), lamp.get("odd", ()))), said)}
+
+    def _undescribed(self, id):
+        """Whether its user has never said what this strip is: it was added before the app asked, see plan.py."""
+        strip, lamp = self.serial().get(id), self.lamps.known.get(id) or {}
+        if strip:
+            return "volts" not in strip
+        asks = lamp.get("asks") or ()  # nothing for a lamp
+        return lamp.get("spacing") is None if "leds" in asks else "supply" in asks and "volts" not in (lamp.get("supply") or {})
 
     @staticmethod
     def _fed_there(strip):

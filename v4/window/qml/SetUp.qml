@@ -58,7 +58,7 @@ Scroll {
                 Segment { x: 114; pad: 11; value: root.one.clockwise || ""; options: [{name: "yes", label: "Clockwise"}, {name: "no", label: "The other way"}]; onPicked: name => A.tell("clockwise", name) } }
             Says { size: 14; text: root.one.lies === "" ? "It shows its profile, but has no place yet. It can be put on the desk or in the room later." : root.one.lies === "free" ? "It is put on the desk as a straight line. Bend and move it there." : root.one.lies === "keep" ? "Its place and its shape stay." : root.one.lies === "?" ? "Choose one." : (root.one.behind ? "" : "Seen from above. ") + (root.one.way || "") + " It starts at the end where its controller is." }
             Wall { visible: root.one.behind === true; width: parent.width; wall: ({away: root.one.wall, unit: root.one.unit, color: root.one.wallColor}); put: (key, text) => A.tell(key, text) }
-            Canvas {   // which way it runs, from its first LED, the dot
+            Canvas {   // which way it runs, from its first LED, the dot, along its first side, the arrow
                 id: picture
                 readonly property var line: root.one.line || []
                 readonly property var box: root.one.box || [0, 0, 1, 1]
@@ -75,6 +75,11 @@ Scroll {
                     c.strokeStyle = T.lamp; c.fillStyle = T.lamp; c.lineWidth = 3; c.lineJoin = "round"
                     c.beginPath(); line.forEach((p, i) => i ? c.lineTo(X(p[0]), Y(p[1])) : c.moveTo(X(p[0]), Y(p[1]))); c.stroke()
                     c.beginPath(); c.arc(X(line[0][0]), Y(line[0][1]), 7, 0, 2 * Math.PI); c.fill()
+                    const i = line.findIndex((p, i) => i && Math.hypot(p[0] - line[i - 1][0], p[1] - line[i - 1][1]) * by > 24)   // an arrow in the middle of its first side
+                    if (i < 1) return
+                    const a = line[i - 1], b = line[i]
+                    c.translate(X((a[0] + b[0]) / 2), Y((a[1] + b[1]) / 2)); c.rotate(Math.atan2(b[1] - a[1], b[0] - a[0]))
+                    c.beginPath(); c.moveTo(12, 0); c.lineTo(-8, -9); c.lineTo(-8, 9); c.closePath(); c.fill()
                 }
             }
         }

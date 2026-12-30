@@ -35,9 +35,9 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 - "Built by Typing" and the profile "Word by Word": each key you press moves a block of light one notch, and when the strip is full it glows up. Only that a key was pressed counts.
 - On the page of a strip the effects made for strips come first in the list, and on that of a keyboard those made for keys. No effect is left out.
 - A new strip is set up before it is lit: length, LEDs, LED chip, supply, order of its colors, and where it lies. What the controller tells is shown with its source, and nothing is
-  assumed in silence any more. "Set up" beside a strip changes all of it later. A lamp is still added with one click.
+  assumed in silence any more. "Set up" beside a strip changes all of it later, and strips that were added before have it on their card and their page. A lamp is still added with one click.
 - A strip can be placed behind a monitor while it is set up. Its length follows from the size of the monitor, "Light the last LED" shows whether the number of LEDs is right, and the
-  distance to the wall and its color can be set there and on the page of the strip.
+  distance to the wall and its color can be set there and on the page of the strip. At the end one click switches on "Beyond the Screen" for it.
 - Strips that show red as green: a test shows three colors, you choose what you saw, and the app sends them in the right order.
 - Linux: "Its light without this app", on the page of the Razer BlackWidow V4 and Goliathus Extended Chroma. The device keeps an effect with its colors in its own memory and shows it when
   the app is closed or the computer starts. Try it first, which stores nothing. It is stored only when you press the button. Checked against simulated devices, not yet on a real one.

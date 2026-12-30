@@ -17,7 +17,7 @@ around from the bottom right corner, up first. The numbers are worked out by han
            its page asks the same and one click on the button corrects it, and full white of 6000 mA + 100 is dimmed to the 1200 that 1.5 A may give, as if it had no length
   last     "Light the last LED" with 112: 111 dark ones and one white. With 104: 103 and one. Then it gets back what it showed before. After it the draft is still a draft
   wall     at the start what segments.py has as usual and white, and only behind a monitor; 0, 5 mm, a word and nothing are refused with the limits; later the device's page changes both, one
-           Undo for each, and 0 there becomes the least that is possible, which is said
+           Undo for each, and 0 there becomes the least that is possible, which is said. That page has each of the two once
   clash    WS2812B on 12 V and on 24 V: refused by the page, by setup() and by a file written by hand; a serial strip the same. Not lit by any of them
   white    112 LEDs take 112 x 60 mA + 112 mA dark = 6.8 A. Of 5 A it may give 4 A, and 3 A while the small plug may carry it: (3000 - 112) / 6720 = 43 %, step 109
            of 255. Fed directly: (4000 - 112) / 6720 = 58 %, step 147. 5 W per metre typed by hand, less than its LEDs take, changes none of it. 2 m on 5 V 2 A,
@@ -28,6 +28,15 @@ around from the bottom right corner, up first. The numbers are worked out by han
            12 V = 3625 mA for white. The other way round as well
   place    it lies as desk.behind_screen() has it: from the bottom right seen from the front up, left, down and right to its start, at the edge, shining to the wall.
            One Undo takes it off the desk, and what the helper has saved stays
+  arrow    the picture of the way has an arrow in the middle of its first side: behind the monitor, from the bottom right and up first, that is on the right side, wider at its foot
+           than at its tip, which points up. The other three sides have none
+  beyond   once it is set up behind a monitor, a button puts "Beyond the Screen" on this strip and on no other light, as one step. Before the click nothing changed. After "Not now", for
+           a strip elsewhere and for one that shows an effect of the screen already, nothing is offered
+  under    "Under the desk, upright behind", the way of a real desk strip: the side behind is on the upright edge, its middle 5 mm outside of it, the other three sides below the desk, 35 mm
+           inside. The names of the places are those of core/places.py
+  earlier  a strip that was added before the app asked: "Set up" on its card and on its page, each opens the setup of that strip, with its place kept. One that is described has neither
+  typed    that strip as its user had filled it in, 12 V, 15 A and 5 W per metre: its page asks about both numbers, each with a button. "Yes, 15 A" is kept until the amperes change, and
+           with 5 A and no watts nothing is asked. The numbers are in power_check.py. The page of the setup asks the same once the LEDs are known
   order    a strip that takes green first, on a controller that does not know: the test shows green, red, blue. After that answer red goes out as (0, 255, 0) and
            the second test shows red, green, blue. For each of the 6 orders of a strip and each of the 6 that a test can have, one answer leads to the right colors
   later    "Set up" shows all answers again; another length is saved, in the helper's file and on the desk, and its place stays
@@ -54,7 +63,7 @@ os.environ.setdefault("V4_INSTANCE", f"setup-{os.getpid()}")  # its own locks an
 os.environ.update(V4_DATA=str(TMP / "data"), V4_SHARED=str(TMP / "shared"), XDG_CONFIG_HOME=str(TMP / "config"), XDG_RUNTIME_DIR=str(TMP / "run"), QT_QPA_PLATFORM="offscreen")
 (TMP / "run").mkdir(mode=0o700)
 
-from v4.core import desk, ipc, segments  # noqa: E402
+from v4.core import desk, ipc, places, segments  # noqa: E402
 
 ipc.start_service = lambda: None  # a service of a check would still drive the real devices
 
@@ -283,6 +292,7 @@ def first():
     spin(.2)
     way, corners = A.setup["way"], A.setup["corners"]
     shot("full")
+    arrow()
     page()
     A.finish()
     done()
@@ -305,6 +315,67 @@ def first():
           and lies["screen"]["wall"] == segments.WALL and lies["screen"]["wall_color"] == 0xFFFFFF and abs(desk.measured(lies) - 112 / .06) < .1 and not after and entries()[id] == entry and lying(id) == lies, f"{way!r}, {path}, undone {after}")
     wall(id, walls)
     return id
+
+
+def arrow():
+    """How wide the line is, in points across it, a little before and after the middle of each side, in the way it runs."""
+    view.resize(1440, 2000)  # all of it at once
+    spin(.6)
+    drawn = next(item for item in items(view.rootObject()) if item.property("line") is not None and item.property("box") is not None)
+    picture, dots = view.grabWindow(), view.devicePixelRatio()
+    lamp_, found = QtGui.QColor("#FFDF9E"), []
+    view.resize(1440, 900)
+    spin(.3)
+    left, top, right, low = A.setup["box"]
+    line = A.setup["line"]
+    xs, ys = [left, right, *(p[0] for p in line)], [top, low, *(p[1] for p in line)]
+    by = min((drawn.width() - 32) / (max(xs) - min(xs)), (drawn.height() - 32) / (max(ys) - min(ys)))
+    at = [(drawn.width() / 2 + (x - (min(xs) + max(xs)) / 2) * by, drawn.height() / 2 + (y - (min(ys) + max(ys)) / 2) * by) for x, y in line]
+    for (ax, ay), (bx, by_) in zip(at, at[1:]):
+        long = math.dist((ax, ay), (bx, by_))
+        u, v = (bx - ax) / long, (by_ - ay) / long
+        for ahead in (-6, 4):  # there its two sides are 16.2 and 7.2 apart
+            x, y = (ax + bx) / 2 + u * ahead, (ay + by_) / 2 + v * ahead
+            spots = [drawn.mapToScene(QtCore.QPointF(x - v * k / 2, y + u * k / 2)) for k in range(-30, 31)]
+            colors = [picture.pixelColor(round(spot.x() * dots), round(spot.y() * dots)) for spot in spots]
+            found.append(sum(abs(color.red() - lamp_.red()) + abs(color.green() - lamp_.green()) + abs(color.blue() - lamp_.blue()) < 90 for color in colors) / 2)
+    check("arrow", found[0] > 12 and 4 < found[1] < found[0] and max(found[2:]) <= 5 and at[0][0] == at[1][0] > at[2][0] and at[1][1] < at[0][1], f"{found} points wide")
+
+
+def beyond(id):
+    def saved():  # without how often it was saved, and since when the profile shows: each step and its undo set these anew
+        now_ = json.loads(json.dumps(data()))
+        now_.pop("revision"), now_["showing"].pop("at")
+        return now_
+    def showing():
+        return {one: [layer["pattern"] for layer in look["layers"]] for one, (look, *_) in bridge._shown().items() if look}
+    offered, before, others = dict(A.beyond), saved(), showing()
+    names = [face.text(QtGui.QAccessible.Name) for face in faces()]
+    shot("beyond")
+    view.resize(820, 520)
+    shot("beyond-820")
+    view.resize(1440, 900)
+    spin()
+    button = next((face for face in faces() if face.text(QtGui.QAccessible.Name) == "Switch on Beyond the Screen"), None)
+    untouched = saved() == before
+    if button:
+        button.actionInterface().doAction(QtGui.QAccessibleActionInterface.pressAction())
+    spin()
+    after = showing()
+    kept = A.beyond, data()["devices"][id]["mode"], [look["name"] for look in data()["looks"] if look["name"].startswith("Beyond")]
+    A.change(id)
+    A.finish()
+    done()
+    again = dict(A.beyond)
+    bridge.undo()
+    back = saved() == before
+    A.change(id)
+    A.finish()
+    done()
+    A.lightWall(False)
+    no = dict(A.beyond), saved() == before
+    check("beyond", offered.get("id") == id and "Not now" in names and untouched and after == {**others, id: ["screen"]} and others.get(id) != ["screen"] and kept == ({}, "own", ["Beyond the Screen (strip)"]) and not again and back and no == ({}, True),
+          f"{[key for key in before if saved()[key] != before[key]]}, {offered}, {others} -> {after}, {kept}, again {again}, undone {back}, not now {no}")
 
 
 def refused(what, *values, **more):
@@ -379,7 +450,9 @@ def wall(id, walls):
     spin(.5)
     K, Y = (view.rootContext().contextProperty(name) for name in "KY")  # as StripScreen.qml on that page does
     before = Y.now["texts"]["wall"], Y.now["wall"]
-    names = {face.text(QtGui.QAccessible.Name) for face in faces()}
+    next(face for face in faces() if face.text(QtGui.QAccessible.Name) == "Place and hardware").actionInterface().doAction(QtGui.QAccessibleActionInterface.pressAction())
+    spin(.5)
+    names = [face.text(QtGui.QAccessible.Name) for face in faces()]
     shot("device")
     old = entries()[id]
     bridge._edit("As on 31 December", lambda data: plan.lying(data, id).update(length=50.))
@@ -412,8 +485,8 @@ def wall(id, walls):
     spin()
     A.open("network")
     usual = str(segments.WALL)
-    check("wall", walls[:2] == [usual, "#FFFFFF"] and all(one[0] == usual and one[1] for one in walls[2:6]) and walls[6:] == ["200", "#FFEEDD"] and before == (usual, "#FFFFFF") and "Distance from the strip to the wall in mm" in names
-          and any(name.startswith("Color of the wall") for name in names) and changed == (200, 0xFFEEDD, ("200", "#FFEEDD")) and once == (200, 0xFFFFFF) and twice == (segments.WALL, 0xFFFFFF) and "10 to 1000" in no[0] and no[1] == segments.WALLS[0], f"{walls}, page {before}, {changed}, undone {once}, {twice}, {no}")
+    check("wall", walls[:2] == [usual, "#FFFFFF"] and all(one[0] == usual and one[1] for one in walls[2:6]) and walls[6:] == ["200", "#FFEEDD"] and before == (usual, "#FFFFFF") and sum(name.startswith("Distance") and "to the wall" in name for name in names) == 1
+          and sum(name.lower().startswith(("color of the wall", "wall color")) for name in names) == 1 and changed == (200, 0xFFEEDD, ("200", "#FFEEDD")) and once == (200, 0xFFFFFF) and twice == (segments.WALL, 0xFFFFFF) and "10 to 1000" in no[0] and no[1] == segments.WALLS[0], f"{walls}, page {before}, {changed}, undone {once}, {twice}, {no}")
 
 
 def order(id):
@@ -445,12 +518,18 @@ def two(id):
     """The strip around the desk on the first controller, with a supply of its own."""
     press(1)
     desk_id = A.setup["id"]
-    tell(length="4350", leds="720", runs_in="size", chip="50", volts="12", amps="5", watts="10", plug="no", lies="")
+    tell(length="4350", leds="720", runs_in="size", chip="50", volts="12", amps="5", watts="10", plug="no", lies="faces", corner="Back right")
     before = json.dumps(entries()[id], sort_keys=True)
     A.finish()
     done()
     same = json.dumps(entries()[id], sort_keys=True) == before
     kept = json.dumps(entries()[desk_id], sort_keys=True)
+    lies, offered = lying(desk_id), dict(A.beyond)
+    parts = {part["on"]: part["points"] for part in desk.parted(now(), light.place(entries()[desk_id]), lies)}
+    behind_, front = parts.get("back", [[0, 0]] * 2), max((point for points in parts.values() for point in points), key=lambda point: point[1])
+    labels = {one["name"]: one["label"] for one in A.Plan(bridge, bridge.lamps.known[desk_id], False).shown("")["places"]}
+    check("under", [*lies["run"]["faces"]] == ["back"] and {*parts} <= {"back", "under"} and all(abs(-point[1] - now()["depth"] / 2 - 5) < .1 for point in behind_) and abs(now()["depth"] / 2 - front[1] - 35) < .1 and not offered
+          and {key: labels[key] for key in ("screen", "faces", "under", "desk", "room")} == {**{key: places.NAMES[key] for key in ("screen", "faces", "under", "desk")}, "room": places.NAMES["walls"]}, f"{lies['run']}, {parts}, {labels}")
     A.change(id)
     tell(amps="2", plug="no")
     A.finish()
@@ -464,6 +543,51 @@ def two(id):
     white = make(entries()[desk_id]).supply.draws(b"\xff" * 3)
     check("two", found[desk_id] == {"volts": 12, "amps": 5, "watts": 10, "plug": False} and found[id] == {"volts": 5, "amps": 5, "watts": None, "plug": False}
           and "destroy" in trouble and abs(white - 3625) < 1 and same and json.dumps(entries()[desk_id], sort_keys=True) == kept, f"{found}, white of the desk strip {white:.0f} mA, 12 V for the other: {trouble!r}")
+    return desk_id
+
+
+def earlier(id, desk_id):
+    """The desk strip as 0.1.0 saved it."""
+    def named(word):
+        return [face for face in faces() if face.text(QtGui.QAccessible.Name).startswith(word)]
+    entry = {key: value for key, value in entries()[desk_id].items() if key not in ("density", "spacing", "chipset", "order", "plug")}
+    store.put({**entry, "zone": 87, "length": 4350, "amps": 15, "watts": 5, "plug": False})
+    bridge.lamps.ask(do="lights")
+    done()
+    shown[:] = [light.place(one) for one in entries().values()]
+    window, name, found = view.rootObject(), bridge.name(desk_id), []
+    for place in "card", "page":
+        window.setProperty("place", "gear")
+        bridge.open(desk_id if place == "page" else "")
+        spin(1)
+        buttons = named("Set up ")
+        shot(f"earlier-{place}")
+        found.append([button.text(QtGui.QAccessible.Name) for button in buttons])
+        if buttons:
+            buttons[0].actionInterface().doAction(QtGui.QAccessibleActionInterface.pressAction())
+        spin(.5)
+        found.append((window.property("place"), A.setup.get("id") == desk_id, A.setup.get("lies"), bool(named("Save"))))
+        A.fillNothing()
+    saw = lambda: [one["key"] for one in bridge._feeds(desk_id)["odd"]]  # noqa: E731
+    asked, in_setup = [saw()], ""
+    A.describe(desk_id)
+    tell(leds="720", runs_in="size", chip="50")
+    spin(.5)
+    in_setup = [face.text(QtGui.QAccessible.Name) for face in named("Yes, 15 A") + named("Leave it empty")]
+    shot("typed")
+    A.fillNothing()
+    for key, text in (("sure", "yes"), ("amps", "5"), ("watts", "")):
+        bridge.setFeed(desk_id, key, text)
+        done()
+        asked.append((saw(), entries()[desk_id].get("sure")))
+    check("typed", asked == [["amps", "watts"], (["watts"], 15), (["watts"], None), ([], None)] and in_setup == ["Yes, 15 A", "Leave it empty"], f"{asked}, {in_setup}")
+    bridge.open(id)
+    spin(.5)
+    other = named("Set up ")
+    bridge.open("")
+    window.setProperty("place", "adding")
+    spin()
+    check("earlier", found == [[f"Set up {name}"], ("adding", True, "keep", True)] * 2 and not other, f"{found}, on the page of the other {len(other)}")
 
 
 def later(id):
@@ -572,8 +696,10 @@ try:
     spin(1)
     done()
     strip = first()
-    two(strip)
+    beyond(strip)
+    first_ = two(strip)
     later(strip)
+    earlier(strip, first_)
     wrong(strip)
     lamp()
     port()

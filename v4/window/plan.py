@@ -10,11 +10,15 @@ import re
 
 from PySide6.QtGui import QGuiApplication
 
-from ..core import desk, looks, room, scene, segments
+from ..core import desk, looks, places, room, scene, segments
 from ..devices import power
+from ..engine import samples
 from .desk import CORNERS, SIDES, measure, plain, read
+from .profiles import layers_of
 
-LIES = {"desk": "Around the desk", "under": "Under its edge", "room": "Around the room", "screen": "Behind a monitor", "free": "Elsewhere", "": "Later", "keep": "As it lies now"}
+LIES = {**{key: places.NAMES[key] for key in ("screen", "faces", "under", "desk")}, "room": places.NAMES["walls"], "free": "Elsewhere", "": "Later", "keep": "As it lies now"}
+EDGES = {"faces": "under", "under": "under", "desk": "desk", "room": "room"}  # those of desk.EDGES
+BEYOND = "Beyond the Screen"  # the ready-made profile that lights the wall behind a monitor
 INCHES = 10, 100  # across a monitor
 WAYS = "up", "to the right", "down", "to the left"  # from each of segments.CORNERS clockwise, as seen from the front
 COLORS = {"R": "red", "G": "green", "B": "blue"}
@@ -27,6 +31,24 @@ INSIDE = 60  # mm from the edge of a monitor: a strip on its back is not farther
 def lying(data, id):
     """Its entry on the desk of now, or None."""
     return next((e for e in data["desk"]["arrangements"][data["desk"]["current"]]["devices"] if e["id"] == id), None)
+
+
+def wall_lit(bridge, id):
+    """Whether this strip shows an effect of the screen already."""
+    look = (bridge._shown().get(id) or (None,))[0]
+    return any(layer["pattern"] == "screen" for layer in (look or {"layers": []})["layers"])
+
+
+def light_wall(bridge, id):
+    """The ready-made profile for the wall on this strip alone, as one step."""
+    sample = next(one for one in samples.SAMPLES if one["name"] == BEYOND)
+
+    def change(data):
+        before, taken = data["devices"].get(id, looks.SHOWN)["look"], looks.add(data, BEYOND, layers_of(sample), sample["category"])
+        looks.find(data, taken)["tried"] = True  # only the copy for the strip stays
+        looks.set_device(data, id, mode="own", look=looks.for_devices(data, taken, "strip"))
+        looks.tidy(data, taken), looks.tidy(data, before)
+    return bridge._edit(f"{BEYOND} on {bridge.name(id)}", change)
 
 
 def monitors(data):
@@ -198,7 +220,7 @@ class Plan:
         elif self.lies == "screen":
             self._lay_behind(now, device, entry, old or {})
         elif self.lies != "free":
-            desk.lay(now, device, entry, {"edge": self.lies, "clockwise": self.clockwise, "start": [self.corner, 0]})
+            desk.lay(now, device, entry, {"edge": EDGES[self.lies], "clockwise": self.clockwise, "start": [self.corner, 0], **({"faces": ["back"]} if self.lies == "faces" else {})})
         return device, entry
 
     def _lay_behind(self, now, device, entry, old):
@@ -245,7 +267,7 @@ class Plan:
         sums = [f"{self.length * density / 1000:.0f} LEDs" if self.per == "metre" else f"{density:.0f} LEDs per metre"] if self.length and density else []
         sums += [f"{self.length / spacing:.0f} chips"] if self.length and spacing else []
         doubt, fed = self.doubt(), self.fed()
-        laid, edge, back = self.laid(now), self.lies in desk.EDGES, self.lies == "screen"
+        laid, edge, back = self.laid(now), self.lies in EDGES, self.lies == "screen"
         if laid and back:  # from the front
             line = [[x, -z] for x, _, z in segments.behind(laid[1]["screen"])["points"]]
         elif laid:

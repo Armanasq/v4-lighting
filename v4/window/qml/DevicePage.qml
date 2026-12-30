@@ -200,6 +200,20 @@ Item {
                 Doubt { width: parent.width; doubt: heed.doubt; onUse: length => { K.select([root.page.id], "only"); K.setNumber("length", length) } }
             }
         }
+        Item {   // it was added before the app asked for this, or an answer from then can't be right
+            id: early
+            readonly property var odd: (root.page.feeds || {}).odd || []
+            readonly property bool new_: root.page.undescribed === true
+            visible: new_ || odd.length > 0 && !root.page.power; width: 260; height: visible ? unsaid.height + 24 : 0
+            Panel { anchors.fill: parent }
+            Column {
+                id: unsaid
+                x: 14; y: 12; width: 232; spacing: 8
+                Txt { width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: early.new_ ? "Nobody has said yet how this strip is built and where it lies." : early.odd.length ? early.odd[0].text : ""; Accessible.role: Accessible.StaticText; Accessible.name: text }
+                Btn { visible: !early.new_; height: 32; size: 14; text: "Look at its power supply"; onClicked: { root.facing = "strip"; root.placing = true } }
+                Btn { visible: early.new_; height: 32; size: 14; text: "Set up"; Accessible.name: "Set up " + root.page.name; hint: "Its LEDs, supply and place"; onClicked: { const id = root.page.id; window.go("adding"); A.describe(id) } }
+            }
+        }
         Item {   // it says which lights every change below reaches
             width: 260; height: choice.visible ? choice.y + choice.height + 12 : reach.visible ? reach.y + reach.height + 12 : 120
             Panel { anchors.fill: parent }

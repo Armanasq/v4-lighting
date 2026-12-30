@@ -10,7 +10,8 @@ Item {
     readonly property bool waits: !!device.waits && device.state === "Lit" && !dimmed && !device.note
     readonly property bool still: !waits && device.slow && device.state === "Lit" && !dimmed && !device.note   // a note: another program lights it too
     readonly property bool wrong: dimmed || !!device.note || device.state !== "Lit" && device.state !== "Connecting"
-    readonly property string why: waits ? device.waits : still ? "One still picture, as " + device.because + (device.keeps === "unknown" ? ". Its page can change that" : "") : dimmed ? device.power : device.state !== "Lit" ? device.state : device.note || ""
+    readonly property bool unsaid: device.undescribed === true   // it was added before the app asked for this
+    readonly property string why: waits ? device.waits : still ? "One still picture, as " + device.because + (device.keeps === "unknown" ? ". Its page can change that" : "") : dimmed ? device.power : device.state !== "Lit" ? device.state : device.note || (unsaid ? "Nobody has said yet how it is built" : "")
     readonly property string how: alone || device.own || device.dark ? "" : device.leads ? device.leads : device.runs ? "With the desk, own pace" : device.mode === "mirror" ? "Mirrors the keyboard" : ""
     readonly property bool free: !device.own && !alone && !device.dark
     readonly property real low: Math.max(0, called.height - 26)   // a long name takes two lines
@@ -42,7 +43,7 @@ Item {
     Column {   // only what is not as usual
         id: more
         x: 108; y: 74 + root.low; width: parent.width - x - 14; spacing: 8
-        visible: root.why !== "" && root.device.state !== "Connecting" || root.how !== "" || !root.free
+        visible: root.why !== "" && root.device.state !== "Connecting" || root.how !== "" || !root.free || root.unsaid
         Row { visible: root.alone; spacing: 8; Accessible.role: Accessible.StaticText; Accessible.name: "Profile of its own"
             Icon { name: "unlink"; size: 15; ink: T.lamp; anchors.verticalCenter: parent.verticalCenter }
             Txt { height: 20; size: 14; strong: true; color: T.lamp; text: "Profile of its own" } }
@@ -50,6 +51,7 @@ Item {
         Row { visible: root.why !== "" && root.device.state !== "Connecting"; spacing: 8; Accessible.role: Accessible.StaticText; Accessible.name: why.text
             Icon { y: 2; name: root.wrong ? "triangle-alert" : root.waits ? "music" : "info"; size: 15; ink: root.wrong ? T.warn : T.muted }
             Txt { id: why; width: more.width - 23; size: 14; wrapMode: Text.WordWrap; color: root.wrong ? T.warn : T.muted; text: root.why } }
+        Btn { visible: root.unsaid; height: 32; size: 14; text: "Set up"; Accessible.name: "Set up " + root.device.name; hint: "Its LEDs, supply and place"; onClicked: { window.go("adding"); A.describe(root.device.id) } }
         Txt { visible: root.how !== ""; width: parent.width; size: 14; color: T.muted; text: root.how; Accessible.role: Accessible.StaticText; Accessible.name: text }
         Btn { visible: !!root.device.own && !root.device.dark; height: 32; size: 14; sign: "undo-2"; iconSize: 16; text: "Follow the profile"; hint: root.device.name + " runs an effect of its own and ignores the profile"; onClicked: D.setOwn(root.device.id, "") }
         Btn { visible: root.device.dark === true; height: 32; size: 14; sign: "power"; iconSize: 16; text: "Switch it on"; hint: root.device.name + " was switched off on the Desk page"; onClicked: D.lightOnDesk(root.device.id) }
