@@ -18,7 +18,7 @@ fast time runs for them. A layer may also have
                (one of core/layout.py's GROUPS, or of core/scene.py's KINDS) or "cells" ([[row, column], ...]) in place of "keys", or the device alone, or
                no device for all of them
     "from"     for the Follow pattern, one light in the same form
-    "picture"  for the Picture pattern, which one and how it lies, see core/pictures.py
+    "picture"  for the Picture pattern, which one and how it lies, see core/pictures.py. The Screen pattern shows what see() was given
     "paint"    like "keys" for single lights of one device: [{"device", "cells", "color"}]
     "play"     for a layer that a timeline moves, see core/timelines.py: a number, another one for each time that it starts. What changes
                in it shows at once, where everything else fades in for .4 s
@@ -46,7 +46,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ..core import pictures, scene
+from ..core import ambient, pictures, scene
 from ..core.layout import GROUPS, NAMES
 from ..core.waves import Front
 
@@ -56,7 +56,7 @@ FLAGS = ["-std=c11", "-O3", "-Wall", "-Wextra", "-Werror", "-ffp-contract=off", 
          "-fvisibility=hidden", "-shared"]
 PREBUILT = NATIVE / "prebuilt"  # for Windows, which seldom has a C compiler
 SHIPPED = "-target", "x86_64-windows-gnu", "-mcpu=x86_64_v2", "-s"  # for 64-bit processors since 2009, and no path of who built it inside
-COLORS, PARAMETERS, LAYERS, DEVICES, POINTS = 64, 49, 16, 32, 4096
+COLORS, PARAMETERS, LAYERS, DEVICES, POINTS = 64, 55, 16, 32, 4096
 FARTHEST = 30000  # mm from the middle of the desk. A light farther away counts as there
 BLENDS = "normal", "add", "lighten", "multiply", "screen"
 SHOWN, BELOW = -1, -2  # on a light: the pattern, or what is below
@@ -228,7 +228,7 @@ class Pattern:
     name: str
     label: str
     about: str
-    reacts: str     # "", "keys", "sound" or "pointer": what it waits for, and shows nothing without
+    reacts: str     # "", "keys", "sound", "pointer" or "screen": what it waits for, and shows nothing without
     palette: str    # unused, loop (back to the first), ramp (first to last) or any
     colors: tuple
     parameters: dict
@@ -252,6 +252,8 @@ def library():
             ("follow", c_int, [c_void_p, c_uint32, POINTER(c_double), c_size_t]),
             ("overlay", c_int, [c_void_p, c_uint32, POINTER(c_int32), c_size_t, c_int]),
             ("picture", c_int, [c_void_p, c_uint32, POINTER(c_float), c_size_t]),
+            ("cells", c_int, [c_char_p, *[c_int32] * 3, c_void_p, c_void_p]),
+            ("weigh", c_int, [c_void_p, c_int32, *[c_void_p] * 3, c_int32, c_void_p]),
             ("render", c_int, [c_void_p, POINTER(_Look), c_size_t, *[c_double] * 3, c_char_p, c_size_t])):
         function = getattr(lib, "v4e_" + name)
         function.restype, function.argtypes = result, arguments
@@ -283,7 +285,7 @@ def patterns():
                 choices = tuple(unit.split("|"))[:int(r.high) + 1] if kind == "choice" else ()  # a pattern may have only the first of them
                 parameters[name] = Parameter(name, label, "" if choices else unit, kind, choices, r.low, r.high, r.standard)
         name = p.name.decode()
-        reacts = ("", "keys", "sound", "pointer")[p.reacts & 15]
+        reacts = ("", "keys", "sound", "pointer", "screen")[p.reacts & 15]
         found[name] = Pattern(len(found), name, p.label.decode(), p.about.decode(), reacts,
                               ("unused", "loop", "ramp", "any")[p.palette], tuple(p.colors[:p.count]), parameters, ("keys",) if p.reacts & 16 else (reacts,) if reacts else ())
     return found
@@ -311,6 +313,7 @@ class Engine:
     def __init__(self, devices, places=None, desk=None, early=None, smooth=None, brightness=None, room=None, around=None, at=None, layers=LAYERS):
         self._lib, self.devices, self._slots, self._together, self.led = library(), [], [None] * layers, [], False
         self._pictures, self._played, self._moment = {}, {}, None  # {slot: (the layer's name in _slots, its "picture")}, {that name: [seconds, turns]}
+        self._screens, self._seen, self._stands, self._watching = {}, None, None, {}  # {slot: the settings of its Screen pattern}, what see() was given, {slot: Watching}
         self._engine = self._lib.v4e_create(layers)
         if not self._engine:
             raise MemoryError("There is not enough memory for the lighting engine")
@@ -339,6 +342,7 @@ class Engine:
         boxes, leds, points, real = [], [], [], []
         left, top, right, bottom = desk or (0, 0, 0, 0)
         self._desk = {"x": (left + right) / 2, "y": (top + bottom) / 2, "width": right - left, "height": bottom - top} if right > left else {}
+        self._watching = {}
         self._areas, self._lying = [], None  # for pictures: each device's (kind, size and place if it is one light on the desk, points of its lights), and {slot: Lying}
         numbers = {device.id: number for number, device in enumerate(devices)}
 
@@ -404,6 +408,10 @@ class Engine:
         """The mouse pointer is at (x, y), 0 to 1 over all screens together, or None if nobody knows."""
         self._lib.v4e_pointer(self._engine, *(place or (math.nan, math.nan)), now)
 
+    def see(self, seen, stands):
+        """What the screens show: system.screen.Seen, or None if nobody knows. `stands` gives where they stand for a choice of them, as ambient.placed() does."""
+        self._seen, self._stands = seen, stands
+
     def bands(self, levels):
         """The latest sound levels, 0 to 1, low to high notes. The last ones given stay until the next."""
         self._lib.v4e_bands(self._engine, (c_float * len(levels))(*levels), len(levels))
@@ -423,6 +431,8 @@ class Engine:
             follows = bool(turns) and None not in turns
             self._lib.v4e_follow(self._engine, slot, (c_double * len(turns))(*turns) if follows else None, len(self._early))
             self.led |= follows
+        if self._screens:
+            self._watch(now)
         if self._pictures:
             self._show(now, _number(look.get("tempo"), 1.))
         level = brightness * _number(look.get("brightness"), 1.)
@@ -470,6 +480,11 @@ class Engine:
         self._slots, self._given, before = kept, None if runs else copy.deepcopy(look), self._together
         shown = {raw.slot: (name, layer["picture"] if isinstance(layer.get("picture"), dict) else {})
                  for raw, name, layer in zip(self._looks, names, copy.deepcopy(layers)) if layer["pattern"] == "picture"}
+        screens = {raw.slot: tuple(raw.value[i] if math.isfinite(raw.value[i]) else known["screen"].parameters[name].default for i, name in _shown())
+                   for raw, layer in zip(self._looks, layers) if layer["pattern"] == "screen"}
+        if screens != self._screens:
+            self._watching = {slot: one for slot, one in self._watching.items() if screens.get(slot) == self._screens.get(slot)}
+            self._screens = screens
         self._played = {name: played for name, played in self._played.items() if name in names}
         if shown != self._pictures:
             self._pictures, self._lying = shown, None
@@ -491,6 +506,13 @@ class Engine:
                 played[0], played[1] = played[0] + step, played[1] + step / lying.said["seconds"]
                 colors = lying.at(*played)
             self._lib.v4e_picture(self._engine, slot, colors.ctypes.data_as(POINTER(c_float)) if lying else None, len(self._index))
+
+    def _watch(self, now):
+        """Give each layer that follows the screen what its lights show of it now."""
+        for slot, said in self._screens.items():
+            one = self._watching.get(slot) or self._watching.setdefault(slot, Watching(self, said))
+            colors = one.colors(self._seen, self._stands, now)
+            self._lib.v4e_picture(self._engine, slot, None if colors is None else colors.ctypes.data_as(POINTER(c_float)), len(self._index))
 
     def _boxes(self):
         """The area of each light, as pictures.Lying wants them. A node of the mesh, and a light that shows one, has that of a key there, however wide the mesh is."""
@@ -535,6 +557,77 @@ class Engine:
     def calming(self):
         """Whether the last frame was smoothed because it flashed too fast to be safe."""
         return bool(self._lib.v4e_calming(self._engine))
+
+
+@functools.lru_cache(maxsize=1)
+def _shown():
+    """[(number in a look's values, name), ...] of what Watching() is told."""
+    names = [p.name.decode() for p in _parameters()]
+    return [(names.index(name), name) for name in ("shows", "depth", "smooth", "vivid", "wall", "wall_color")]
+
+
+LIGHT = pictures.linear(np.arange(256) / 255).astype(np.float32)  # of each value of a byte
+
+
+def cells(monitor, picture):
+    """The mean light of each square of ambient.SIDE pixels of a system.screen.Seen's picture: (rows, columns, 3) from the top left, red green blue, linear."""
+    columns, rows = monitor.grid
+    out = np.empty((-(-rows // ambient.SIDE), -(-columns // ambient.SIDE), 3), np.float32)
+    if len(picture) != 4 * columns * rows or library().v4e_cells(picture, columns, rows, ambient.SIDE, LIGHT.ctypes.data, out.ctypes.data):
+        raise EngineError("The picture of the screen has another size than it says")
+    return out
+
+
+class Watching:
+    """What the lights of an engine show of the screens, for one layer. The table of core/ambient.py is worked out anew when a light, a monitor or a black
+    bar moved, and a picture that is the same as the last one is not looked at again."""
+    def __init__(self, engine, said):
+        self.shows, self.depth, smooth, self.vivid, self.wall, tint = said
+        self.lights = [(device, engine.points[device.id]) for device in engine.devices]
+        self.calm, self.tint, self.count = ambient.Calm(smooth), int(tint), sum(len(points) for _, points in self.lights)
+        self.seen = self.where = self.wanted = None
+        self.parts, self.bars = [], {}  # parts: [(number of the monitor, the numbers of its lights, Table)]
+
+    def colors(self, seen, stands, now):
+        """(lights, 4) for v4e_picture(), or None where nothing is seen."""
+        if not seen or not seen.monitors:
+            self.seen = None
+            return None
+        if seen is not self.seen or any(bars.new != bars.now for bars in self.bars.values()):
+            self.seen, self.wanted = seen, self.look(seen, stands(seen.monitors, int(self.shows)), now)
+        if self.wanted is None:
+            return None
+        light = self.calm.step(self.wanted, now)
+        return np.concatenate([pictures.encoded(light), np.ones((self.count, 1))], axis=1).astype(np.float32)
+
+    def look(self, seen, placed, now):
+        if not placed:
+            return None
+        shown = {n: cells(seen.monitors[n], seen.pictures[n]) for _, n in placed}
+        inside = {n: self.bars.setdefault(n, ambient.Bars()).look(one, now) for n, one in shown.items()}
+        if (placed, inside) != self.where:
+            self.where, self.parts = (placed, inside), self.arrange(placed, {n: (one.shape[1], one.shape[0]) for n, one in shown.items()}, inside)
+        light = np.zeros((self.count, 3), np.float32)
+        for n, numbers, table in self.parts:
+            light[numbers] = table.of(shown[n])
+        return ambient.tinted(light, self.vivid, self.tint)
+
+    def arrange(self, placed, grids, inside):
+        stands, first, lights = [stand for stand, _ in placed], 0, {}
+        for device, points in self.lights:
+            for i, light in enumerate(points):
+                lights.setdefault(ambient.nearest(stands, light, device.id.removesuffix(scene.ONE)), []).append((first + i, light))
+            first += len(points)
+        return [(placed[k][1], [number for number, _ in some], Weighed(stands[k], [light for _, light in some], self.depth, self.wall, *grids[placed[k][1]], inside[placed[k][1]]))
+                for k, some in lights.items()]
+
+
+class Weighed(ambient.Table):
+    def of(self, seen):
+        """The light of each of its lights, (lights, 3), from what cells() gave."""
+        out = np.empty((len(self.first) - 1, 3), np.float32)
+        library().v4e_weigh(seen.ctypes.data, seen.shape[0] * seen.shape[1], self.first.ctypes.data, self.cell.ctypes.data, self.weight.ctypes.data, len(out), out.ctypes.data)
+        return out
 
 
 def front(layer, tempo=1., far=False):

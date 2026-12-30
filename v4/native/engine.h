@@ -95,10 +95,11 @@ enum v4e_parameter_id {
     V4E_GAIN, V4E_ATTACK, V4E_RELEASE, V4E_FLOOR, V4E_AUTO_GAIN, V4E_SENSITIVITY,
     V4E_BACKGROUND, V4E_SEED, V4E_ROOM, V4E_WEIGHT, V4E_SWELL, V4E_GAPS, V4E_SLOW,
     V4E_KIND, V4E_EVERY, V4E_BRANCHES, V4E_BOLT, V4E_STRIKES, V4E_VIEW,
-    V4E_PACE, V4E_HOUR, V4E_WEATHER, V4E_PAINT, V4E_TRAIL, V4E_REST, V4E_PARAMETERS
+    V4E_PACE, V4E_HOUR, V4E_WEATHER, V4E_PAINT, V4E_TRAIL, V4E_REST,
+    V4E_SHOWS, V4E_DEPTH, V4E_SMOOTH, V4E_VIVID, V4E_WALL, V4E_WALL_COLOR, V4E_PARAMETERS
 };
 enum v4e_kind { V4E_NUMBER, V4E_SWITCH, V4E_CHOICE, V4E_COLOR, V4E_WHOLE };
-enum v4e_reacts { V4E_TO_NOTHING, V4E_TO_KEYS, V4E_TO_SOUND, V4E_TO_POINTER };
+enum v4e_reacts { V4E_TO_NOTHING, V4E_TO_KEYS, V4E_TO_SOUND, V4E_TO_POINTER, V4E_TO_SCREEN };
 enum { V4E_AND_KEYS = 16 };  /* in `reacts`: it shows something by itself, and answers presses too. What is V4E_TO_KEYS shows nothing until a press */
 enum v4e_palette { V4E_UNUSED, V4E_LOOP, V4E_RAMP, V4E_ANY };
 enum v4e_edges { V4E_OPEN, V4E_DESK_EDGE, V4E_DEVICE_EDGES };
@@ -215,9 +216,18 @@ V4E_API int v4e_overlay(struct v4e *e, uint32_t slot, const int32_t *colors, siz
  * follow the clock of another one. Give it before every frame. NULL: it goes on by itself again, from where it is. */
 V4E_API int v4e_follow(struct v4e *e, uint32_t slot, const double *turns, size_t count);
 
-/* For one slot, what its Picture pattern shows on each LED: red, green and blue as sent to the device, and how much of the LED the
+/* For one slot, what its Picture or Screen pattern shows on each LED: red, green and blue as sent to the device, and how much of the LED the
  * picture covers, all 0 to 1. The caller works out both (core/pictures.py). It stays until the next one or a new layout. NULL: no picture. */
 V4E_API int v4e_picture(struct v4e *e, uint32_t slot, const float *colors, size_t count);
+
+/* What lights show of a screen, in two steps that need no engine, so any thread may take them. Both return 0, or -1 and write nothing if anything
+ * is missing or out of range.
+ * v4e_cells: the mean light of each square of `side` x `side` pixels, row by row, those at the right and lower edge cut off there: red, green and
+ * blue, linear, in `out`. `pixels` has 4 bytes for each: blue, green, red and one that is not used. `light` says how much light each value is.
+ * v4e_weigh: light i gets the cells cell[first[i]] to cell[first[i + 1] - 1], each times its `weight`, by a table that the caller worked out once
+ * for where the lights are (core/ambient.py). The result is not limited: there may be negative weights. */
+V4E_API int v4e_cells(const uint8_t *pixels, int32_t columns, int32_t rows, int32_t side, const float light[256], float *out);
+V4E_API int v4e_weigh(const float *cells, int32_t count, const int32_t *first, const int32_t *cell, const float *weight, int32_t lights, float *out);
 
 /* Writes 3 bytes per LED in the layout's order. Returns 0, or -1 if anything is missing, a slot is wrong or
  * used twice, or `size` is wrong. `tempo` is how fast time runs for the patterns, 1 as it is; sound and

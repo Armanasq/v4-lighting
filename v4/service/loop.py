@@ -23,7 +23,7 @@ from ..devices.network import bluetooth
 from ..engine import inputs, keytest
 from ..engine.native import EngineError
 from ..engine.player import Player
-from ..system import battery, focus, former, pointer, sensors, setup, steelseries_gg
+from ..system import battery, focus, former, pointer, screen, sensors, setup, steelseries_gg
 from . import games, keeper, power_windows, programs, sleep, tray
 from .change import Change
 
@@ -117,7 +117,7 @@ class Service:
         self.asked = {}, -math.inf  # what the user tries on the calibration page, and when he did, see calibration.Session.keep()
         self.measured, self.stamp = calibration.load(), calibration.stamp()
         self.idle = inputs.idle_reader()
-        self.pointer = pointer.Pointer()
+        self.pointer, self.screen = pointer.Pointer(), screen.Screen()
         self.sensors, self.readings, self.lit = sensors.Sensors(), {}, frozenset()  # lit: the ids of the lights that the hub has
         self.programs = programs.Programs(lambda: ([device for device in self.devices if device.id in self.lit], self.single, self.data, self.readings))
         self.games = games.Games()
@@ -380,6 +380,7 @@ class Service:
 
     def release(self):
         self.pointer.close()
+        self.screen.close()
         if self.hub:
             self.hub.close()
             self.lit = frozenset()
@@ -501,11 +502,12 @@ class Service:
             self.show_points()
         frame.update(asleep=self.asleep, devices=self.hub.facts(), lights=lights, testing=testing)
         follows = self.keep_step(now, lights)
-        frames = self.engine.frames(now, idle, self.readings, self.programs.painted(now), None if self.asleep else lambda: self.pointer.read(now))
+        frames = self.engine.frames(now, idle, self.readings, self.programs.painted(now), None if self.asleep else lambda: self.pointer.read(now), lambda: self.screen.seen)
         pointed = bool(self.engine.pointed) and not self.asleep
         if not pointed:
             self.pointer.close()
-        frame["pointer"] = self.pointer.trouble
+        self.screen.want(bool(self.engine.watching) and not self.asleep)
+        frame["pointer"], frame["screen"] = self.pointer.trouble, self.screen.trouble
         # The light whose rainbow all others keep to, instead of to the seconds of their look: {"device", "name", "seconds", "assumed"} or None
         frame["follows"] = follows if self.engine.led else None
         net = frames.get(scene.NET)
@@ -577,14 +579,14 @@ class Service:
         return .05 if self.live.watched() or self.held or self.programs.over or self.games.over else REST
 
     def news(self):
-        """Something that is another one as soon as a step has something to do: a note or an edited file, a key, a window."""
+        """Something that is another one as soon as a step has something to do: a note or an edited file, a key, a window, another picture on the screen."""
         def changed(path):
             try:
                 return os.stat(path).st_mtime_ns
             except OSError:
                 return 0
         keys = self.engine and self.engine.sources.get("keys")
-        return changed(ipc.RUNTIME), changed(self.store.path), bool(keys and keys.pressed), self.live.watched()
+        return changed(ipc.RUNTIME), changed(self.store.path), bool(keys and keys.pressed), self.live.watched(), self.screen.seen and self.screen.seen.number
 
     def rest(self, seconds, before):
         """Wait, but no longer than until there is other news than `before`, or somebody comes back to the computer. It looks 20 times a second,

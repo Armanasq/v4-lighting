@@ -1894,6 +1894,12 @@ static const struct v4e_parameter PARAMETERS[V4E_PARAMETERS] = {
     [V4E_HOUR] = {"hour", "Time of day", "It passes|Morning|Day|Evening|Night", V4E_CHOICE},
     [V4E_WEATHER] = {"weather", "Weather", "It changes|Dry|Rain", V4E_CHOICE},
     [V4E_PAINT] = {"car_color", "Color of the car", "", V4E_COLOR},
+    [V4E_SHOWS] = {"shows", "Which screen", "Each where it stands|1, from the left|2|3|4", V4E_CHOICE},
+    [V4E_DEPTH] = {"depth", "Depth of the edge", "", V4E_NUMBER},  /* how far into the picture the lights look, as a share of its height */
+    [V4E_SMOOTH] = {"smooth", "Calm", "", V4E_NUMBER},
+    [V4E_VIVID] = {"vivid", "Strength of the colors", "", V4E_NUMBER},
+    [V4E_WALL] = {"wall", "From the strip to the wall", "mm", V4E_NUMBER},
+    [V4E_WALL_COLOR] = {"wall_color", "Color of the wall", "", V4E_COLOR},
 };
 
 /* Order is the pattern's number while running. Save names, not numbers. */
@@ -2080,6 +2086,8 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
       {DESK, SCALE(40, 600, 150), R(DECAY, 1, 120, 11), BACKGROUND(0x00040F), SEED}}, frost, 0},
     {{"paint", "Paint", "The pointer is a brush. Its color changes along the way, and what it painted slowly fades.", V4E_TO_POINTER, V4E_LOOP,
       COLORS(0xFF0050, 0xFFB400, 0x00DC78, 0x0064FF, 0xC800FF), {DESK, SCALE(30, 600, 95), PART(SOFTNESS, .6), R(DECAY, 1, 120, 9), BACKGROUND(0)}}, paint_, 0},
+    {{"screen", "Screen", "Your screen goes on over the lights: each shows what is on the edge next to it.", V4E_TO_SCREEN, V4E_UNUSED, COLORS(0xFFFFFF),
+      {R(SHOWS, 0, 4, 0), R(DEPTH, .02, 1, .15), PART(SMOOTH, .3), R(VIVID, 0, 2, 1), R(WALL, 10, 500, 80), R(WALL_COLOR, 0, 0xFFFFFF, 0xFFFFFF)}}, picture, ENDLESS},
 };
 enum { PATTERN_COUNT = sizeof PATTERNS / sizeof *PATTERNS };
 
@@ -2538,6 +2546,43 @@ int v4e_picture(struct v4e *e, uint32_t slot, const float *colors, size_t count)
     e[slot].pictured = colors != NULL;
     for (size_t i = 0; colors && i < count * 4; i++)
         e[slot].picture[i / 4][i % 4] = isfinite(colors[i]) ? (float)clamp(colors[i], 0, 1) : 0;
+    return 0;
+}
+
+int v4e_cells(const uint8_t *pixels, int32_t columns, int32_t rows, int32_t side, const float light[256], float *out)
+{
+    if (!pixels || !light || !out || columns < 1 || rows < 1 || side < 1 || columns > 8192 || rows > 8192)
+        return -1;
+    for (int32_t y = 0; y < rows; y += side)
+        for (int32_t x = 0; x < columns; x += side) {
+            const int32_t bottom = y + side < rows ? y + side : rows, right = x + side < columns ? x + side : columns;
+            float sum[3] = {0};
+            for (int32_t v = y; v < bottom; v++)
+                for (const uint8_t *p = pixels + 4 * ((size_t)v * (size_t)columns + (size_t)x), *end = p + 4 * (right - x); p < end; p += 4)
+                    for (int k = 0; k < 3; k++)
+                        sum[k] += light[p[2 - k]];
+            for (int k = 0; k < 3; k++)
+                *out++ = sum[k] / (float)((bottom - y) * (right - x));
+        }
+    return 0;
+}
+
+int v4e_weigh(const float *cells, int32_t count, const int32_t *first, const int32_t *cell, const float *weight, int32_t lights, float *out)
+{
+    if (!cells || !first || !cell || !weight || !out || count < 1 || lights < 1 || first[0] != 0)
+        return -1;
+    for (int32_t i = 0; i < lights; i++)
+        if (first[i + 1] < first[i])
+            return -1;
+    for (int32_t i = 0; i < first[lights]; i++)
+        if (cell[i] < 0 || cell[i] >= count)
+            return -1;
+    for (int32_t i = 0; i < lights; i++, out += 3) {
+        out[0] = out[1] = out[2] = 0;
+        for (int32_t n = first[i]; n < first[i + 1]; n++)
+            for (int k = 0; k < 3; k++)
+                out[k] += weight[n] * cells[3 * (size_t)cell[n] + (size_t)k];
+    }
     return 0;
 }
 

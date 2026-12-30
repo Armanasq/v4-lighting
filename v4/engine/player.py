@@ -10,7 +10,7 @@ from dataclasses import replace
 
 import numpy as np
 
-from ..core import desk, looks, regions, room, scene, signals, timelines
+from ..core import ambient, desk, looks, regions, room, scene, signals, timelines
 from ..core.color import rgb
 from ..core.keys import INSIDE
 from ..core.layout import NAMES, USAGES
@@ -90,7 +90,8 @@ class Player:
         self.inside = next((device.id for device in devices if device.inside and device.kind == "keyboard"), "")
         self.copies = {device.id: neighbors(device) for device in devices if device.kind == "keyboard"}
         self.drawn, self.meant = {}, {}
-        self.pointed = set()  # the engines in which an effect that shows follows the mouse pointer
+        self.pointed, self.watching = set(), set()  # the engines in which an effect that shows follows the mouse pointer, or the screen
+        self.stands = {}  # {(monitors, which of them): where they stand}
         self.followed = signals.used([layer for look in self.looks.values() for layer in look["layers"]])
         self.plain = {key: [(1., {})] * len(look["layers"]) for key, look in self.looks.items() if not any(map(signals.follows, look["layers"]))}
         self.heard = None  # the readings for which self.level, {key: what levels() says}, was worked out
@@ -257,10 +258,17 @@ class Player:
                 found.setdefault(name, []).append(cell)
         return [{"device": name, "cells": cells} for name, cells in found.items()]
 
-    def frames(self, now, idle=0., readings=None, painted=None, pointer=None):
+    def standing(self, monitors, shows):
+        """ambient.placed(), worked out once for a layout."""
+        if (monitors, shows) not in self.stands:
+            self.stands[monitors, shows] = ambient.placed(self.data, monitors, shows)
+        return self.stands[monitors, shows]
+
+    def frames(self, now, idle=0., readings=None, painted=None, pointer=None, screen=None):
         """{device id: its colors, row by row}. A strip that is lit as one has its pieces there, and the one color under the id of scene.one(). `idle` is the time in seconds without a key or the mouse,
         `readings` what the signals say, see core/signals.py, and `painted` {device id: {(row, column): color}} what other programs color.
-        `pointer` gives where the mouse pointer is, see Engine.point(). It is called only if an effect that shows follows that."""
+        `pointer` gives where the mouse pointer is, see Engine.point(). It is called only if an effect that shows follows that. `screen` gives what the
+        screens show, a system.screen.Seen or None, in the same way."""
         painted, seen = painted or {}, []
         pause = BUSY if self.touches and now - self.touches[-1][1] < 1 else PAUSE
         keys, sound = self.sources.get("keys"), self.sources.get("sound")
@@ -290,13 +298,16 @@ class Player:
                 if painted:  # a look with as many layers as there can be does without its top one meanwhile
                     look["layers"] = look["layers"][:looks.LAYERS - 1] + [taken(painted)]
                 self.drawn[key] = said, look, now
-                follows = any(self.patterns[layer["pattern"]].reacts == "pointer" and engine.reached(layer) for layer in look["layers"] if layer["pattern"] in self.patterns)
-                (self.pointed.add if follows else self.pointed.discard)(key)
+                for kind, some in (("pointer", self.pointed), ("screen", self.watching)):
+                    follows = any(self.patterns[layer["pattern"]].reacts == kind and engine.reached(layer) for layer in look["layers"] if layer["pattern"] in self.patterns)
+                    (some.add if follows else some.discard)(key)
                 self.meant.update({name: self.meaning(name, engine, alone) for name in self.stage[key][1] if name in self.places})
                 self.meant.update({name: {**self.meant[name], "pattern": ""} for name in painted if name in self.meant})
             if key in self.pointed:
                 seen = seen or [pointer() if pointer else None]  # once, for all engines and at the last moment
                 engine.point(seen[0], now)
+            if key in self.watching:
+                engine.see(screen() if screen else None, self.standing)
             look = self.drawn[key][1]
             if self.timed and key not in self.plain:
                 look = self.played(key, look, readings)
