@@ -23,7 +23,8 @@ from .color import gradient
 COMPUTER = {  # name: label, unit, and what an empty and a full bar mean if the layer does not say
     "cpu": ("Processor load", "%", 0, 100), "memory": ("Memory use", "%", 0, 100), "cpu_temperature": ("Processor temperature", "°C", 30, 100),
     "gpu": ("Graphics load", "%", 0, 100), "gpu_temperature": ("Graphics temperature", "°C", 30, 100),
-    "network": ("Network rate", "Mbit/s", 0, 100), "battery": ("Battery level", "%", 0, 100)}
+    "network": ("Network rate", "Mbit/s", 0, 100), "battery": ("Battery level", "%", 0, 100),
+    "fullscreen": ("A window fills the screen", "", 0, 1)}
 HARDWARE = "hw."
 ENDS = {"°C": (30, 100), "rpm": (0, 3000)}  # what an empty and a full bar mean for those, by unit; 0 and 100 for other units
 GAMES = {  # as COMPUTER. There is a reading only while the game sends it

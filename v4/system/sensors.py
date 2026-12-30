@@ -19,11 +19,18 @@ from contextlib import suppress
 from pathlib import Path
 
 from ..core import signals
-from . import battery
+from . import battery, focus
 
 PROC, SYS = Path("/proc"), Path("/sys")
 EVERY = .5  # seconds between two readings
 WINDOWS = sys.platform == "win32"
+
+
+def fullscreen(source):
+    """1 while the window in front fills the screen, as a film or a game does. Linux says it on X11 only."""
+    if not hasattr(source, "filled"):
+        source.filled = focus.watch()[2]
+    return float(source.filled())
 
 
 def _text(path):
@@ -133,6 +140,7 @@ class Linux:
         return sum(grown[1:]) * 8 / 1e6 / grown[0] if grown and grown[0] else None
 
     battery = staticmethod(battery.level)
+    fullscreen = fullscreen
 
     def hardware(self, wanted=None):
         """[{"name", "device", "label", "unit", "value"}] of every temperature and every speed of a fan or pump. "name" is a signal, see
@@ -242,6 +250,7 @@ class Windows:
         return busiest(self._counter("gpu"))
 
     battery = staticmethod(battery.level)
+    fullscreen = fullscreen
 
 
 def busiest(engines):
@@ -257,7 +266,7 @@ def reader():
     return Windows() if WINDOWS else Linux()
 
 
-NAMES = "cpu", "memory", "cpu_temperature", "gpu", "gpu_temperature", "network", "battery"
+NAMES = "cpu", "memory", "cpu_temperature", "gpu", "gpu_temperature", "network", "battery", "fullscreen"
 
 
 def read(source, names, about=None):
@@ -271,7 +280,7 @@ def read(source, names, about=None):
                         about[row["name"]] = f"{row['device']}: {row['label']}", row["unit"]
                     found[row["name"]] = row["value"]
     for name in (name for name in names if name not in wanted):  # in their order: offered() makes the lists of the window from it
-        with suppress(OSError, ValueError, AttributeError):  # AttributeError: this system has no way to say it
+        with suppress(OSError, ValueError, AttributeError, RuntimeError):  # AttributeError: this system has no way to say it. RuntimeError: focus.py
             value = getattr(source, name)()
             if value is not None:
                 found[name] = value

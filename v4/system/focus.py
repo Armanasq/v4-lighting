@@ -1,16 +1,18 @@
-"""Which app is in front, and which apps have open windows. Linux names an app by its window class,
+"""Which app is in front, whether it fills the screen, and which apps have open windows. Linux names an app by its window class,
 Windows by its program file."""
 import ctypes
 import ctypes.util
 import ntpath
 import os
 import sys
+import threading
 
 OWN = "V4-lighting"  # our own window: its class on Linux, and what we call our own process on Windows
+ALONE = threading.Lock()  # Xlib has one error handler for the whole process, and two threads ask here
 
 
 def watch():
-    """Return two functions: one gives the app in front or None, the other all apps with a window.
+    """Return three functions: one gives the app in front or None, the next all apps with a window, and the last whether the window in front fills its screen.
 
     Raises RuntimeError with a message for the user where the system does not allow it."""
     return _windows() if sys.platform == "win32" else _x11()
@@ -37,15 +39,17 @@ def _x11():
         pointer(long), pointer(long), pointer(ctypes.c_void_p)]
     root = x.XDefaultRootWindow(display)
     active, listed = (x.XInternAtom(display, name, False) for name in (b"_NET_ACTIVE_WINDOW", b"_NET_CLIENT_LIST"))
+    state, full = (x.XInternAtom(display, name, False) for name in (b"_NET_WM_STATE", b"_NET_WM_STATE_FULLSCREEN"))
     ignore = ctypes.CFUNCTYPE(integer, ctypes.c_void_p, ctypes.c_void_p)(lambda *_: 0)
 
     def read(window, atom, bits):
         kind, width, count, rest, data = long(), integer(), long(), long(), ctypes.c_void_p()
         # A window can close before it is asked, and Xlib's own handler would then end the process.
         # Only set around this call, which waits for its answer, because Qt has a handler too.
-        before = x.XSetErrorHandler(ignore)
-        failed = x.XGetWindowProperty(display, window, atom, 0, 1024, False, 0, kind, width, count, rest, data)
-        x.XSetErrorHandler(before)
+        with ALONE:
+            before = x.XSetErrorHandler(ignore)
+            failed = x.XGetWindowProperty(display, window, atom, 0, 1024, False, 0, kind, width, count, rest, data)
+            x.XSetErrorHandler(before)
         if failed or not data:
             return b""
         size = ctypes.sizeof(long) if bits == 32 else 1  # Xlib gives 32-bit values as longs
@@ -53,8 +57,8 @@ def _x11():
         x.XFree(data)
         return found
 
-    def windows(atom):
-        return memoryview(read(root, atom, 32)).cast("L")
+    def windows(atom, of=root):
+        return memoryview(read(of, atom, 32)).cast("L")
 
     def app(window):
         instance, _, rest = read(window, 67, 8).partition(b"\0")  # 67 is WM_CLASS
@@ -63,7 +67,11 @@ def _x11():
     def front():
         window = next(iter(windows(active)), 0)
         return app(window) if window else None
-    return front, lambda: {name for name in map(app, windows(listed)) if name and name != OWN}
+
+    def filled():  # ponytail: on whichever screen. With two, ask for the one with the strip if a film on the other should not count
+        window = next(iter(windows(active)), 0)
+        return bool(window) and full in windows(state, window)
+    return front, lambda: {name for name in map(app, windows(listed)) if name and name != OWN}, filled
 
 
 def _windows():
@@ -107,4 +115,9 @@ def _windows():
             return True
         user.EnumWindows(visit(add), 0)
         return {name for name in map(app, processes) if name and name != OWN}
-    return front, everything
+
+    def filled():
+        said = ctypes.c_int()
+        ctypes.WinDLL("shell32").SHQueryUserNotificationState(ctypes.byref(said))
+        return said.value in (2, 3, 4)  # QUNS_BUSY: an app fills the screen, _RUNNING_D3D_FULL_SCREEN and _PRESENTATION_MODE
+    return front, everything, filled
