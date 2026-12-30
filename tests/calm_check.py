@@ -102,11 +102,11 @@ time.sleep(3)
 check("told", 2 <= len(written) <= 4, f"{len(written)} times in 3 s")
 
 live, ages, seen = ipc.Live(), [], len(steps)
-back = after(lambda: live.read(True))
+back = after(live.read)
 end = time.monotonic() + 1
 seen = len(steps)
 while time.monotonic() < end:
-    ages.append(time.monotonic() - live.read(True)["stamp"])
+    ages.append(time.monotonic() - live.read()["stamp"])
     time.sleep(.01)
 check("read", back <= .1 and len(steps) - seen >= 15 and max(ages[5:]) <= .1, f"first step after {back * 1000:.0f} ms, {len(steps) - seen} steps in a second, the oldest view {max(ages[5:]) * 1000:.0f} ms")
 time.sleep(1.5)
