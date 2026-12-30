@@ -87,6 +87,7 @@ tests/
   twins_check.py     two strips with the same controller, each with its own name, profile and colors
   strips_check.py    the effects for strips and the way along a device: moments, places and blocks worked out by hand, and at most 13 runs of color
   strips_window_check.py  the same effects in the window, and which of their settings show when
+  first_use_check.py what somebody meets first: adding and removing strips, a device that goes away, no Bluetooth, no sound, numbers that make no sense
   strip_fitted_check.py  the pieces of a strip from C are those from Python, for thousands of pictures
   calm_check.py      the service rests when nothing moves, wakes at once, and no light is told too late
   strip_same_check.py  a BanlanX SP548E gets the same messages at the same moments as before

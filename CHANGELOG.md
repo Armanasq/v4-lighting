@@ -110,6 +110,7 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 - A profile that you give to one device is a copy for that device, so changing it there changes nothing elsewhere. The page of a device has the choice of profile too, and
   says when a change also shows on other devices.
 - Another effect keeps the colors that you chose.
+- The effects have a search, which looks through all their groups at once.
 - When a profile came by itself or for an app, the bar at the top says which one shows and which one is chosen.
 - Looking through the ready-made profiles adds only the last one to yours, unless you changed one or use it. Deleting says what was deleted and that Undo brings it back.
 - A device that was switched off on the Desk page says so on its card, and can be switched on there.
@@ -135,13 +136,25 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 ### Fixed
 
 - A device opened straight from the page of another one, as from a notice, was drawn at the size of the other one: a laptop was tiny after a strip.
+- The first strip that you add shows the profile of the desk, as your other devices do. Before, it could get a profile of its own without a word, so that a change of the
+  profile did not reach it. Only another strip starts on its own, and the message after adding says which it is.
+- A light that is removed under **Add lights** can be put back with one click, with its name, length and supply. The list there has the names that you gave.
+- With many strips the list behind the profile ran out of the window, so some of its buttons could not be reached. It scrolls now.
+- Two keyboards of one model have different names, and two devices can no longer get the same one.
+- When a device is unplugged while its page is open, the app says so. Before, the page just closed.
+- The words about the lights at the top stay readable in a narrow window, for example "Bluetooth is off".
+- A device that is dark because its profile follows sound says so, and whether nothing is heard or the sound of the computer can't be read.
+- The list of profiles at the top, *Next*, *Previous* and the tray menu leave out the copies made for a single device. They are on the page **Profiles**, at the end, with the name of
+  the device. One with a star is offered everywhere.
+- Desk: strips that were not placed yet lie beside each other. They lay on top of each other, so ten looked like one. A place behind a wall is no longer taken without a word.
+- Room: a second monitor stands beside the first, not in it. Sizes that make no sense are no longer taken, and the app says what is possible.
+- If the only light was one that you had just added, the Gear page said for ten seconds that there were no lights.
 - A strip whose length was typed far too short, such as 5 cm, counted as one that takes almost no current, so it was not dimmed to what its supply can
   give. Such a length no longer counts, and the page asks for it.
 - Desk: the round handle that turns a device did not work where it was drawn: it answered only at a place to the lower right of it. Now it can be
   taken anywhere on it, the device no longer jumps when you do, and it stays inside the picture, also for a device at its edge.
 - Two strips with the same controller could not be set separately without knowing how. Both had the same name, an effect chosen for one changed both, and a profile made for one
-  strip was shared by both. Now the second is called "SP548E 2", a strip that is added beside one of the same name starts with a profile of its own, and such a profile is copied
-  for the other one.
+  strip was shared by both. Now the second is called "SP548E 2", a second strip starts with a profile of its own, and such a profile is copied for the other one.
 - The page of a device says at the top which other devices a change there also changes. A new button makes the device blink, to see which one it is.
 - Linux: a Razer device that is slow to answer gets more time, with longer pauses between the questions. A changed polling rate or other setting could be reported as failed
   and then written back when the app was closed, although the device had taken it.

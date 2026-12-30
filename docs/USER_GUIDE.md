@@ -90,7 +90,7 @@ Click a device in the picture or in the list.
   The device holds one such light, and not your whole profile. It can't tell what it holds, so the app shows what it stored last.
 - **Effects**, in groups such as *Movement*, *Made for strips*, *Made for keys*, *Nature*, *Scenes*, *From sound*, *From the mouse* and *Your keys start them*. What is made for this
   light comes first. Each has its colors and settings, a
-  strength, and under **More settings** a way to blend with what is under it, what it follows and how it changes by itself.
+  strength, and under **More settings** a way to blend with what is under it, what it follows and how it changes by itself. **Search** looks through all groups.
 
 **Back to how it was** undoes what you changed on this page, and **Reset to default** returns to the first settings: a profile that came
 with the app is again as it came, and one of your own is as it was before its first change.
@@ -106,7 +106,8 @@ which are stuck. You can light all keys red, green, blue or white to find a dead
 
 - **Network and Bluetooth**: **Search now** looks on your own network and over Bluetooth, and nothing goes to the internet. A light can also
   be added by its address, or with a token where it wants one, and strips can be driven by DDP, E1.31 or Art-Net. Close any phone app that
-  holds a Bluetooth strip.
+  holds a Bluetooth strip. The first strip shows the profile of the desk, as your other devices do. A second one starts with a profile of its own, so that each can be
+  set by itself; **With the others again** on its card ends that. A light that you removed there can be put back with **Put it back**, until you leave the page.
 - **Serial port** (Linux): strips on an Adalight, AWA, Skydimo or BlinkyTape controller. You say the speed and the number of lights. Only
   choose a port that you know has a light controller on it: a 3D printer is also a serial port.
 
@@ -213,7 +214,7 @@ Calm, Nature, Typing, Music, Pointer and Screen.
 
 For each you can change its effects in the Studio, mark it as a favorite, reorder it, set its tempo (25 to 400 %), copy it, reset or delete
 it, and save it to a `.json` file. **Load from a file** reads such a file, or a Razer `.ChromaEffects` export. **New, with one color** starts
-from scratch.
+from scratch. A profile that was copied for a single device comes last, with the name of that device. The list at the top and its arrows leave it out, unless it is a favorite.
 
 Some ready-made profiles are made for the whole place, and the panel at the right says **Uses all your lights**. They also take a light that is on its own. Nothing of that light is lost: it has its own profile
 back as soon as you choose another one.
