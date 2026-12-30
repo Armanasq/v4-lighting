@@ -82,7 +82,7 @@ def found(now, device, entry, answers):
             raise ValueError("One of these places is not on the edge that the strip is on")
         start, slope, left, other = _around(shares, places, line.around)
         ends = {"start": line.name(start), "end": line.name(start + slope), "clockwise": slope > 0}
-    elif entry.get("bends"):
+    elif entry.get("bends") or desk.parts(entry):
         raise ValueError("This works for a strip on an edge and for a straight one, not for one with corners of its own")
     else:
         start, slope, left = _line(shares, [complex(*point) for point in points])

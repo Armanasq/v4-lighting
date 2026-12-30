@@ -19,7 +19,7 @@ openrazer (the real daemon; BlackWidow V4, Basilisk V3, Firefly V2 and a DeathAd
   release   afterwards the devices with a frame have Spectrum, and effect sync is on again as it was
 service (the whole service with the same four devices)
   scene     the window gets every device with its lights as v4.core.scene has them, and the colors of each light
-  one       a mouse to identify blinks white alone; a mousepad switched off on the desk goes dark alone
+  one       a mouse to identify blinks white alone, and of a mousepad the lights 3 to 5 alone, counted from 0; a mousepad switched off on the desk goes dark alone
 chroma
   grids     keyboard 6x22, mouse 9x7, mousepad 20, headset 5, keypad 4x5, Goliathus 5 equal colors; blue-green-red
             numbers; H at row 3, column 7 (RZKEY_H is 0x0307)
@@ -137,6 +137,8 @@ def service():
     blink = wait(lambda: content("1532:0099")[3:] == b"\xff" * 33, 1)
     others = content("1532:0c04")[3:] == ice * 19 and all(c == base.ICE for c in zip(*[iter(content("1532:0287")[-54:])] * 3))
     dark = wait(lambda: content("1532:0099")[3:] == bytes(33), 1)
+    ipc.leave("identify", "1532:0c04\n3-5")
+    some = wait(lambda: content("1532:0c04")[3:] == bytes(9) + b"\xff" * 9 + bytes(39), 1)
 
     def off(data):
         entry = {"id": "1532:0c04", "x": 0, "y": 0, "angle": 0, "on": False}
@@ -144,7 +146,7 @@ def service():
     base.edit(off)
     gone = wait(lambda: content("1532:0c04")[3:] == bytes(57), 2)
     rest = content("1532:0287")[-54:] == ice * 18
-    check("one", blink and others and dark and gone and rest, f"mouse white {blink}, dark {dark}, others lit {others}; pad off {gone}, keyboard lit {rest}")
+    check("one", blink and some and others and dark and gone and rest, f"mouse white {blink}, lights 3 to 5 {some}, dark {dark}, others lit {others}; pad off {gone}, keyboard lit {rest}")
     base.run("--quit")
     text = (base.APP / "status.log").read_text()
     if "Traceback" in text or "XX00000" in text:

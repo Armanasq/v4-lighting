@@ -129,6 +129,21 @@ The side panel holds the **arrangements** (keep one for each way your desk is se
 distances of lights to the walls, the units (cm, mm or inches), snapping, and groups of devices. **With the walls** takes the walls behind the
 desk into the picture.
 
+### Where a strip runs
+
+Choose the strip on the Desk page, or open its own page. **Where it runs** has these ways:
+
+- **Under its edge**, **Around the desk** and, with walls, **Along the walls**: one piece that goes around the corners by itself. Pull its start and its end. For a strip under the
+  edge, **Behind**, **Right**, **Front** and **Left** put that side on the upright edge of the desk top instead. **Under it, upright behind** does that for the side behind.
+- **Behind a monitor**: around its back, to light the wall. Take a monitor of your room or type a size, then say how far the strip is from the edge of the monitor, in which corner it starts
+  and which way it goes. All of this is as **seen from the front**, from where you sit. The length follows from the size. Say how far the wall is and which color it has too: effects that
+  bring the screen to the wall can use that.
+- **In segments**: straight or bent parts one by one, in the order of the data line, with cable between them. Each has its own side of the desk, direction of the light, length and height. Its lights
+  are shared out by length, unless you say how many it has. Drag a corner in the picture, or the number to move all of a segment. The eye lets it blink, to see which one it is.
+  By keyboard: Tab goes to the corners, arrow keys move them by 10 mm, with Shift by 100. In the list Up and Down change the order.
+
+Segments stay where they are when the size of the desk changes.
+
 ### Pictures on the lights
 
 **Desk → Pictures** asks for a picture and lays it on the keyboard. **The whole desk** spreads it over all lights. Drag it to move it, a side or corner to

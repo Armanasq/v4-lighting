@@ -88,5 +88,6 @@ Column {
             Txt { x: 30; anchors.verticalCenter: parent.verticalCenter; size: 14; strong: true; text: drag.taken }
         }
     }
+    Btn { height: 32; size: 14; text: "In segments"; hint: "Straight parts one by one, each on its own surface, with cables between them"; onClicked: Y.toSegments() }
     Btn { visible: !root.edged; height: 32; size: 14; sign: "plus"; iconSize: 16; text: "Add a corner"; hint: "Then drag it in the picture"; onClicked: K.addCorner() }
 }

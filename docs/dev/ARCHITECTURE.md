@@ -46,6 +46,8 @@ tests/
   tester_check.py    the key test and the presses made on screen, with real key events on a screen of its own
   razer_settings_check.py  resolution, polling rate, sleep and so on, byte for byte as OpenRazer's own code builds them
   desk_check.py      where devices stand on the desk, and what is kept of a damaged file
+  laying_check.py    strips on several sides of the desk, behind a monitor and in segments: where each light is and shines, worked out by hand
+  laying_window_check.py  the pages for these, with real clicks, drags and keys
   looks_check.py     looks: conversion, layers, undo, several processes at once, being killed while saving
   outputs_check.py   the hub and its backends against simulated devices and servers
   cooling_check.py   temperatures and speeds of fans and pumps, from folders like those of hwmon to the page and the lights

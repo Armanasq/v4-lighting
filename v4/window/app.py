@@ -30,6 +30,7 @@ from .volumes import Volumes
 from .room import Room
 from .settings import Settings
 from .simulate import Simulation
+from .strips import Strips
 from .studio import Studio
 from .timing import Timing
 from .testing import Testing
@@ -86,6 +87,7 @@ def window(store=None, code=None):
     context.setContextProperty("N", nodes)
     context.setContextProperty("E", Testing(bridge, view))
     context.setContextProperty("J", Laying(bridge, desk, view))
+    context.setContextProperty("Y", Strips(bridge, desk))
     context.setContextProperty("family", FAMILY)
     view.setResizeMode(QQuickView.SizeRootObjectToView)
     view.setTitle("V4 Lighting")

@@ -412,7 +412,7 @@ class Service:
 
     def finish(self, frames, now):
         """Dim each device as asked, and darken it where it is switched off on the Desk page. The one to identify blinks, or
-        only one light of it: "id" or "id" and the number of the light on the next line.
+        only some lights of it: "id" or "id" and on the next line the number of a light, or of the first and the last as "3-12".
         A light that changes wear out gets one color that depends only on the settings, whatever else goes on."""
         name = self.note("identify")
         if name:
@@ -430,7 +430,9 @@ class Service:
             if name not in self.places or color is not None and name == self.identified[0]:
                 found[device.id] = bytes(rgb(color if name == self.identified[0] and color else 0)) * (device.rows * device.columns)
                 if self.alone and name == device.id:
-                    lit = {3 * (led.row * device.columns + led.column) + k for i, led in enumerate(device.leds) if str(i) == self.alone for k in range(3)}
+                    first, _, last = self.alone.partition("-")
+                    some = range(int(first), int(last or first) + 1) if first.isdecimal() and (last or first).isdecimal() else ()
+                    lit = {3 * (led.row * device.columns + led.column) + k for i, led in enumerate(device.leds) if i in some for k in range(3)}
                     found[device.id] = bytes(v if i in lit else 0 for i, v in enumerate(found[device.id]))
             elif not self.asleep and name not in self.resting and name in self.engine.meant:
                 self.meant[name] = self.engine.meant[name]

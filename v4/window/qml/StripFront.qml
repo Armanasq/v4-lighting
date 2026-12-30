@@ -1,0 +1,56 @@
+import QtQuick
+// The strip behind a screen as it is seen from the front, through the screen: where it starts and which way it runs. A click on a corner starts it there.
+Item {
+    id: root
+    readonly property var way: Y.now
+    readonly property var view: way.view || {runs: [], first: 0, seen: 1, tape: 10}
+    readonly property real s: Math.max(.001, Math.min((width - 64) / (way.wide || 1), (height - 84) / (way.high || 1)))
+    Accessible.role: Accessible.Graphic; Accessible.name: way.says || ""
+    Txt { width: parent.width; height: 24; horizontalAlignment: Text.AlignHCenter; size: 14; color: T.muted; text: "Seen from the front" }
+    Item {
+        id: mid
+        x: root.width / 2; y: 24 + (root.height - 24) / 2
+        StripView { thing: root.view; mm: root.s; body: false }
+        Rectangle {
+            width: (root.way.wide || 0) * root.s; height: (root.way.high || 0) * root.s; x: -width / 2; y: -height / 2; radius: 4; border.width: 2; border.color: "#5a606c"; color: "#b0101217"
+            Txt { anchors.centerIn: parent; visible: parent.width > 130; size: 13; color: T.muted; text: "Screen" }
+        }
+        StripView { thing: root.view; mm: root.s }
+        Repeater {   // which way it runs
+            model: root.view.runs.length
+            Rectangle {
+                required property int index
+                readonly property var run: root.view.runs[index] || {a: [0, 0], b: [0, 0]}
+                visible: Math.hypot(run.b[0] - run.a[0], run.b[1] - run.a[1]) * root.s > 44
+                x: (run.a[0] + run.b[0]) / 2 * root.s - 9; y: (run.a[1] + run.b[1]) / 2 * root.s - 9; width: 18; height: 18; radius: 9; color: "#101217"; border.width: 1; border.color: T.lamp
+                rotation: Math.atan2(run.b[1] - run.a[1], run.b[0] - run.a[0]) * 180 / Math.PI
+                Icon { anchors.centerIn: parent; anchors.horizontalCenterOffset: 1; name: "chevron-right"; size: 13; ink: T.lamp }
+            }
+        }
+        Rectangle {
+            readonly property var at: root.way.end || [0, 0]
+            x: at[0] * root.s - 7; y: at[1] * root.s - 7; width: 14; height: 14; radius: 7; color: "#101217"; border.width: 3; border.color: T.lamp
+        }
+        Repeater {
+            model: (root.way.corners || []).length
+            Rectangle {
+                id: dot
+                required property int index
+                readonly property var one: (root.way.corners || [])[index] || {x: 0, y: 0, corner: "", start: false}
+                x: one.x * root.s - 9; y: one.y * root.s - 9; width: 18; height: 18; radius: 9
+                color: one.start ? T.lamp : "#101217"; border.width: over.containsMouse ? 3 : 2; border.color: one.start ? "#101217" : over.containsMouse ? T.lamp : T.muted
+                visible: one.start || over.containsMouse || !root.way.end || Math.hypot(one.x - root.way.end[0], one.y - root.way.end[1]) * root.s > 16
+                MouseArea {
+                    id: over
+                    anchors.fill: parent; anchors.margins: -8; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Y.setCorner(dot.one.corner)
+                    Accessible.role: Accessible.Button; Accessible.name: "Start in the picture: " + dot.one.corner; Accessible.onPressAction: Y.setCorner(dot.one.corner)
+                }
+                Rectangle {
+                    visible: dot.one.start && root.height > 120; width: word.implicitWidth + 18; height: 24; radius: 12; color: T.lamp
+                    x: 9 - width / 2; y: dot.one.y > 0 ? 24 : -30
+                    Txt { id: word; anchors.centerIn: parent; size: 14; strong: true; color: T.lampInk; text: "Start" }
+                }
+            }
+        }
+    }
+}

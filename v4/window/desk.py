@@ -9,7 +9,7 @@ import time
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
-from ..core import desk, furniture, ipc, looks, room
+from ..core import desk, furniture, ipc, looks, room, segments
 from ..engine import native
 from .bridge import WHITE, hexed
 
@@ -76,32 +76,65 @@ class Desk(QObject):
         shown = self.bridge._shown()
         self.all = [self._thing(level, e, e["id"] in placed, shown[e["id"]]) for level, e in enumerate(self.now["devices"]) if e["id"] in self.known]
         self.all.sort(key=lambda thing: thing["number"])
-        for e in saved["devices"]:  # how many chips a strip has follows from its length, and every chip must be lit where it is, also after an undo
-            lamp, long = self.bridge.lamps.known.get(e["id"]) or {}, round(e.get("length", 0))
+        self._fit()
+        self.changed.emit()
+
+    def _fit(self):
+        """Tell each light how long its strip is now, but not while that changes with the mouse."""
+        if self.held:
+            return
+        for e in self.data["desk"]["arrangements"][self.data["desk"]["current"]]["devices"]:  # how many chips a strip has follows from its length, and every chip must be lit where it is, also after an undo
+            lamp, long = self.bridge.lamps.known.get(e["id"]) or {}, round(desk.measured(e) or 0)
             wants = lamp.get("spacing") and lamp["length"] != long or lamp.get("supply") is not None and lamp["kind"] == "strip" and (lamp["length"], lamp["measured"]) != (long, True)
             if long and wants and self.told.get(e["id"]) != long:  # its supply too: the shop tells the watts of one metre
                 self.told[e["id"]] = long  # once, in case it is refused
                 self.bridge.lamps.ask(do="adjust", id=e["id"], length=long)
-        self.changed.emit()
 
     def _thing(self, level, e, placed, shown):
-        """A device for the page. `line` is the middle of a strip, corner by corner, from the middle of its box."""
+        """A device for the page. `line` is the middle of a strip, corner by corner, from the middle of its box, and `runs` are its straight parts
+        with the lights on each, see _runs()."""
         device = self.known[e["id"]]
-        made, line = desk.shaped(device, e), []
+        made, line, runs = desk.shaped(device, e), [], []
         if device.kind == "strip":
             made, _, line = desk.strip(device, e)
             line = [[x - made.width / 2, y - made.height / 2] for x, y in line]
+            runs = self._runs(device, e, line)
         across, down = desk.reach(made, e["angle"])
         on_pad = device.kind != "mousepad" and any(self.known[o["id"]].kind == "mousepad" and self._over(o, e) for o in self.now["devices"][:level] if o["id"] in self.known)
         where = f"{self._text(e['x'])}, {self._text(e['y'])} {self.unit}, {self._plain(e['angle'], 1)}°"
         return {"id": e["id"], "name": self.bridge.name(e["id"]), "reported": self.bridge.reported(e["id"]), "kind": device.kind, "type": "Light" if device.kind == "other" else device.kind.capitalize(), "number": self.bridge._number(e["id"]), "level": level, "x": e["x"], "y": e["y"],
-                "angle": e["angle"], "width": made.width, "height": made.height, "across": across, "down": down, "tall": e.get("tall", furniture.TALL.get(device.kind, furniture.TALL["other"])), "sized": "size" in e or "tall" in e, "tape": device.height, "onPad": on_pad, "line": line,
-                "length": sum(math.dist(a, b) for a, b in zip(line, line[1:])), "first": self.bridge.first[e["id"]], "count": len(device.leds),
+                "angle": e["angle"], "width": made.width, "height": made.height, "across": across, "down": down, "tall": e.get("tall", furniture.TALL.get(device.kind, furniture.TALL["other"])), "sized": "size" in e or "tall" in e, "tape": device.height, "onPad": on_pad, "line": line, "runs": runs, "way": "screen" if "screen" in e else "segments" if "segments" in e else "",
+                "length": sum(run["long"] for run in runs), "first": self.bridge.first[e["id"]], "count": len(device.leds),
                 "seen": len(device.leds) * (1 - desk.hanging(e) / e["length"]) if desk.hanging(e) else len(device.leds), "together": device.together,
                 "on": e["on"], "placed": placed, "chosen": e["id"] in self.chosen, "where": where,
                 "says": f"{self.bridge.name(e['id'])}, {self._text(abs(e['x']))} {self.unit} {'left' if e['x'] < 0 else 'right'} and {self._text(abs(e['y']))} {self.unit} "
                         f"{'behind' if e['y'] < 0 else 'in front'} of the middle, turned {self._plain(e['angle'], 1)} degrees" + ("" if placed else ", not placed yet") + ("" if e["on"] else ", off"),
                 "look": shown[0]["name"] if shown[0] else "Off", "mode": shown[1]}
+
+    @staticmethod
+    def _runs(device, e, line):
+        """The straight parts of a strip, {"a", "b", "from", "to", "low", "high", "long"}: from here to there, which lights are on it, between which ones
+        its colors go over into each other, and how many mm it is."""
+        parts, count = desk.parts(e), len(device.leds)
+        if not parts:
+            shown, lengths = count * (1 - desk.hanging(e) / e["length"]) if desk.hanging(e) else count, [math.dist(a, b) for a, b in zip(line, line[1:])]
+            ways = [(line, lengths, 0, shown, 0, shown)]
+        else:
+            way = desk.around_screen(e)["way"] if "screen" in e else 0
+            fits = way / e.get("length", way) if way else 1.  # behind a screen it may be shorter or longer than its way
+            ways = []
+            for part, (low, high), ends in zip(parts, segments.numbers(device, parts), zip(segments.bounds(device, parts), segments.bounds(device, parts)[1:])):
+                points = segments.line(part)
+                points = segments.cut(points, 1 / fits)[0] if fits > 1 else points
+                lengths = [math.dist(a, b) for a, b in zip(points, points[1:])]
+                ways.append(([list(point[:2]) for point in points], lengths, ends[0], ends[0] + (ends[1] - ends[0]) * min(1, fits), low, high))
+        found = []
+        for points, lengths, first, last, low, high in ways:
+            at, whole = 0., sum(lengths) or 1
+            for a, b, long in zip(points, points[1:], lengths):
+                found.append({"a": a, "b": b, "from": first + (last - first) * at / whole, "to": first + (last - first) * (at + long) / whole, "low": low, "high": high, "long": long})
+                at += long
+        return found
 
     def _over(self, pad, e):
         """Whether the middle of a device is on this mousepad."""
@@ -205,7 +238,7 @@ class Desk(QObject):
             known = drawn.setdefault(at["corner"] or row, {"x": at["x"], "y": at["y"], "corner": CORNERS.get(at["corner"], ""), "rows": []})
             known["rows"].append(row)
         if said["edge"]:
-            edge = desk.Edge(self.now, device, said["edge"])
+            edge = desk.Edge(self.now, device, said["edge"], said["faces"])
             for number, corner in enumerate(CORNERS):
                 x, y = edge.point(sum(edge.sides[:number]))
                 if math.dist((x, y), (said["start"]["x"], said["start"]["y"])) > 1:
@@ -252,8 +285,13 @@ class Desk(QObject):
         x, y = self._turned(x - thing["x"], y - thing["y"], -thing["angle"])
         if not thing["line"]:
             return abs(x) <= max(thing["width"] / 2, reach) and abs(y) <= max(thing["height"] / 2, reach)
-        return any(math.dist((x, y), (min(max(x, min(a, c)), max(a, c)), min(max(y, min(b, d)), max(b, d)))) <= thing["tape"] / 2 + reach
-                   for (a, b), (c, d) in zip(thing["line"], thing["line"][1:]))
+
+        def beside(run):
+            (a, b), (c, d) = run["a"], run["b"]
+            share = ((x - a) * (c - a) + (y - b) * (d - b)) / (((c - a) ** 2 + (d - b) ** 2) or 1)
+            share = min(max(share, 0), 1)
+            return math.dist((x, y), (a + (c - a) * share, b + (d - b) * share))
+        return any(beside(run) <= thing["tape"] / 2 + reach for run in thing["runs"])
 
     @Slot(float, float, float, float, bool)
     def frame(self, x, y, width, height, more):
@@ -303,8 +341,8 @@ class Desk(QObject):
             saved.update(now)
             strips = self.bridge.serial(data)
             for e in now["devices"]:
-                if e["id"] in self.chosen and e["id"] in strips and "length" in e:
-                    strips[e["id"]]["length"] = e["length"]
+                if e["id"] in self.chosen and e["id"] in strips and desk.measured(e):
+                    strips[e["id"]]["length"] = desk.measured(e)
         return self.bridge._edit(text, edit, drag)
 
     def _name(self):
@@ -370,6 +408,9 @@ class Desk(QObject):
         if not self.wish or not self.chosen or set(self.chosen) != set(self.start):
             return
         (kind, *how), self.wish = self.wish, None
+        if callable(kind):  # something of strips.py
+            kind(*how)
+            return
         if kind == "corner":
             self._bend(*how)
             return
@@ -395,6 +436,7 @@ class Desk(QObject):
     def drop(self):
         self._carry()
         self.wish, self.lines, self.held = None, [], False
+        self._fit()
         self.guided.emit()
 
     @Slot(result=bool)
@@ -743,18 +785,21 @@ class Desk(QObject):
         self.guided.emit()
 
     @Slot(str)
-    def along(self, what):
+    def along(self, what, faces=()):
         """Lay the strip along the back of a rectangle and, if it is longer, around its corners. desk: outside its edge,
-        under: below the desk, room: inside the walls."""
+        under: below the desk, or on the upright edge of its top on the sides `faces`, room: inside the walls."""
         device = self.known[self.chosen[-1]]
 
         def change(now, members):
             e = next(e for e in members if e["id"] == device.id)
             was = desk.ends(now, device, e)
+            e.pop("segments", None), e.pop("screen", None)
             e.update(desk.along(now, device, e.get("length", device.width), what))
             if was["edge"]:  # it keeps its start, its direction and an end that was set
                 desk.lay(now, device, e, {"edge": what, "clockwise": was["clockwise"], **{k: [was[k]["corner"], was[k]["mm"]] for k in ("start", "end") if was[k]["set"]}})
-        around = 2 * (self.now["width"] + self.now["depth"]) + (4 * device.height if what == "desk" else -8 * desk.UNDER - 4 * device.height)
+            if faces:
+                desk.set_faces(now, device, e, faces)
+        around = desk.Edge(self.now, device, what, faces).around
         long = next(e for e in self.now["devices"] if e["id"] == device.id).get("length", device.width)
         self._change(f"{self._name()} " + {"desk": "around the desk", "under": "under the desk", "room": "along the walls"}[what], change)
         if what != "room" and long > around:
@@ -865,7 +910,8 @@ class Desk(QObject):
         self.bridge._edit(f"Waves in {name}", lambda data: self.bridge.put_layer(looks.find(data, name), {"pattern": "water", "blend": "add"}, "type"))
 
     @Slot(str)
-    def identify(self, id):
+    def identify(self, id, lights="", what=""):
+        """`lights`: only these, "3-12", and `what` they are."""
         if self.bridge.off:  # the service would keep it until the lights are on again
             self.bridge.say("Turn the lights on first.")
             return
@@ -873,8 +919,8 @@ class Desk(QObject):
         if light.get("steady"):
             self.bridge.say(f"{self.bridge.name(id)} can't blink: it gets one still picture, as {light.get('because') or 'it may store each color'}.")
             return
-        ipc.leave("identify", id)
-        self.bridge.say(f"{self.bridge.name(id)} blinks white for 5 seconds.", trouble=False)
+        ipc.leave("identify", f"{id}\n{lights}" if lights else id)
+        self.bridge.say(f"{what or self.bridge.name(id)} blinks white for 5 seconds.", trouble=False)
 
     @Slot(bool)
     def setNear(self, on):

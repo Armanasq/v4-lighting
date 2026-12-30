@@ -185,7 +185,7 @@ Item {
         cursorShape: what === "view" ? Qt.ClosedHandCursor : corner >= 0 ? Qt.PointingHandCursor : root.pointed ? Qt.SizeAllCursor : Qt.CrossCursor
         function cornerAt(e) {              // -1 for none
             const t = turner.thing
-            if (!t || t.line.length < 3 || K.ids.length > 1 || K.one.ends.edge) return -1   // on an edge they are those of the desk
+            if (!t || t.way !== "" || t.line.length < 3 || K.ids.length > 1 || K.one.ends.edge) return -1   // on an edge they are those of the desk
             const a = -t.angle * Math.PI / 180, x0 = root.mx(e.x + x) - t.x, y0 = root.my(e.y + y) - t.y, u = x0 * Math.cos(a) - y0 * Math.sin(a), v = x0 * Math.sin(a) + y0 * Math.cos(a)
             return t.line.slice(1, -1).findIndex(p => Math.hypot(p[0] - u, p[1] - v) * root.s < 11)
         }
@@ -317,7 +317,9 @@ Item {
     }
     Loader { id: marks   // the ends of the one strip that is chosen
         active: K.ids.length === 1 && turner.thing !== null && turner.thing.line.length > 0 && hand.what !== "move"; anchors.fill: parent
-        sourceComponent: EndMarks { thing: turner.thing; s: root.s; origin: Qt.point(root.px(0), root.py(0)); bounds: Qt.rect(root.stage.x + 6, root.stage.y + 6, root.stage.width - 12, root.stage.height - 60) }
+        sourceComponent: !turner.thing || turner.thing.way === "screen" ? null : turner.thing.way ? parts : ends
+        Component { id: parts; PartMarks { s: root.s; origin: Qt.point(root.px(0), root.py(0)) } }
+        Component { id: ends; EndMarks { thing: turner.thing; s: root.s; origin: Qt.point(root.px(0), root.py(0)); bounds: Qt.rect(root.stage.x + 6, root.stage.y + 6, root.stage.width - 12, root.stage.height - 60) } }
     }
     DeskRegions { id: over; anchors.fill: parent; page: root; visible: root.editing }
     DeskPictures { id: laid; anchors.fill: parent; page: root; visible: root.laying }

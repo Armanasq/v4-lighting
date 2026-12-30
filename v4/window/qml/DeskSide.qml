@@ -32,7 +32,8 @@ Item {
             }
             Own { visible: root.single && (device.ownEffects || []).length > 0; width: parent.width; device: root.one }
             StripStart { visible: root.single && root.one.kind === "strip"; width: parent.width }
-            StripWay { visible: root.single && root.one.kind === "strip"; width: parent.width }
+            StripWay { visible: root.single && root.one.kind === "strip" && Y.now.way === ""; width: parent.width }
+            Loader { active: Y.now.way === "segments"; visible: active; width: parent.width; sourceComponent: StripParts {} }
             Head { text: "Light" }
             Row {
                 spacing: 8
