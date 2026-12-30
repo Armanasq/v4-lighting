@@ -28,6 +28,7 @@ Item {
     onShownChanged: { placing = false; answer() }
     function answer() { if (strip && window.asked === shown) { facing = "strip"; placing = true; window.asked = "" } }
     Connections { target: window; function onAskedChanged() { root.answer() } }
+    readonly property var lying: map.item ? map.item.laid : null    // how the small pictures show it
     property string facing: "place"                               // which half of place and hardware
     Connections { target: D; function onChanged() { if (D.page.role === "type") root.shelf = "keys"; else if (root.shelf === "keys") root.shelf = "moving" } }
     Rectangle { anchors.fill: parent; color: "#0a0b0e" }
@@ -180,13 +181,15 @@ Item {
         Item {   // before all else, as the strip stays dim or its picture is wrong until it is answered
             id: heed
             readonly property var doubt: (root.page.feeds || {}).doubt || ({})
-            visible: root.strip && (!!root.page.power || !!doubt.text); width: 260; height: wrong.height + 24
+            readonly property string away: root.page.lit === true && !root.page.dark && !root.page.own && !["", "Lit", "Connecting"].includes(root.page.state) ? root.page.state : ""
+            visible: !!away || root.strip && (!!root.page.power || !!doubt.text); width: 260; height: wrong.height + 24
             Panel { anchors.fill: parent }
             Column {
                 id: wrong
                 x: 14; y: 12; width: 232; spacing: 8
-                Txt { visible: !!root.page.power; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.warn; text: root.page.power || ""; Accessible.role: Accessible.StaticText; Accessible.name: text }
-                Btn { visible: !!root.page.power; height: 32; size: 14; text: "Open its power supply"; onClicked: { root.facing = "strip"; root.placing = true } }
+                Txt { visible: !!heed.away; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.warn; text: heed.away + ". What you change here is saved, and shows once it is back."; Accessible.role: Accessible.StaticText; Accessible.name: text }
+                Txt { visible: root.strip && !!root.page.power; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.warn; text: root.page.power || ""; Accessible.role: Accessible.StaticText; Accessible.name: text }
+                Btn { visible: root.strip && !!root.page.power; height: 32; size: 14; text: "Open its power supply"; onClicked: { root.facing = "strip"; root.placing = true } }
                 Doubt { width: parent.width; doubt: heed.doubt; onUse: length => { K.select([root.page.id], "only"); K.setNumber("length", length) } }
             }
         }
@@ -201,7 +204,7 @@ Item {
             Segment { x: 10; y: 74; size: 13; pad: root.page.main ? 24 : 9; value: root.page.mode
                 options: [{name: "flow", label: "With the desk"}].concat(root.page.main ? [] : [{name: "mirror", label: "Mirrors"}], [{name: "own", label: "On its own"}]); onPicked: n => D.setMode(root.page.id, n) }
             Txt { id: reach; readonly property var others: root.page.sharing || []
-                x: 14; y: 114; width: 232; wrapMode: Text.WordWrap; size: 14; color: others.length ? T.lamp : T.muted; Accessible.role: Accessible.StaticText; Accessible.name: text
+                x: 14; y: 114; width: 232; wrapMode: Text.Wrap; size: 14; color: others.length ? T.lamp : T.muted; Accessible.role: Accessible.StaticText; Accessible.name: text
                 text: others.length ? "Changes here also change " + others.join(", ") : "Changes here stay on this device" }
             Choice { id: choice; visible: root.page.mode === "own"; x: 10; y: reach.y + reach.height + 8; width: 240; say: "Profile of " + root.page.name; value: root.page.look || ""; options: { const all = D.profiles; return all.map(p => p.name) } onPicked: n => D.setProfileOf(root.page.id, n) }
         }
@@ -220,9 +223,9 @@ Item {
             Panel { anchors.fill: parent }
             StillOnly { id: moves; x: 14; y: 10; width: 232; device: root.page }
         }
-        RoleCard { width: 260; role: "base"; title: "Base"; about: "Always on"; icon: "lightbulb" }
-        RoleCard { width: 260; role: "type"; title: "When you type"; about: "On top, from the keys you press"; icon: "zap" }
-        RoleCard { width: 260; role: "idle"; title: "When idle"; about: "On top while you are away"; icon: "moon"; after: true }
+        RoleCard { lying: root.lying; width: 260; role: "base"; title: "Base"; about: "Always on"; icon: "lightbulb" }
+        RoleCard { lying: root.lying; width: 260; role: "type"; title: "When you type"; about: "On top, from the keys you press"; icon: "zap" }
+        RoleCard { lying: root.lying; width: 260; role: "idle"; title: "When idle"; about: "On top while you are away"; icon: "moon"; after: true }
         Btn { visible: root.page.testable === true; width: 260; sign: "keyboard"; text: "Test the keys"; hint: "Which keys arrive, and whether every light works"; onClicked: E.open(root.page.id) }
         Item {   // last, as it has nothing to do with light
             visible: I.now.has !== undefined; width: 260; height: visible ? kept.height : 0
@@ -239,14 +242,14 @@ Item {
             value: root.shelf; onPicked: n => root.shelf = n
             options: root.page.role === "type" ? [{name: "keys", label: "From your typing", icon: "zap"}] : [{name: "moving", label: "By itself"}, {name: "sound", label: "From sound", icon: "music"}, {name: "pointer", label: "From the mouse", icon: "mouse-pointer-2"}]
         }
-        Txt { anchors.right: parent.right; height: 34; size: 14; color: T.muted; visible: kinds.width + 12 + width <= parent.width; text: root.shelf === "keys" ? "Previews show typing" : root.shelf === "sound" ? "Previews show a test sound" : root.shelf === "pointer" ? "Previews show a made-up pointer" : root.many ? "One click puts it on the selected lights" : "One click puts it on" }
-        EffectShelf { keyed: root.shape !== null && root.shape.keys; y: 46; width: parent.width + 10; height: parent.height - 46 + 10; shelf: root.shelf; number: Math.max(0, root.page.number); least: 136; tall: 90
+        Txt { anchors.right: parent.right; height: 34; size: 14; color: T.muted; visible: kinds.width + 12 + width <= parent.width; text: root.shelf === "keys" ? (root.strip ? "They start at the key you press. Far from it a strip stays dark" : "Previews show typing") : root.shelf === "sound" ? "Previews show a test sound" : root.shelf === "pointer" ? "Previews show a made-up pointer" : root.many ? "One click puts it on the selected lights" : "One click puts it on" }
+        EffectShelf { lying: root.lying; keyed: root.shape !== null && root.shape.keys; y: 46; width: parent.width + 10; height: parent.height - 46 + 10; shelf: root.shelf; number: Math.max(0, root.page.number); least: 136; tall: 90
             chosen: D.chosen.pattern || ""; onPicked: name => D.putEffect(name) }
     }
     Panel { id: side; x: root.width - 300; y: 74; width: 284; height: root.height - 74 - 46 }
     Txt {   // where the change is made, not below the page
         id: reached
-        visible: !root.placing && !!D.chosen.others; x: side.x + 18; y: side.y + 14; width: side.width - 36; wrapMode: Text.WordWrap; size: 14; color: T.lamp; Accessible.role: Accessible.StaticText; Accessible.name: text
+        visible: !root.placing && !!D.chosen.others; x: side.x + 18; y: side.y + 14; width: side.width - 36; wrapMode: Text.Wrap; size: 14; color: T.lamp; Accessible.role: Accessible.StaticText; Accessible.name: text
         text: "Changes here also show on " + ((root.page.sharing || []).join(", ") === D.chosen.others && root.page.sharing.length > 2 ? root.page.sharing.length + " other devices" : D.chosen.others) + ", as it runs there too"
     }
     EffectSettings { visible: !root.placing; anchors.fill: side; anchors.margins: 18; anchors.topMargin: reached.visible ? 26 + reached.height : 18 }

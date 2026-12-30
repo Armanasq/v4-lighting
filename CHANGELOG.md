@@ -75,6 +75,11 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 
 ### Changed
 
+- The page of a strip shows the strip itself, large and lit, round the desk or behind the monitor, and lights are chosen right on it. What is set once, its place, length, supply and
+  controller, is together in "Place and hardware". Small pictures of the effects show the strip as it lies, and "Key Map" is offered only where there are keys.
+- A length that can't be right is pointed out on the page of the strip, with the length that is most likely, such as 100 lights on 5 cm.
+- The page of a device says when the device can't be reached, such as while Bluetooth is off. No text of the page lies on the glow of the lights any more. Its lights can be chosen with
+  the arrow keys. "Own effect" is now called "Built-in effect".
 - Desk: the handle that turns a device follows the mouse to 0.1°, shows the angle beside it, and can be used with the keyboard: the arrow keys turn by 1°,
   with Shift by 15°. With Snap on it turns in steps of 15° (before: whole degrees, and it caught only near 90°); hold Alt for any angle, or with Snap off
   hold Shift for the steps.
@@ -113,6 +118,7 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 
 ### Fixed
 
+- A device opened straight from the page of another one, as from a notice, was drawn at the size of the other one: a laptop was tiny after a strip.
 - A strip whose length was typed far too short, such as 5 cm, counted as one that takes almost no current, so it was not dimmed to what its supply can
   give. Such a length no longer counts, and the page asks for it.
 - Desk: the round handle that turns a device did not work where it was drawn: it answered only at a place to the lower right of it. Now it can be

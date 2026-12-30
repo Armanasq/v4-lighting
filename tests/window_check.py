@@ -201,7 +201,7 @@ way, way_deep (the same strip, on the owner's desk of 1200 x 600, and on 1200 x 
   never     row 2 dragged below row 3 is no way around a desk: everything stays, and the window says why
   keyboard  Up on row 2 starts at the back left corner and goes down to front left, 530 or 830 mm, and stays on this corner
   one       the strip's own page says that its controller has one color, as the simulated one has
-  page      the same rows on the strip's own page; the first one's "Start here" there does the same
+  page      the same rows on the strip's own page, in its place and hardware; the first one's "Start here" there does the same
   free      pulled off the edge its rows are Corner 1 to 4; row 2 moved up by keyboard: its first part is as long as the second was
 calibration (a made-up mouse whose rainbow takes 11.07 s and was red 900 s ago, with a made-up clock; the presses are real)
   opens     two clicks from Gear to its running test: Calibration, Start. Before that the page says how many minutes and to look at the mouse
@@ -770,10 +770,10 @@ def apart():
 
     def sliders():
         return [t for t in words() if t.endswith("of the own effect")]
-    w.click("Own effect")
+    w.click("Built-in effect")
     options.append(saved()["lights"]["msi_mouse"])
     only = sliders()
-    w.click("Own effect: Ripple")
+    w.click("Built-in effect: Ripple")
     w.click("Wave", last=True)  # in the open list, not the tile of the effect for a profile
     w.click("Speed of the own effect", .99)
     w.click("Brightness of the own effect", .01)
@@ -1354,6 +1354,7 @@ def supply():
     said = words().count(ask), [text for text in words() if text.endswith("devices wait")], [d["text"] for d in w.bridge.apart]
     w.shot("supply-cards")
     w.click("Open Shelf", seconds=.6)
+    w.click("Open its power supply")
     questions = [text for text in ("5 V", "12 V", "24 V", "Amperes of the supply in A", "What the strip takes in W per metre", "Yes", "No", "I don't know") if text in words()]
     w.shot("supply-asks")
     unit = w.view.rootContext().contextProperty("K").property("unit")
@@ -2797,8 +2798,8 @@ def strip():
     w.reach("mm")
     w.key("Space")
     w.click("In the list: SP548E")
-    w.click("Own effect")  # in view without scrolling
-    w.click("Own effect: Rainbow flow")
+    w.click("Built-in effect")  # in view without scrolling
+    w.click("Built-in effect: Rainbow flow")
     w.click("Rainbow stars")
     w.click("Speed of the own effect", .98)
     w.click("Brightness of the own effect")
@@ -2963,6 +2964,7 @@ def start(again=None):
     w.write("Length in mm", "500")
     w.click("Gear", seconds=.6)
     w.click("Open SP548E", seconds=.8)
+    w.click("Place and hardware")
     pull("End of the strip", -300, 415)
     said, was = next(c for c in w.bridge.children() if type(c).__name__ == "Desk").one["ends"]["trouble"], entry()
     w.shot("start-page")
@@ -3077,10 +3079,12 @@ def way(depth=600):
         return
     w.click("Gear", seconds=.6)
     w.click("Open SP548E", seconds=.8)
+    check("one", any("controller shows one color for the whole strip" in text for text, *_ in w.controls()), "")
+    w.click("Place and hardware")
     said = rows()
     w.shot("way-page")
+    w.reach("Start here")
     w.click("Start here")
-    check("one", any("controller shows one color for the whole strip" in text for text, *_ in w.controls()), "")
     check("page", said[1:-1] == list(zip(names, map("{} mm".format, at))) and entry()["run"]["start"] == ["front left", 0], f"{said}")
     undo()
     w.click("Desk", seconds=.6)
@@ -4012,8 +4016,11 @@ def pieces():
     w.click("Gear", seconds=.6)
     w.click("Open SP548E", seconds=.8)
     said = [t for t, *_ in w.controls() if "controller shows" in t]
+    w.click("Place and hardware")
+    w.click("Strip and supply")
+    said += [t for t, *_ in w.controls() if "different color" in t]
     w.shot("pieces")
-    check("pieces", came and said == ["This controller shows at most 13 runs of color at once along the strip"], f"{said}, {log.read_text().splitlines()[-1][:60]}")
+    check("pieces", came and said == ["It can show 13 stretches of different color at the same time, so fine patterns come out coarser."], f"{said}, {log.read_text().splitlines()[-1][:60]}")
     w.quiet()
 
 

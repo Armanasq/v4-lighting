@@ -6,11 +6,20 @@ Item {
     property string which                  // its id
     property bool placing: false
     property var covered: []               // lights to mark
-    readonly property var thing: K.one.id === which ? K.things.find(t => t.id === which) || null : null
+    readonly property var one: K.one       // held, as each question to the desk is answered anew
+    readonly property var space: K.space
+    readonly property var thing: one.id === which ? K.things.find(t => t.id === which) || null : null
     readonly property bool front: thing !== null && (thing.way === "screen" || thing.way === "place")
     readonly property string caption: front ? Y.now.caption || "Seen from the front" : walls ? "Your room from above" : "Your desk from above"
-    readonly property bool walls: K.space.room === true && (K.one.ends || {}).edge === "room"
-    readonly property var box: thing ? [Math.max(K.space.width / 2, Math.abs(thing.x) + thing.across), Math.max(K.space.depth / 2, Math.abs(thing.y) + thing.down)] : [1, 1]
+    readonly property bool walls: space.room === true && (one.ends || {}).edge === "room"
+    readonly property var laid: {          // how a small picture shows it: {thing, frame that has to be in sight, body round which it lies, x, y, across, down, angle}, or null for a plain bar
+        const none = {x: 0, y: 0, across: 0, down: 0, angle: 0}, now = front ? Y.now : null
+        if (!thing) return null
+        if (now) return now.view ? Object.assign(none, {thing: now.view, frame: [now.wide || 1, now.high || 1], body: now.thing}) : null
+        if (["under", "desk"].includes((one.ends || {}).edge)) return {thing: thing, frame: [space.width, space.depth], body: {x: -space.width / 2, y: -space.depth / 2, wide: space.width, high: space.depth}, x: thing.x, y: thing.y, across: thing.across, down: thing.down, angle: thing.angle}
+        return thing.runs.length > 1 ? Object.assign(none, {thing: thing, frame: [0, 0], across: thing.across, down: thing.down, angle: thing.angle}) : null
+    }
+    readonly property var box: thing ? [Math.max(space.width / 2, Math.abs(thing.x) + thing.across), Math.max(space.depth / 2, Math.abs(thing.y) + thing.down)] : [1, 1]
     property real kept: 0                  // the scale while a corner is pulled: a strip that grows under the mouse must not shrink its picture
     readonly property real s: kept || Math.max(.001, Math.min((width - 130) / 2 / box[0], (height - 84) / 2 / box[1]))
     readonly property var pieces: {        // [{light, x, y, long, angle}], the middle of each light in this picture
@@ -34,12 +43,12 @@ Item {
     clip: true
     onWhichChanged: K.select([which], "only")
     Rectangle {
-        readonly property var walls: K.space.box || [0, 0, 0, 0]
+        readonly property var walls: space.box || [0, 0, 0, 0]
         visible: root.walls; x: root.width / 2 + walls[0] * root.s; y: root.height / 2 + walls[1] * root.s; width: (walls[2] - walls[0]) * root.s; height: (walls[3] - walls[1]) * root.s
         color: "#0fffffff"; border.width: 2; border.color: "#4a4f5a"
     }
     Rectangle {
-        visible: !root.front; objectName: "desk from above"; anchors.centerIn: parent; width: K.space.width * root.s; height: K.space.depth * root.s; radius: 6; border.width: 1; border.color: "#4a4f5a"
+        visible: !root.front; objectName: "desk from above"; anchors.centerIn: parent; width: space.width * root.s; height: space.depth * root.s; radius: 6; border.width: 1; border.color: "#4a4f5a"
         gradient: Gradient { GradientStop { position: 0; color: "#23262d" } GradientStop { position: 1; color: "#17191e" } }
     }
     Loader {

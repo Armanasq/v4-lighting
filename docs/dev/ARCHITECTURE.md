@@ -52,6 +52,7 @@ tests/
   laying_check.py    strips on several sides of the desk, behind a monitor and in segments: where each light is and shines, worked out by hand
   laying_places_check.py  the ready-made places in the room, and those of the user: where each light is, worked out by hand
   laying_window_check.py  the pages for these, with real clicks, drags and keys
+  device_page_check.py  the page of one device, read back from its picture: contrast on white light, overlaps, clicks for what is done most, nothing lost
   looks_check.py     looks: conversion, layers, undo, several processes at once, being killed while saving
   outputs_check.py   the hub and its backends against simulated devices and servers
   cooling_check.py   temperatures and speeds of fans and pumps, from folders like those of hwmon to the page and the lights

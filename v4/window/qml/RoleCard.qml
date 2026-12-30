@@ -9,6 +9,7 @@ Item {
     readonly property var layers: (D.page.roles || {})[role] || []
     readonly property bool on: D.page.role === role
     property bool after: false
+    property var lying: null                // of a strip: see Preview
     readonly property bool small: !layers.length && !on   // one line for what is not used and not chosen
     height: small ? 48 : 52 + Math.max(1, layers.length) * 50 + 8 + (after && layers.length ? 38 : 0)
     Behavior on height { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
@@ -37,7 +38,7 @@ Item {
                 Keys.onReturnPressed: D.chooseLayer(modelData.id); Keys.onEnterPressed: D.chooseLayer(modelData.id); Keys.onDeletePressed: D.removeLayer(modelData.id)
                 Accessible.role: Accessible.Button; Accessible.name: modelData.label + ", " + modelData.where; Accessible.checked: chosen; Accessible.focusable: true; Accessible.onPressAction: D.chooseLayer(modelData.id)
                 Rectangle { anchors.fill: parent; anchors.bottomMargin: 3; radius: 8; color: one.chosen ? "#26ffdf9e" : over.hovered ? "#14ffffff" : "transparent"; border.width: one.activeFocus ? 2 : one.chosen ? 1 : 0; border.color: one.activeFocus ? T.lamp : "#8cffdf9e" }
-                Preview { x: 7; y: 7; width: 66; height: 33; what: one.modelData.what; number: D.page.number; opacity: one.modelData.on ? 1 : .35 }
+                Preview { lying: root.lying; x: 7; y: 7; width: 66; height: 33; what: one.modelData.what; number: D.page.number; opacity: one.modelData.on ? 1 : .35 }
                 Rectangle { x: 7; y: 7; width: 66; height: 33; radius: 5; color: "transparent"; border.width: 1; border.color: "#33ffffff" }
                 Txt { x: 81; y: 5; height: 20; width: parent.width - 81 - (bin.visible ? 66 : 36); text: one.modelData.label; size: 15; strong: true }
                 Txt { x: 81; y: 24; height: 16; width: parent.width - 81 - (bin.visible ? 66 : 36); text: one.modelData.where; size: 13; color: T.muted }

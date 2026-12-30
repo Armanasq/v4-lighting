@@ -77,14 +77,22 @@ Its distance is typed, chosen from four usual ones, or follows from the number o
 - How an effect changes by itself is a list of moments for one value at a time, not a graph to draw in. A new one gets what the value is there anyway, so adding it changes nothing.
 - When a profile comes by itself is set on the profile, and the panel says that another one has to be chosen for the rest of the time. The state of the lights says which one came.
 
+## The page of a device
+
+- What is done daily is in sight at once: the picture with its live light, brightness, the parts of the profile, the effects and their settings. For a strip, what is set once
+  has a part of its own, "Place and hardware", in which the picture is larger: where it lies, and its length, supply and controller. Two halves, so that nothing is searched for.
+- Where a mistake can be seen it is said: at the field, and on the first view as well, with one button that puts it right.
+- No text lies on the glow of the lights. Over it words have a dark plate (Plate.qml), so that 4.5 to 1 holds also while everything is white.
+- A small picture of an effect shows the device as it lies, also the frame of a strip.
+
 ## Adding lights
 
 - Looking at a device sends it nothing. A driver that nobody has tried on a real device starts only with the switch "Try it", which says so first,
   together with what the user has to know about this kind of device, "warn" in its family. "danger" there is for developers and is not shown. "Switch on" and "Try it" on a card only lead to that page.
 - After some seconds the window asks if the colors can be seen. "No" switches it off again. "Yes" is kept on this computer only, and does not
   make the driver count as tested.
-- What feeds a strip is asked on its page, for the lights whose maker can't know it: volts and amperes of the supply, watts per metre, length, and whether
-  the current goes through the small plug. Until then the strip is dim. Its card and the line under the bar say so, and one click on either leads to the questions.
+- What feeds a strip is asked on its page, in "Place and hardware", for the lights whose maker can't know it: volts and amperes of the supply, watts per metre, length, and whether
+  the current goes through the small plug. Until then the strip is dim. Its card and the line under the bar say so, and one click on the line leads to the questions. The card leads to the page, which has a button for them.
   The texts say that it "helps", as the app measures nothing.
 - One that may store each color says on its card that it gets one still picture.
 - A device that must not get anything has its reason there and no switch.

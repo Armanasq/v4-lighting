@@ -19,6 +19,8 @@ monitor, each with its light and with its place and hardware open; a controller 
   keyboard  Tab reaches every control of the page, in its light and in both halves of its place, and each has a name. In the picture the arrow keys choose one light after the other
   large     what the page is about is large: the frame round the lit strip takes at least a third of the page's middle in width and in height at 1440 x 900, along the desk and
             behind a monitor. A laptop opened straight from the page of a strip is as large as one opened from the list of all devices
+  quick     a length typed while the page is open is in the picture within a second, half of the time (the median of 5; .14 s on a busy computer. Before the small pictures
+            of the effects shared one answer of the desk it was 3.5 s)
   quiet     Qt and QML report nothing during all of this
 """
 import atexit
@@ -32,9 +34,6 @@ import time
 from base64 import b64encode
 from pathlib import Path
 
-if sys.platform != "linux":
-    print("SKIP  needs a simulated screen, which only Linux has")
-    raise SystemExit(0)
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 TMP = Path(tempfile.mkdtemp())
 os.environ.setdefault("V4_INSTANCE", f"page-{os.getpid()}")  # its own locks and memory: never those of the running app
@@ -191,8 +190,20 @@ def activate(name):
     spin(.3)
 
 
+def settled():
+    """The texts once nothing on the page moves any more: a note that comes in pushes the others down."""
+    last = before = []
+    for _ in range(40):
+        now = texts()
+        where = [(part.x(), part.y(), item.property("text")) for item, part in now]
+        if where == before:
+            return now
+        last, before = before, where
+        spin(.25)
+    raise RuntimeError("the page never rests", [a for a, b in zip(where, last) if a != b][:4])
+
+
 def picture():
-    beat()
     image = view.grabWindow().convertToFormat(QtGui.QImage.Format_RGB888)
     return np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.bytesPerLine())[:, :image.width() * 3].reshape(image.height(), -1, 3).copy(), image.width() / view.width()
 
@@ -265,7 +276,7 @@ def contrast():
     for size in SIZES:
         view.resize(*size)
         for state in states():
-            all_ = [(item, part) for item, part in texts() if item.isEnabled()]
+            all_ = [(item, part) for item, part in settled() if item.isEnabled()]
             inks = []
             for item, _ in all_:
                 strength, above = item.property("color").alphaF(), item
@@ -312,7 +323,7 @@ def apart():
         for state in states():
             where = f"in {state} at {size[0]}"
             shot(f"apart-{size[0]}-{state}")
-            words = texts()
+            words = settled()
             for i, (item, part) in enumerate(words):
                 if item.property("truncated"):
                     wrong.append(f"cut off: {item.property('text')[:60]!r} {where}")
@@ -344,16 +355,16 @@ def hue():
 def clicks():
     painted = lambda: json.dumps(bridge.page["painted"]) + json.dumps(bridge._look(), default=str)  # noqa: E731
     routes = {  # what is clicked, one after the other, and what must be another one then
-        "pattern": (["Gradient"], lambda: layer().get("pattern")),
+        "pattern": ([lambda: tiles()[0]], lambda: layer().get("pattern")),
         "palette": (["Ice colors"], lambda: layer().get("colors")),
         "color": (["Color 2", hue], lambda: layer().get("colors")),
         "speed": ([("Speed", .8)], lambda: layer().get("seconds")),
         "brightness": ([("Brightness of SP548E", .3)], lambda: bridge.page["brightness"]),
         "plain": (["Red on the selected lights"], painted),
-        "sound": (["From sound", lambda: tiles()[1]], lambda: layer().get("pattern")),
+        "sound": (["From sound", lambda: tiles()[0]], lambda: layer().get("pattern")),
         "piece": ([lambda: seen(named("Light 30")).center(), "Green on the selected lights"], lambda: "#00ff00" in painted().lower() and 0 < len(bridge.page["selection"]) < 10),
         "own": (["On its own"], lambda: bridge.page["mode"]),
-        "idle": (["When idle", "Drift"], lambda: len([one for one in bridge._look()["layers"] if one.get("when") == "idle"])),
+        "idle": (["When idle", lambda: tiles()[0]], lambda: len([one for one in bridge._look()["layers"] if one.get("when") == "idle"])),
     }
     wrong, counted = [], {}
     for size in SIZES:
@@ -496,6 +507,19 @@ def large():
     check("large", wrong, f"{sizes}, a laptop at {alone} pixels a mm both ways")
 
 
+def quick():
+    view.resize(*SIZES[0])
+    opened("desk")
+    spent = []
+    for i in range(5):
+        beat()
+        start = time.perf_counter()
+        K.setNumber("length", str(430 + i))
+        qt.processEvents()
+        spent.append(time.perf_counter() - start)
+    check("quick", [f"{sorted(spent)[2]:.2f} s"] if sorted(spent)[2] > 1 else [], f"{sorted(spent)[2]:.2f} s")
+
+
 COMMON = (  # of every kind
     "# more palettes | Add a color | Add light | All gear | All profiles | Ball and Wall | Base | Blink | Breathing | Brighter wins | Brightness of all lights | "
     "By itself | Car | Checkers | Chemical Waves | City | Code Rain | Color # | Comets | Cover | Cycle | Desk | Drift | Falling Blocks | Fire | Fire colors | Fireflies | "
@@ -550,7 +574,7 @@ if __name__ == "__main__":
     view.show()
     spin(20, lambda: bridge.lamps.known and STRIP in {d["id"] for d in bridge.devicesFound})
     bridge.show("Synced Rainbow")
-    for part in (contrast, apart, clicks, kept, length, keyboard, large):
+    for part in (contrast, apart, clicks, kept, length, keyboard, large, quick):
         if not parts or part.__name__ in parts:
             part()
     check("quiet", complaints, "nothing from Qt")

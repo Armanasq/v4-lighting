@@ -4,6 +4,7 @@ import QtQuick
 Scroll {
     id: root
     property string shelf: "moving"  // moving, which has those from the screen too, sound, pointer or keys
+    property var lying: null         // of a strip, for its small pictures: see Preview
     property bool keyed: true        // whether the lights are keys: "Key Map" says nothing to others, whose single lights are painted instead
     property bool wide: false        // under "keys" also what moves by itself and answers presses too
     property string chosen           // the name of the one that is marked
@@ -71,6 +72,7 @@ Scroll {
             id: tiles
             model: root.entries.length
             Tile {
+                lying: root.lying
                 required property int index
                 property var entry: root.entries[index] || entry
                 readonly property var spot: root.laid.spots[index] || {x: 0, y: 0}

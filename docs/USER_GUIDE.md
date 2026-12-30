@@ -67,8 +67,12 @@ Click a card.
 - **Roles**: what it shows as its **base**, **when you type**, and **when idle** for 1, 5, 15 or 30 minutes.
 - **This device**: whether it follows the desk, mirrors it or runs on its own, and its brightness. On its own it can have any profile. It gets a copy, so
   what you change there changes nothing on the other devices.
-- **What feeds it**, for a strip with a supply of its own: volts, amps, watts per metre and length. The app keeps to what the supply can give.
-- **Its light**: follow the profile, or an effect of its own with its speed and brightness.
+- **A strip** is shown large, as it lies: along the desk, or behind a monitor seen from the front. Click or drag on it to choose lights, or go through them with the arrow keys.
+  Pull its **Start** and **End**. What you set once is in **Place and hardware**, above the picture:
+  - **Where it lies**: along the desk, behind a monitor or in segments, see [Where a strip runs](#where-a-strip-runs).
+  - **Strip and supply**: its length, volts, amps and watts per metre, and what its controller can do. The app keeps to what the supply can give. If the length can't be right for
+    so many lights, the page says so and offers the one that is most likely.
+- **Built-in effect**, for lights whose controller has effects: let it run one of them with its speed and brightness, or let it follow the profile.
 - **Moving pictures**: for a device where nobody knows whether it stores what it gets. Off, it gets still pictures only.
 - **Kept in the device** (on Linux), for many Razer mice and some keyboards, at the end of the left column: resolution (DPI) and its stages, how often the
   device reports, when it sleeps, when it warns of a low battery, and how the wheel turns. A device shows only what it has. **Allow changes** first: the
@@ -131,7 +135,7 @@ desk into the picture.
 
 ### Where a strip runs
 
-Choose the strip on the Desk page or in **Your strips** on the Room page, or open its own page. Under **Where it runs**, **Change** shows all places as pictures. A click lays the strip there:
+Choose the strip on the Desk page or in **Your strips** on the Room page, or open its own page and choose **Place and hardware**. Under **Where it runs**, **Change** shows all places as pictures. A click lays the strip there:
 
 - **Under the edge of the desk** and **Around the desk**: one piece that goes around the corners by itself. Pull its start and its end. For a strip under the
   edge, **Behind**, **Right**, **Front** and **Left** put that side on the upright edge of the desk top instead. **Under the desk, upright behind** does that for the side behind.

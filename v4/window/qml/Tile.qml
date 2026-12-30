@@ -5,6 +5,7 @@ Item {
     id: root
     property string what
     property int number: 0
+    property var lying: null         // of a strip: see Preview
     property string name
     property string note
     property string about            // shown when the pointer rests on it
@@ -23,7 +24,7 @@ Item {
         id: glass
         width: parent.width; height: parent.height - 26; radius: 9; color: "#050608"
         border.width: root.on || root.hot ? 2 : 1; border.color: root.on ? T.lamp : root.hot ? "#d5d8e0" : "#2affffff"
-        Preview { visible: root.near; anchors.fill: parent; anchors.margins: 3; what: root.what; number: root.number; calm: root.hot || !root.quiet ? 0 : 1; Behavior on calm { NumberAnimation { duration: 160 } } }
+        Preview { lying: root.lying; visible: root.near; anchors.fill: parent; anchors.margins: 3; what: root.what; number: root.number; calm: root.hot || !root.quiet ? 0 : 1; Behavior on calm { NumberAnimation { duration: 160 } } }
     }
     Txt { y: parent.height - 22; width: parent.width; text: root.name; size: 14; strong: root.on; color: root.on ? T.lamp : root.hot ? T.text : T.muted }
     HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }

@@ -4,8 +4,9 @@ Item {
     id: root
     property var page: ({})
     property string part: "place"        // or "strip"
+    readonly property var one: K.one         // held, as each question to the desk is answered anew
     readonly property var feeds: page.feeds || ({})
-    readonly property bool measured: K.one.strip === true || feeds.strip === true
+    readonly property bool measured: one.strip === true || feeds.strip === true
     readonly property real metres: (feeds.length || 0) / 1000   // as typed, for behind a monitor less of it may lie
     component Words: Txt { width: parent ? parent.width : 0; wrapMode: Text.WordWrap; size: 14; color: T.muted; Accessible.role: Accessible.StaticText; Accessible.name: text }
     component Head: Txt { size: 16; strong: true; height: 26; Accessible.role: Accessible.Heading; Accessible.name: text }
@@ -15,7 +16,6 @@ Item {
         Column {
             id: place
             width: root.width; spacing: 16
-            // Ready-made places, such as a wall, the ceiling or a shelf, belong here, above the ways along the desk
             StripStart { picture: false; width: parent.width }
             Loader { active: Y.now.way === ""; visible: active; width: parent.width; sourceComponent: StripWay {} }
             Loader { active: Y.now.way === "segments"; visible: active; width: parent.width; sourceComponent: StripParts {} }
@@ -27,14 +27,15 @@ Item {
             id: strip
             width: root.width; spacing: 10
             Head { visible: root.measured; text: "Length" }
-            Field { visible: root.measured; width: parent.width; label: "Lit part"; say: "Length of the strip"; unit: K.unit; value: (K.one.texts || {}).length || ""; onEntered: t => { K.select([root.page.id], "only"); K.setNumber("length", t) } }
+            Field { visible: root.measured; width: parent.width; label: "Lit part"; say: "Length of the strip"; unit: K.unit; value: (one.texts || {}).length || ""; onEntered: t => { K.select([root.page.id], "only"); K.setNumber("length", t) } }
             Doubt { width: parent.width; doubt: root.feeds.doubt || ({}); onUse: length => { K.select([root.page.id], "only"); K.setNumber("length", length) } }
             Words { visible: root.measured && root.metres > 0 && !(root.feeds.doubt || {}).text; text: "That is " + root.metres.toFixed(2) + " m" + (root.page.lights > 1 ? " with " + root.page.lights + " lights, " + Math.round(root.page.lights / root.metres) + " on each metre." : ".") }
-            Field { visible: K.one.lamp === true && root.measured; width: parent.width; label: "LEDs per metre"; labelWidth: 112; value: (K.one.texts || {}).density || ""; onEntered: t => { K.select([root.page.id], "only"); K.setNumber("density", t) } }
-            Field { visible: K.one.lamp === true && root.measured; width: parent.width; label: "Between chips"; labelWidth: 112; say: "Distance between chips"; value: (K.one.texts || {}).spacing || ""; unit: K.unit; onEntered: t => { K.select([root.page.id], "only"); K.setNumber("spacing", t) } }
+            Words { visible: root.measured && !root.metres; text: "Nobody has typed it yet, so this is a guess. Measure the part that shines." }
+            Field { visible: one.lamp === true && root.measured; width: parent.width; label: "LEDs per metre"; labelWidth: 112; value: (one.texts || {}).density || ""; onEntered: t => { K.select([root.page.id], "only"); K.setNumber("density", t) } }
+            Field { visible: one.lamp === true && root.measured; width: parent.width; label: "Between chips"; labelWidth: 112; say: "Distance between chips"; value: (one.texts || {}).spacing || ""; unit: K.unit; onEntered: t => { K.select([root.page.id], "only"); K.setNumber("spacing", t) } }
             Feeds { visible: root.feeds.plug !== undefined; sized: false; width: parent.width; topPadding: 6; device: root.page }
             Head { visible: built.visible || risk.visible || runs.visible; text: "Controller" }
-            Words { id: runs; visible: K.one.runs > 0; text: "It can show " + K.one.runs + " stretches of different color at the same time, so fine patterns come out coarser." }
+            Words { id: runs; visible: one.runs > 0; text: "It can show " + one.runs + " stretches of different color at the same time, so fine patterns come out coarser." }
             Own { id: built; width: parent.width; device: root.page }
             StillOnly { id: risk; visible: root.page.keeps === "unknown"; width: parent.width; device: root.page }
         }

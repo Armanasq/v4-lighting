@@ -39,7 +39,7 @@ SECONDS = {
     "network_twinkly_check.py": 74, "native/lamparray_check.sh": 70, "network_check.py": 64, "network_lifx_check.py": 62, "network_nanoleaf_check.py": 62,
     "native/driver_check.sh": 60, "smoke_test.py": 59, "points_check.py": 59, "pointer_check.py": 58, "screen_check.py": 60, "timeline_check.py": 53, "outputs_check.py": 51, "following_check.py": 49,
     "looks_check.py": 45, "signals_check.py": 43, "pictures_check.py": 39, "mouse_storage_check.py": 38, "change_check.py": 36, "sleep_check.py": 32,
-    "steelseries_check.py": 30, "serial_check.py": 29, "calm_check.py": 50, "turning_check.py": 45, "strip_fitted_check.py": 32, "laying_window_check.py": 55}
+    "steelseries_check.py": 30, "serial_check.py": 29, "calm_check.py": 50, "turning_check.py": 45, "strip_fitted_check.py": 32, "laying_window_check.py": 55, "device_page_check.py": 240}
 PIECES = {"window_check.py": 6, "window_flows_check.py": 3, "families_check.py": 4}  # those that --part may take apart, and into how many
 
 
@@ -59,6 +59,7 @@ LINUX = {
     **each("strips on a serial port are Linux-only (fcntl)", "serial"),
     **each("the made-up /sys has names that Windows can't give a file", "cooling", "kernel"),
     "fields_check.py": "compiles a view into the engine with cc",
+    "device_page_check.py": "reads the light round a device from a simulated screen (Xvfb), which only Linux has",
     "strip_fitted_check.py": "compiles the part for strips with cc, which only Linux uses: there is no Bluetooth light on Windows",
     "storm_check.py": "compiles a view into the engine with gcc, and damaged copies of it",
     "outputs_check.py": "needs OpenRazer's daemon, which is for Linux",
