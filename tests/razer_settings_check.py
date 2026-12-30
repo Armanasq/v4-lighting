@@ -200,7 +200,7 @@ class Desk:
         """Leave a message as the window does, and draw until it is answered. Returns what the window is told."""
         before = self.facts(id)
         ipc.leave("adjust", json.dumps({"device": id, **message}))
-        Service.adjust(SimpleNamespace(hub=self.hub, data=self.data))
+        Service.adjust(SimpleNamespace(hub=self.hub, data=self.data, note=ipc.collect))
         step = 0
 
         def done():
@@ -397,11 +397,11 @@ def agreed():
         for text in ("", "nonsense", "[]", "7", "null", '{"device": 7, "read": true}', '{"device": "1532:9999", "read": true}', '{"device": "1532:00ab"}', '{"device": "1532:00ab", "read": 1}',
                      '{"device": "1532:00ab", "set": ["dpi"], "value": [1600, 1600]}', '{"device": "1532:00ab", "effect": "wave", "option": 1}', "[" * 100000):
             ipc.leave("adjust", text)
-            Service.adjust(SimpleNamespace(hub=desk.hub, data=desk.data))
+            Service.adjust(SimpleNamespace(hub=desk.hub, data=desk.data, note=ipc.collect))
         desk.data["lights"]["stores"]["on"] = [id]
         for message in ({"set": "brightness", "value": 1}, {"set": "battery", "value": 1}, {"effect": "wave", "option": 1}, {"set": None}):
             ipc.leave("adjust", json.dumps({"device": id, **message}))
-            Service.adjust(SimpleNamespace(hub=desk.hub, data=desk.data))
+            Service.adjust(SimpleNamespace(hub=desk.hub, data=desk.data, note=ipc.collect))
         time.sleep(1)
         more, lit = len(sent(folder)) - start, desk.hub.lights()[id]["state"]
         check("agreed", read and quiet and not more and lit == "Lit" and desk.ask(id, set="dpi", value=[1600, 1600]), f"read {read}, no answer {quiet}, {more} reports, {lit}; after the yes it is changed")
@@ -422,7 +422,7 @@ def wears():
         wrong += ["the same value was sent or counted"] * bool(writes() or wear.changes(file))
         for number in range(20):  # as from a slider that is dragged and lets go again and again
             ipc.leave("adjust", json.dumps({"device": id, "set": "dpi", "value": [1000 + number, 1000]}))
-            Service.adjust(SimpleNamespace(hub=desk.hub, data=desk.data))
+            Service.adjust(SimpleNamespace(hub=desk.hub, data=desk.data, note=ipc.collect))
             time.sleep(.05)
             desk.draw(number)
 
@@ -590,7 +590,7 @@ def light():
                 desk = desk or desk_
                 before = desk.facts(id)["told"]
                 ipc.leave("adjust", json.dumps({"device": id, **message}))
-                Service.adjust(SimpleNamespace(hub=desk.hub, data=desk.data))
+                Service.adjust(SimpleNamespace(hub=desk.hub, data=desk.data, note=ipc.collect))
                 until(seconds, lambda: desk.draw(int(time.monotonic() * 30)) or desk.facts(id)["told"] != before)
                 return desk.facts(id)["told"]
             wave = {"effect": "spectrum", "option": 0, "colors": []}
@@ -681,7 +681,7 @@ def late():
             if ms == 30:
                 time.sleep(1.2)
                 ipc.leave("adjust", json.dumps({"device": id, "effect": "spectrum", "option": 0, "colors": [], "store": True}))
-                Service.adjust(SimpleNamespace(hub=desk.hub, data=desk.data))
+                Service.adjust(SimpleNamespace(hub=desk.hub, data=desk.data, note=ipc.collect))
                 wrong += [f"stored in {ms} ms and not remembered"] * (not until(5, lambda: desk.draw(int(time.monotonic() * 30)) or desk.facts(id)["light"]))
         finally:
             desk.hub.close()

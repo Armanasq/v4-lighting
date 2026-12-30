@@ -11,6 +11,7 @@ Pass criterion, written before the first run. REST is .2 s, so at most 5 steps a
     wakes    in the middle of a rest: a note from the window, another profile in looks.json, a key, somebody who comes back after 5 minutes: a step within .1 s
     never    with rests as well as without, the light waits at most .5 s from one frame to the next: a quarter of what a strip needs to store it
     off      switched off: at most 6 steps in a second, and on again within .15 s
+    named    (added on 31 December 2026) no view shows a light that was connected just now before the message with its name is out
     held     a profile that keys switch, and the interfaces for programs and games, get no rest: they are asked in each step
 """
 import logging
@@ -19,6 +20,7 @@ import sys
 import tempfile
 import threading
 import time
+from dataclasses import replace
 from pathlib import Path
 
 folder = tempfile.TemporaryDirectory(prefix="v4calm-")
@@ -54,7 +56,8 @@ class Lamp(Light):
         pass
 
 
-hub._load = lambda: {"made up": lambda known, options: [] if Lamp.device.id in known else [Lamp()]}
+plugged = [Lamp]
+hub._load = lambda: {"made up": lambda known, options: [lamp() for lamp in plugged if lamp.device.id not in known]}
 loop.focus.watch, loop.inputs.idle_reader = (lambda: (lambda: "", None)), lambda: lambda: idle[0]
 store = Store()
 
@@ -139,6 +142,20 @@ off = rate(2)
 count = len(given)
 on = after(lambda: look([0xFF0000, 0x0000FF]), lambda: len(given) > count and any(given[-1][1]))
 check("off", off <= 6 and on <= .6, f"{off} steps a second, light again after {on * 1000:.0f} ms")
+
+nameless, names, view, tell = [], set(), service.live.publish, service.scene.publish
+service.scene.publish = lambda message: (tell(message), names.update(device["id"] for device in message["devices"]))
+service.live.publish = lambda frame: (nameless.extend(id for id in frame["lights"] if id not in names | {Lamp.device.id}), view(frame))
+late = [type(f"Late{i}", (Lamp,), {"device": replace(scene.GOLIATHUS, id=f"late:{i}")}) for i in range(4)]
+for lamp in late:
+    plugged.append(lamp)
+    service.hub.wake["made up"].set()
+    end = time.monotonic() + 5
+    while time.monotonic() < end and lamp.device.id not in live.read()["lights"]:
+        time.sleep(.005)
+    time.sleep(.15)
+check("named", names >= {lamp.device.id for lamp in late} and not nameless, f"{len(names)} lights named, {len(nameless)} views with one that has no name yet")
+time.sleep(1.1)
 
 rests = {}
 for name, holder, key in (("programs", service.programs, "over"), ("games", service.games, "over"), ("keys", service, "held")):
