@@ -56,8 +56,8 @@ Item {
         property int last: -1            // of the keyboard
         function spots() {               // where each light is in here
             if (root.strip) return map.item ? map.item.spots : []
-            const at = view.mapToItem(box, 0, 0), mm = view.mm
-            return D.spotsOfPage.map(k => ({light: k.light, x: at.x + k.x * mm, y: at.y + k.y * mm, w: k.w * mm, h: k.h * mm}))
+            const at = view.mapToItem(box, 0, 0), mm = view.mm, all = D.spotsOfPage
+            return all.map(k => ({light: k.light, x: at.x + k.x * mm, y: at.y + k.y * mm, w: k.w * mm, h: k.h * mm}))
         }
         function press(light) { const k = D.spotsOfPage.find(k => k.light === light); if (k) D.press(light, k.x + k.w / 2, k.y + k.h / 2) }
         enabled: root.many && !root.placing; visible: enabled; x: root.strip ? root.before + 1 : root.before; y: 122; width: root.room - (root.strip ? 2 : 0); height: tools.y - 6 - y
