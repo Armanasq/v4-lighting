@@ -480,7 +480,7 @@ class Window:
 
     def hanging(self, look):
         """What look() gives while the window gets no pictures from the service, as when that hangs for 2 seconds."""
-        read, self.bridge.live.read = self.bridge.live.read, lambda: None
+        read, self.bridge.live.read = self.bridge.live.read, lambda *_: None
         self.bridge.frame = {**self.bridge.frame, "stamp": 0}
         self.spin(.3)
         try:
@@ -700,12 +700,12 @@ def apart():
     mouse, read, says = "04d9:a31c", w.bridge.live.read, "At its limit for changes, next at 17:24"
     said = {"on": True, "state": says}
 
-    def feed():
+    def feed(*_):
         frame = copy.deepcopy(read())  # the window keeps what it read
         if frame and said["on"]:
             frame["lights"][mouse] = {"name": "Test mouse", "kind": "mouse", "by": "msi_mouse", "state": said["state"], "fps": 2, "map": "", "proof": "", "effect": "", "clock": None, "steady": True, "effects": CHOICES, "beside": said.get("beside", "")}
         return frame
-    w.bridge.live.read, w.bridge.rooms.read = feed, lambda: None
+    w.bridge.live.read, w.bridge.rooms.read = feed, lambda *_: None
     w.bridge.live_devices = [*w.bridge.live_devices, scene.Device(mouse, "Test mouse", "mouse", 68, 120, 1, 1, (scene.Led(0, 0, ((34., 85.),)),))]
     w.bridge._scene()
     w.spin(1.5)
@@ -917,7 +917,7 @@ def adding():
     w.bridge.known = connected()
     w.bridge.setBrightness(90, "")  # the first step makes the file
 
-    def feed():
+    def feed(*_):
         frame = copy.deepcopy(read())
         if frame:
             frame["why"] = {"258a:1007": "Nothing is ever sent to it."}
@@ -1327,7 +1327,7 @@ def supply():
     def entry():
         return json.loads(path.read_text())["lights"]["serial"]["strips"][0]
 
-    def feed():
+    def feed(*_):
         frame = copy.deepcopy(read())
         if frame:
             for id, name, said, count, usual in ((net_, "Shelf", {**lamp["supply"], **({"length": lamp["length"]} if lamp["measured"] else {})}, 87, power.STRIP), (line, "Screen", entry(), 60, power.USB)):
@@ -1335,7 +1335,7 @@ def supply():
                 its.dim(b"\xff" * 3 * count)
                 frame["lights"][id] = {"name": name, "kind": "strip", "by": "", "state": "Lit", "fps": 20, "map": "", "proof": "", "effect": "", "clock": None, "steady": False, "effects": {}, "power": its.says()}
         return frame
-    w.bridge.live.read, w.bridge.rooms.read = feed, lambda: None
+    w.bridge.live.read, w.bridge.rooms.read = feed, lambda *_: None
     w.bridge.live_devices = [*w.bridge.live_devices, *(scene.Device(id, name, "strip", long, 10, 1, 60, tuple(scene.Led(0, i, ((long * (i + .5) / 60, 5.),)) for i in range(60))) for id, name, long in ((net_, "Shelf", 5000), (line, "Screen", 1020)))]
     w.bridge._scene()
     w.spin(10, lambda: len(w.bridge.apart) == 2)
@@ -2614,7 +2614,7 @@ def simulate():
     made = np.array([[60 + 5 * column, 50 + 11 * row, 200 - 5 * column] for row in range(17) for column in range(33)], np.uint8)
     made[node(400, -200)], made[node(450, -200)], made[node(500, -200)] = (255, 0, 0), 0, 0
     given = {"on": "desk", "apart": 50, "count": 561, "colors": b64encode(made.tobytes()).decode()}
-    w.bridge.live.read = lambda: {**(read() or {}), "mesh": given}
+    w.bridge.live.read = lambda *_: {**(read() or {}), "mesh": given}
     w.test.mouseMove(w.view, w.core.QPoint(700, 20))
     w.click("Simulate", seconds=.6)
     w.shot("simulate-hand")
@@ -2817,7 +2817,7 @@ def strip():
     w.spin(.3)  # the window stood still while that ran: its own last picture may be too old by now
     ipc, sent, live = sys.modules["v4.core.ipc"], [], w.bridge.live.read
     kept, turns, w.bridge.waited = (ipc.send, ipc.start_service), iter(range(10 ** 9)), 1.
-    ipc.send, ipc.start_service, w.bridge.live.read = lambda name, why="": sent.append(name), lambda: sent.append("start"), lambda: live() if next(turns) % 2 else None
+    ipc.send, ipc.start_service, w.bridge.live.read = lambda name, why="": sent.append(name), lambda: sent.append("start"), lambda *_: live() if next(turns) % 2 else None
     dark, ages = [], []
     poll = w.bridge.lamps.poll
     for turn in range(20):
@@ -3104,7 +3104,7 @@ def calibration():
 
     first = clock["now"]
 
-    def feed():
+    def feed(*_):
         frame = read()
         if frame:
             frame["lights"][mouse] = {"name": "Test mouse", "kind": "mouse", "by": "msi_mouse", "state": "Lit", "fps": 2, "map": "", "proof": "", "effect": "rainbow",
@@ -3294,10 +3294,10 @@ def program():
     w.spin(6)
     read, asked, real, missed = w.bridge.live.read, [], (ipc.send, ipc.start_service), [1]
     ipc.send, ipc.start_service = asked.append, lambda: asked.append("start")
-    w.bridge.live.read = lambda: None if missed and missed.pop() else read()
+    w.bridge.live.read = lambda *_: None if missed and missed.pop() else read()
     w.spin(1)
     once, missed = list(asked), None
-    w.bridge.live.read = lambda: None
+    w.bridge.live.read = lambda *_: None
     w.spin(3)
     ipc.send, ipc.start_service = real
     check("alive", once == [] and asked == ["start"], f"after one missed frame {once}, after 3 s without any {asked}")
@@ -3638,7 +3638,7 @@ def room_simulate(ways=False):
 
         made = np.array([[60 + 20 * ((x + 2000) // 500), 40 + 28 * ((y + 1750) // 500), 230 - 36 * (z // 500)] for x, y, z in places], np.uint8)
         given = {"on": "room", "apart": 500, "count": 432, "colors": b64encode(made.tobytes()).decode()}
-        w.bridge.live.read = lambda: {**(read() or {}), "mesh": given}
+        w.bridge.live.read = lambda *_: {**(read() or {}), "mesh": given}
         w.test.mouseMove(w.view, w.core.QPoint(700, 20))
         w.spin(.6)
         data = picture("room-simulate-hand")
@@ -5183,7 +5183,7 @@ def sizes(page=""):
     check("whole", not half, f"{half} controls without a name in 72 looks")
     w.click("All gear")
     read = w.bridge.live.read
-    w.bridge.live.read = lambda: (frame := read()) and {**frame, "follows": {"device": "1532:0287", "name": "Goliathus Extended Chroma", "seconds": 3.694, "assumed": False}}
+    w.bridge.live.read = lambda *_: (frame := read()) and {**frame, "follows": {"device": "1532:0287", "name": "Goliathus Extended Chroma", "seconds": 3.694, "assumed": False}}
     w.spin(.3)
     look("gear leads 1100")
     w.bridge.live.read = read

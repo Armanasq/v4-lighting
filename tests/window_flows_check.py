@@ -911,7 +911,7 @@ def measured():
     light = {"name": "Test mouse", "kind": "mouse", "by": "msi_mouse", "state": "Lit", "fps": 2, "map": "", "proof": "", "effect": "rainbow", "clock": told, "steady": True}
     there = [True]
 
-    def feed():
+    def feed(*_):
         frame = read()
         if frame and there[0]:
             frame["lights"][mouse] = json.loads(json.dumps(light))
@@ -1086,7 +1086,7 @@ def offer():
     from v4.system import setup
     rule, real, now = "there is a newer version of the rule that gives access to the lights", w.bridge.live.read, {}
     link = "moving patterns could run smoother on your Bluetooth lights"
-    w.bridge.live.read = lambda: (frame := real()) and {**frame, **now, "ready": True}
+    w.bridge.live.read = lambda *_: (frame := real()) and {**frame, **now, "ready": True}
     for job, what in {"renew": rule, "link": link, "renew-link": f"{rule} and {link}"}.items():
         said = f"Your lights work, and {what}"
         now.update(fix=job, status=said)
