@@ -1382,7 +1382,7 @@ def supply():
     plug = w.bridge.page["power"]
     w.click("No")
     w.spin(1)
-    base = {"do": "feed", "id": net_, "volts": 12}
+    base = {"do": "feed", "id": net_, "volts": 12, "sure": None}
     feeds, desk_ = [q for q in asked if q["do"] == "feed"], json.loads(path.read_text())["desk"]
     on_desk = next(e.get("length") for e in desk_["arrangements"][desk_["current"]]["devices"] if e["id"] == net_)
     line_ = "12 V, 5 A, 10 W per metre, 4.35 m"

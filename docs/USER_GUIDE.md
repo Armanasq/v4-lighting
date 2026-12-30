@@ -73,7 +73,8 @@ Click a device in the picture or in the list.
 - **A strip** is shown large, as it lies: along the desk, or behind a monitor seen from the front. Click or drag on it to choose lights, or go through them with the arrow keys.
   Pull its **Start** and **End**. What you set once is in **Place and hardware**, below its name:
   - **Where it lies**: along the desk, behind a monitor or in segments, see [Where a strip runs](#where-a-strip-runs).
-  - **Strip and supply**: its length, volts, amps and watts per metre, and what its controller can do. The app keeps to what the supply can give. If the length can't be right for
+  - **Strip and supply**: its length, the volts and amperes on the label of its supply, and what its controller can do. The app works out what the strip takes, keeps to what the
+    supply can give, and says how far white is dimmed. The watts for one metre help if the shop's description has them. A number that can't be right is asked again. If the length can't be right for
     so many lights, the page says so and offers the one that is most likely.
 - **Built-in effect**, for lights whose controller has effects: let it run one of them with its speed and brightness, or let it follow the profile.
 - **Device settings**, below the name of a device that has any: the key test, its power supply, and the next three.
@@ -121,10 +122,12 @@ A lamp is added with one click. A strip is set up first, and is not lit before y
 - **The strip**: its length, the LED chip and how many LEDs it has. Behind a monitor the length is worked out from the size of the monitor.
   **Light the last LED** shows whether the number is right: if an LED before the end lights up, enter more, and if none does, fewer.
 - **What feeds it**: the volts and amperes on the label of the supply. A strip for 5 V on 12 or 24 V is destroyed, so it is not lit while the
-  two do not fit. You also see how far white is dimmed, and why.
+  two do not fit. The app works out the watts from the LEDs, and says how far white is dimmed, and why.
 - **The colors**: some strips take red, green and blue in another order. **Show the three colors** and choose what you see.
 
-**Set up** beside a strip that was added shows all of it again.
+**Set up** beside a strip that was added shows all of it again. A strip that you added before the app asked for this has **Set up** on its card and on its page too.
+
+Once a strip is set up behind a monitor, the app offers to switch on **Beyond the Screen** for it. Only this strip changes then.
 
 These pages are new, and were tried with simulated devices.
 

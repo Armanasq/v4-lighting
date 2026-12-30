@@ -104,7 +104,11 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 - Desk: the handle that turns a device follows the mouse to 0.1°, shows the angle beside it, and can be used with the keyboard: the arrow keys turn by 1°,
   with Shift by 15°. With Snap on it turns in steps of 15° (before: whole degrees, and it caught only near 90°); hold Alt for any angle, or with Snap off
   hold Shift for the steps.
-- A strip for 5 V is dimmed by the number of its LEDs, 60 mA for each in white, whatever its seller says of its watts. Where the number is not known, 144 for each metre count, so some
+- Nobody is asked any more how many watts a strip takes: the app works that out from its LEDs, and says in words what follows, such as "Full white takes up to 6.8 A, your supply gives 5 A, of
+  which 4 A may be used for hours, so white is dimmed to 58 %". Watts that you know can still be entered.
+- Numbers about a supply that can't be right no longer switch the protection off. Watts below what such strips take do not count, and amperes of more than 1.5 times what the strip takes count as
+  3 A until you confirm them. The page of the strip asks about both. A strip with such numbers gets darker until they are right.
+- A strip for 5 V is dimmed by the number of its LEDs, 60 mA for each in white, also if its seller says less. Of the two the higher one counts. Where the number is not known, 144 for each metre count, so some
   strips get darker until it is entered.
 - The lighting service needs less of the processor: with a moving wave about 14 instead of 20 percent of one core, measured with made-up devices. The pictures are the same.
 - When nothing moves on the lights, the service rests and needs about 1 percent of one core instead of about 3. A key, a changed setting or another window wakes it at once.

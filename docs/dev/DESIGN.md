@@ -101,9 +101,16 @@ Its distance is typed, chosen from four usual ones, or follows from the number o
   together with what the user has to know about this kind of device, "warn" in its family. "danger" there is for developers and is not shown. "Switch on" and "Try it" on a card only lead to that page.
 - After some seconds the window asks if the colors can be seen. "No" switches it off again. "Yes" is kept on this computer only, and does not
   make the driver count as tested.
-- What feeds a strip is asked on its page, in "Place and hardware", for the lights whose maker can't know it: volts and amperes of the supply, watts per metre, length, and whether
+- What feeds a strip is asked on its page, in "Place and hardware", for the lights whose maker can't know it: volts and amperes of the supply, length, and whether
   the current goes through the small plug. Until then the strip is dim. Its card and the line under the bar say so, and one click on the line leads to the questions. The card leads to the page, which has a button for them.
   The texts say that it "helps", as the app measures nothing.
+- Nobody has to know the watts of a strip, and a number that is too small would switch the protection off without a word. So `power.py` works them out: 60 mA in white for each LED at 5 V and for
+  each chip at 12 or 24 V, 20 mA for each WS2815 whatever its color, and the most that is sold, 21 W a metre, for an unbroken line of light (from 300 LEDs a metre). What the user enters counts
+  only if such strips can take so little. The limits are from [measurements by QuinLED](https://quinled.info/2020/03/12/digital-led-power-usage/) (5 m, full white, with what the supply itself takes): at 5 V 0.09 to 0.29 W
+  for each LED; at 12 V WS2815 and alike 0.15 to 0.16 W, for red as much as for white, WS2811 0.19 to 0.25 W, RGBW 0.35 W; an unbroken line with 100 chips 12.3 W a metre, with 70 9.9 W. Sellers print
+  [8 to 9.5 W](https://www.superlightingled.com/48w-highefficiency-12v-digital-cob-432chipsm-rgb-led-strip-p-7186.html) to
+  [21 W](https://www.superlightingled.com/24v-ws2811-fcob-chip-on-board-rgb-led-strip-addressable-tape-light-10mm-width-p-6485.html) for such a line, so a chip that lights several LEDs takes 0.5 W or more.
+  Amperes of more than 1.5 times what the strip takes count as 3 A until the user confirms them. That is asked, never refused.
 - A strip is set up before it is lit (`plan.py`, `SetUp.qml`). Each question is one that changes something: the LED chip decides which supply would destroy the strip, and fills in how many
   LEDs one chip lights. What the controller tells is shown with its source, and is never filled in as if the user had said it. A draft of a strip of the network is in the runtime folder
   until "Add it"; the only light before that is a test that the user starts, once it is known what feeds the strip.

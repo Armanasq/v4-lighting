@@ -22,6 +22,14 @@ seller's watts.
             (3000 - 100) / 4388 x 255 = 168.5: 168. By its LEDs: 100 x 60 + 100 = 6100 for white, (3000 - 100) / 6000 x 255 = 123.25: 123; red is 2100, never dimmed.
             The way that allows less counts: white 123 and 2994.1 mA, red 168 and 2990.9 mA. Until 31 December this said 168 for white, which is wrong: at 168
             its LEDs may take 100 + 6000 x 168 / 255 = 4052.9 mA, as an LED takes its 20 mA for each color whatever is printed about the strip
+  typed     what the user of the two strips here had really typed on 31 December, as nobody can answer "watts per metre". The desk strip: 12 V, 15 A, 5 W a metre, 4.35 m,
+            not over the plug. With 20 chips a metre a strip takes at least 8 W, so its 87 chips count, 87 x 60 + 174 = 5394 mA (until then: 1812.5, half of the truth, and no limit). 15 A is
+            more than 1.5 times that, so 3 A count until it is confirmed: (3000 - 174) / 5220 x 255 = 138.05: 138, 2998.9 mA. Confirmed: 12 A, all of it. With the true 5 A and 10 W:
+            3625 of 4000, all of it. The strip behind the monitor: 5 V 5 A, 1.58 W a metre, 112 LEDs on 1.87 m, which take at least 4.8 W a metre: 112 x 60 + 112 = 6832 mA and not 591, so
+            (4000 - 112) / 6720 x 255 = 147.5: 147, 58 %. Both are asked again, in words, and each question ends with one click or a right number
+  kinds     12 V, not over the plug, no watts typed. COB with 720 LEDs a metre: the most that such strips take, 21 W: 21 x 4350 / 12 = 7612.5 mA, of 4000 (4000 - 174) / 7438.5 x 255 =
+            131.2: 131. 10 W typed: 3625. 72 W, more than any: it counts, and it is asked if that is for the roll. WS2815, 60 LEDs a metre, 1 m: 20 mA for each LED, 1200 + 120 mA,
+            and red the same, as its three colors are in a row (measured by others: 51 W for red, 49 W for white, 300 LEDs)
   pace      from white to dark at once; back to white in steps of at most 4
   odd       answers that make no sense count as none
   ways      each way to a light ends in the limit: a frame of the hub, the test of a lamp, manage.test(), an effect of a controller's own, a serial strip; a
@@ -208,6 +216,15 @@ red = bytes((255, 0, 0)) * 100
 red_at = right.fits(red)
 got = white(wrong, 100), wrong.asks, white(right, 100), right.asks, (red_at, round(right.draws(red, red_at), 1)), right.most()
 check("crowd", got == ((46, 1182.4, True), "tell how long it is", (123, 2994.1, True), "", (168, 2990.9), 123), got)
+
+typed_desk, typed_lcd = dict(amps=15, watts=5), dict(volts=5, amps=5, watts=1.58, length=1870)
+got = [(*white(supply(**{**typed_desk, **more}))[:2], [key for key, _ in supply(**{**typed_desk, **more}).odd]) for more in ({}, {"sure": 15}, {"sure": 5}, {"amps": 5, "watts": 10})]
+lcd_ = supply(112, **typed_lcd)
+check("typed", got == [(138, 2998.9, ["amps", "watts"]), (255, 5394., ["watts"]), (138, 2998.9, ["amps", "watts"]), (255, 3625., [])] and (*white(lcd_, 112)[:2], [key for key, _ in lcd_.odd], lcd_.says(), lcd_.most()) == (147, 3985.9, ["watts"], "Dimmed: look at its power supply again", 147)
+      and "6.8 A" in lcd_.tells() and "58 %" in lcd_.tells() and "15 A" in supply(**typed_desk).odd[0][1] and "3 A" in supply(**typed_desk).tells(), f"{got}, {lcd_.tells()} {lcd_.odd} {supply(**typed_desk).tells()} {supply(**typed_desk).odd}")
+cob = [supply(density=720, watts=watts) for watts in (None, 10, 72)]
+wide = supply(60, watts=None, chipset="WS2815", length=1000)
+check("kinds", (white(cob[0])[0], round(cob[0].full, 1), cob[1].full, [len(one.odd) for one in cob], cob[2].full, round(wide.full), round(wide.draws(b"\xff\0\0" * 60))) == (131, 7612.5, 3625, [0, 0, 1], 26100, 1320, 1320), f"{[one.tells() for one in cob]}, {wide.tells()}")
 
 told = {}
 for name, answers in {"volts": {"volts": 9}, "amps": {"amps": 0}, "watts": {"watts": 1000}, "plug": {"plug": "yes"}}.items():

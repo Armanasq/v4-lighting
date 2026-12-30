@@ -229,7 +229,7 @@ shown, speeds, dark, proofs, ids = [], {}, [], set(), []
 for protocol, count, speed in (("adalight", 60, 115200), ("skydimo", 300, 115200), ("awa", 300, 2000000), ("adalight", 300, 115200)):
     board = Board(strips.MAKE[protocol](count))
     serial._later.clear()
-    h = hub.Hub({"serial": options(protocol, count, speed, volts=5, amps=100, plug=False)}, {"serial": serial.find})
+    h = hub.Hub({"serial": options(protocol, count, speed, volts=5, amps=100, sure=100, plug=False)}, {"serial": serial.find})
     until = time.monotonic() + 3
     while not h.devices and time.monotonic() < until:
         time.sleep(.01)

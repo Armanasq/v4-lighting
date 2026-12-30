@@ -8,7 +8,8 @@ Column {
     property var put: (key, text) => D.setFeed(root.device.id, key, text)
     readonly property bool counts: its.strip === true && its.volts !== "5"   // the watts of a seller. At 5 V the LEDs are counted instead
     readonly property var doubt: part ? {} : its.doubt || {}
-    readonly property bool asks: part || !!doubt.text || !its.volts || !its.amps || !its.plug || its.strip && !its.length || counts && !its.watts
+    readonly property var odd: its.odd || []
+    readonly property bool asks: part || !!doubt.text || odd.length > 0 || !its.volts || !its.amps || !its.plug || its.strip && !its.length
     property bool open: false
     property bool sized: true   // whether it asks for the length too
     spacing: 7; topPadding: 8; bottomPadding: 12
@@ -20,7 +21,8 @@ Column {
         Btn { visible: !root.asks; anchors.right: parent.right; height: 28; size: 13; flat: true; text: root.open ? "Done" : "Change"; hint: "What feeds " + root.device.name; onClicked: root.open = !root.open } }
     Says { visible: text !== ""; size: 14; color: T.warn; text: root.device.power || "" }
     Says { visible: !root.asks && !root.open; size: 14
-        text: root.its.volts + " V, " + root.its.amps + " A" + (root.counts ? ", " + root.its.watts + " W per metre" : "") + (root.its.strip ? ", " + (root.its.length / 1000).toFixed(2) + " m" : "") }
+        text: root.its.volts + " V, " + root.its.amps + " A" + (root.counts && root.its.watts ? ", " + root.its.watts + " W per metre" : "") + (root.its.strip ? ", " + (root.its.length / 1000).toFixed(2) + " m" : "") }
+    Says { visible: !root.asks && !root.open && text !== ""; text: root.its.tells || "" }
     Column {
         visible: root.asks || root.open; width: parent.width; spacing: 7
         Says { text: "The app dims the strip to what you enter. That helps against a supply that is too small, but the app measures nothing. What is empty counts as little." }
@@ -28,15 +30,19 @@ Column {
             Txt { height: 34; size: 14; color: T.muted; text: "Supply" }
             Segment { anchors.right: parent.right; pad: 9; size: 13; value: root.its.volts || ""; options: [{name: "5", label: "5 V"}, {name: "12", label: "12 V"}, {name: "24", label: "24 V"}]; onPicked: n => root.put("volts", n) } }
         Field { width: parent.width; label: "Its amperes"; say: "Amperes of the supply"; unit: "A"; value: root.its.amps || ""; onEntered: t => root.put("amps", t) }
-        Field { visible: root.counts || root.its.strip === true && !!root.its.watts; width: parent.width; label: "Strip takes"; say: "What the strip takes"; unit: "W per metre"; value: root.its.watts || ""; onEntered: t => root.put("watts", t) }
-        Says { visible: root.its.strip === true && !root.counts; text: "Each LED of a 5 V strip counts with 60 mA in white, also if the shop's description says less." }
-        Says { visible: root.counts; text: "It is in the shop's description. For 9 to 10, write 10." }
+        Repeater { model: root.odd.length
+            Column { id: again; required property int index; readonly property var one: root.odd[index] || ({}); width: root.width; spacing: 6
+                Says { size: 14; color: T.text; text: again.one.text || "" }
+                Btn { height: 32; size: 14; text: again.one.button || ""; onClicked: root.put(again.one.put, again.one["with"]) } } }
         Field { visible: root.sized && root.its.strip === true && !root.part; width: parent.width; label: "Its length"; say: "Length of the strip"; unit: K.unit; value: root.its.length && K.unit ? K.typed(root.its.length) : ""; onEntered: t => { K.select([root.device.id], "only"); K.setNumber("length", t) } }
         Doubt { width: parent.width; doubt: root.doubt; onUse: length => { K.select([root.device.id], "only"); K.setNumber("length", length) } }
         Says { visible: (root.its.length || 0) > 2500; text: "Feed it from both ends." }
         Txt { width: parent.width; wrapMode: Text.WordWrap; size: 14; text: "Does the strip get its power through the controller's small plug?" }
         Segment { pad: 9; size: 13; value: root.its.plug || "?"; options: [{name: "yes", label: "Yes"}, {name: "no", label: "No"}, {name: "?", label: "I don't know"}]; onPicked: n => root.put("plug", n === "?" ? "" : n) }
         Says { visible: root.its.plug !== "no"; text: "A small plug carries 3 A. Feed the strip directly from the supply." }
+        Says { visible: text !== ""; size: 14; color: T.text; text: root.its.tells || "" }
+        Field { visible: root.counts || root.its.strip === true && !!root.its.watts; width: parent.width; label: "If you know it"; say: "What the strip takes"; unit: "W per metre"; value: root.its.watts || ""; onEntered: t => root.put("watts", t) }
+        Says { visible: root.counts; text: "Only if the shop's description has it: the watts for one metre, not for the whole roll. Without it the app takes the most that such a strip can take. For 9 to 10, write 10." }
         Says { text: "Take a strip off its reel before it is lit." }
     }
 }

@@ -440,7 +440,7 @@ class Adding(QObject):
 
     def _save_strip(self, plan):
         """Only this lets the service open the port of a new one."""
-        strip = {**{key: value for key, value in plan.strip.items() if key not in ("length", "chipset", "order", "plug", *power.ASKS)}, **plan.said()}
+        strip = {**{key: value for key, value in plan.strip.items() if key not in ("length", "chipset", "order", *power.ANSWERS)}, **plan.said()}
         if plan.new:
             strip = self._choose({**strip, "name": plan.name}, strip["port"], self._strips())
             if not strip:

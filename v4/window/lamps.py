@@ -12,6 +12,7 @@ import threading
 from PySide6.QtCore import QObject, Signal
 
 from ..core import ipc, settings
+from ..devices import power
 
 
 class Lamps(QObject):
@@ -61,8 +62,8 @@ class Lamps(QObject):
 
     def feed(self, id, said):
         """What the user says about what feeds a strip, see devices/power.py."""
-        self.known[id] = {**self.known[id], "supply": said}  # shown at once
-        self.ask(do="feed", id=id, **{key: said.get(key) for key in ("volts", "amps", "watts", "plug")})
+        self.known[id] = {**self.known[id], "supply": said, "tells": "", "odd": []}  # shown at once, and what follows from it with the answer
+        self.ask(do="feed", id=id, **{key: said.get(key) for key in power.ANSWERS})
         self.changed.emit()
 
     def poll(self):

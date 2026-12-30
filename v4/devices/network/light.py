@@ -127,6 +127,15 @@ class Known:
 _known = {}  # id -> Known
 
 
+def supply(entry, curve=power.PLAIN):
+    """What feeds this strip of a user, see power.py."""
+    count = entry["count"]
+    if "zone" in entry:  # it does not say how many lights it has. ponytail: at 12 and 24 V a guess, and exact only with the watts that its user enters
+        # At 5 V each LED takes its 20 mA for each color, however many of them one chip lights. Never fewer than the chips that get colors: the length may be wrong
+        count = max(entry["zone"], round(entry["length"] * entry.get("density", power.DENSE) / 1000)) if entry.get("volts") == 5 else entry["zone"]
+    return power.Supply(entry if measured(entry) else {key: value for key, value in entry.items() if key != "length"}, count, power.STRIP, curve)
+
+
 class NetworkLight(base.Light):
     fps = 30        # how often the hub offers a frame; `rate` decides how many are sent
     rate = 10.      # the most frames per second the family allows
@@ -166,12 +175,8 @@ class NetworkLight(base.Light):
 
     def take(self, entry):
         """Its entry, with another effect or other answers about what feeds it. All else in it needs a new Light."""
-        self.entry, count = entry, entry["count"]
-        if "zone" in entry:  # it does not say how many lights it has. ponytail: at 12 and 24 V a guess, and exact only with the watts that its user enters
-            # At 5 V each LED takes its 20 mA for each color, however many of them one chip lights. Never fewer than the chips that get colors: the length may be wrong
-            count = max(entry["zone"], round(entry["length"] * entry.get("density", power.DENSE) / 1000)) if entry.get("volts") == 5 else entry["zone"]
-        known = entry if measured(entry) else {key: value for key, value in entry.items() if key != "length"}
-        self.supply = power.Supply(known, count, power.STRIP, self.curve) if self.feed == "user" else None
+        self.entry = entry
+        self.supply = supply(entry, self.curve) if self.feed == "user" else None
 
     # What a family provides
 

@@ -576,14 +576,26 @@ class Bridge(QObject):
         if doubt:
             doubt["text"] += f" Is it {doubt['say']}?"
         return {**{key: f"{said[key]:g}" if key in said else "" for key in power.ASKS}, "plug": {True: "yes", False: "no"}.get(said.get("plug"), ""), "length": length, "doubt": doubt,
-                "strip": bool(strip) or lamp.get("kind") == "strip"}
+                "strip": bool(strip) or lamp.get("kind") == "strip", **self.follows(*((its.tells(), its.odd) if (its := self._fed_there(strip)) else (lamp.get("tells", ""), lamp.get("odd", ()))), said)}
+
+    @staticmethod
+    def _fed_there(strip):
+        """The supply of a strip on a serial port, as its driver has it."""
+        if not strip or type(strip.get("count")) is not int or strip["count"] < 1:
+            return None
+        return power.Supply({**power.checked(strip), **{key: strip[key] for key, kind in (("length", (int, float)), ("chipset", str)) if isinstance(strip.get(key), kind)}}, strip["count"], power.USB)
+
+    @staticmethod
+    def follows(tells, odd, said):
+        """What follows from the answers about a supply, for Feeds.qml: in words, and which of them the user should look at again, each with what one click answers."""
+        return {"tells": tells, "odd": [{"key": key, "text": text, **({"button": f"Yes, {said.get('amps', 0):g} A", "put": "sure", "with": "yes"} if key == "amps" else {"button": "Leave it empty", "put": "watts", "with": ""})} for key, text in odd]}
 
     @staticmethod
     def fed(said, key, text):
         """The answers about what feeds a strip with this one, "" if the user does not know it. ValueError with what can be entered."""
-        said, unit = {one: value for one, value in said.items() if one != key}, {"volts": "v", "amps": "a", "watts": "w"}.get(key, "")
+        said, unit = {one: value for one, value in said.items() if one != key and (one != "sure" or key != "amps")}, {"volts": "v", "amps": "a", "watts": "w"}.get(key, "")
         try:
-            value = {"yes": True, "no": False}[text] if key == "plug" and text else float(text.strip().lower().removesuffix(unit).replace(",", ".")) if text.strip() else None
+            value = said.get("amps") if key == "sure" else {"yes": True, "no": False}[text] if key == "plug" and text else float(text.strip().lower().removesuffix(unit).replace(",", ".")) if text.strip() else None
         except (KeyError, ValueError):
             value = -1  # as is what can't be
         if value is not None:
@@ -606,7 +618,7 @@ class Bridge(QObject):
         if strip:
             def change(data):
                 entry = self.serial(data)[id]
-                for one in (*power.ASKS, "plug"):
+                for one in power.ANSWERS:
                     entry.pop(one, None)
                 entry.update(said)
             self._edit(f"What feeds {self.name(id)}", change)

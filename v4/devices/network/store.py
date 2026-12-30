@@ -92,7 +92,7 @@ EXTRA = {
     "gentle": _flag,                                     # True: its Bluetooth connection broke off when it was made faster, so it stays slow
     "near": _flag,                                       # True: an effect of its own that comes near our look. It runs along the strip, wherever that lies
     "density": _number(1, 2000), "spacing": _number(1, 1000, float),  # of a strip: LEDs per metre, millimetres per chip
-    "volts": _answer("volts"), "amps": _answer("amps"), "watts": _answer("watts"), "plug": _flag,  # what feeds a strip, see power.py
+    "volts": _answer("volts"), "amps": _answer("amps"), "watts": _answer("watts"), "plug": _flag, "sure": _number(.1, 100, float),  # what feeds a strip, see power.py
     "order": _one_of(ORDERS), "chipset": _one_of(power.CHIPS),  # of a strip, as its user says. "order" is not there if red shows as red
     "universe": _number(0, 63999), "serial": _text(60), "firmware": _text(40), "sync": _number(1, 65535),
 }

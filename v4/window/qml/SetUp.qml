@@ -106,7 +106,6 @@ Scroll {
             visible: root.asks("supply")
             Feeds { width: parent.width; part: true; topPadding: 0; bottomPadding: 0; put: (key, text) => A.tell(key, text)
                 device: ({id: root.one.id || "", name: root.one.name || "", feeds: root.one.feeds || {}, power: root.one.clash || ""}) }
-            Says { visible: text !== ""; size: 14; color: T.text; text: root.one.white || "" }
         }
         Part {
             visible: root.asks("order")

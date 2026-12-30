@@ -59,6 +59,7 @@ def _asks(entry):
 
 def _shown(entry):
     module, strip = FAMILIES[entry["family"]], light.place(entry).kind == "strip"
+    fed = light.supply(entry) if light.feeds(entry, module.Light.feed) == "user" else None
     facts = [[name, value, *(source or [module.SOURCE])] for name, value, *source in entry.get("facts", ())]
     if strip and not any(fact[0] == "Length" for fact in facts):
         facts.append(["Length", f"{entry['length'] / 1000:.2f} m", module.SIZE])
@@ -67,7 +68,7 @@ def _shown(entry):
             "address": "Bluetooth" if hasattr(module, "nearby") else entry["address"], "own": entry.get("own"), "proof": module.Light.proof,
             "near": entry.get("near", False) if module.Light.like is not light.NetworkLight.like else None,
             "runs": module.most(entry["zone"]) if entry.get("pieces") else None,
-            "supply": power.checked(entry) if light.feeds(entry, module.Light.feed) == "user" else None, "measured": light.measured(entry),
+            "supply": power.checked(entry) if fed else None, "tells": fed.tells() if fed else "", "odd": fed.odd if fed else [], "measured": light.measured(entry),
             "density": entry.get("density"), "spacing": entry.get("spacing"), "chipset": entry.get("chipset"), "order": entry.get("order"), "asks": _asks(entry),
             "leds": round(entry["length"] * entry["density"] / 1000) if "density" in entry else None,
             "chips": round(entry["length"] / entry["spacing"]) if "spacing" in entry else None,
@@ -176,7 +177,7 @@ def add(family, address, port=None, setup=False, **layout):
         entry, = module.lights(net.local(address), port and int(net.number(port, 1, 65535)), **layout)
     old = next((e for e in store.lights() if e["id"] == entry["id"]), None)
     if old:  # added again, for example after a change of its LEDs: what the user entered stays
-        entry.update({key: old[key] for key in ("name", "near", "own", "density", "spacing", "chipset", "order", "volts", "amps", "watts", "plug") if key in old})
+        entry.update({key: old[key] for key in ("name", "near", "own", "density", "spacing", "chipset", "order", *power.ANSWERS) if key in old})
         length = [fact for fact in old.get("facts", ()) if fact[0] == "Length" and fact[2:] == [SAID]]
         if "zone" in entry:
             entry.update({key: old[key] for key in ("length", "zone", "facts")})
@@ -198,10 +199,10 @@ def setup(id, new=False, **said):
     return {**lights(), "added": entry["id"]}
 
 
-def _described(entry, length=None, density=None, spacing=None, chipset=None, order=None, volts=None, amps=None, watts=None, plug=None):
+def _described(entry, length=None, density=None, spacing=None, chipset=None, order=None, volts=None, amps=None, watts=None, plug=None, sure=None):
     """The entry of a strip with these answers and no others. None: its user does not know it, which its length can't be, nor what its colors and its supply
     depend on. The values are those of adjust() and feed(), a chip of power.CHIPS and one of ORDERS. All stays on this computer: none is sent to the light."""
-    asks, said = _asks(entry), {key: value for key, value in (("volts", volts), ("amps", amps), ("watts", watts), ("plug", plug)) if value is not None}
+    asks, said = _asks(entry), {key: value for key, value in (("volts", volts), ("amps", amps), ("watts", watts), ("plug", plug), ("sure", sure)) if value is not None}
     if light.place(entry).kind != "strip":
         raise ValueError("Only a strip has to be set up")
     if length is None:
@@ -274,9 +275,9 @@ def _size(entry, length, density, spacing):
         entry["zone"] = _chips(entry["length"], entry["spacing"])
 
 
-def feed(id, volts=None, amps=None, watts=None, plug=None):
-    """What feeds a strip, see power.py: all four answers at once, and None for one that the user does not know."""
-    entry, said = _entry(id), {key: value for key, value in (("volts", volts), ("amps", amps), ("watts", watts), ("plug", plug)) if value is not None}
+def feed(id, volts=None, amps=None, watts=None, plug=None, sure=None):
+    """What feeds a strip, see power.py: all answers at once, and None for one that the user does not know."""
+    entry, said = _entry(id), {key: value for key, value in (("volts", volts), ("amps", amps), ("watts", watts), ("plug", plug), ("sure", sure)) if value is not None}
     store.put(_fed(entry, said))
     return lights()
 
@@ -289,7 +290,7 @@ def _fed(entry, said):
         raise ValueError("Enter 5, 12 or 24 V, 0.1 to 100 A and 0.5 to 100 W per metre")
     if wrong := power.clash(entry.get("chipset"), said.get("volts")):
         raise ValueError(wrong)
-    return {**{key: value for key, value in entry.items() if key not in ("volts", "amps", "watts", "plug")}, **said}
+    return {**{key: value for key, value in entry.items() if key not in power.ANSWERS}, **said}
 
 
 def play(id, effect=None, speed=5, brightness=255):

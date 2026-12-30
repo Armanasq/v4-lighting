@@ -16,13 +16,13 @@ import logging
 
 from . import banlanx, homeassistant, hue, pixels, store, wled
 from . import elgato, elk, govee, kasa, lifx, magichome, nanoleaf, sp6xx, twinkly, wiz, yeelight
-from ..power import ASKS
+from ..power import ANSWERS
 from .light import _known
 
 FAMILIES = {"banlanx": banlanx, "wled": wled, "hue": hue, "homeassistant": homeassistant, "pixels": pixels,
             "wiz": wiz, "magichome": magichome, "sp6xx": sp6xx, "elk": elk, "govee": govee, "lifx": lifx, "nanoleaf": nanoleaf, "twinkly": twinkly,
             "yeelight": yeelight, "kasa": kasa, "elgato": elgato}
-CHANGES = dict.fromkeys(("own", "near", "chipset", *ASKS, "plug"))  # what can be another one while a light goes on
+CHANGES = dict.fromkeys(("own", "near", "chipset", *ANSWERS))  # what can be another one while a light goes on
 _running = {}   # id -> its Light
 _seen = [None, []]  # stamp of the files, entries
 

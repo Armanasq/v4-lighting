@@ -94,7 +94,7 @@ class Plan:
             self._around()
         elif key == "wall_color" and re.fullmatch("#[0-9a-fA-F]{6}", text):
             self.wall_color = int(text[1:], 16)
-        elif key in ("volts", "amps", "watts", "plug"):
+        elif key in power.ANSWERS:
             self.supply = self.bridge.fed(self.supply, key, text)
         elif key == "name":
             self.name = desk.tidy_name(text) or self.one["name"]
@@ -175,19 +175,14 @@ class Plan:
         said = {"length": round(self.length), "density": density and round(density), "spacing": self.spacing(), "chipset": self.chipset, "order": self.order if self.order != "RGB" else None, **self.supply}
         return {key: value for key, value in said.items() if value is not None}
 
-    def white(self):
-        """What full white takes and how much of it the supply allows, by the same rule that dims the strip. "" as long as something for it is missing."""
-        volts, amps, spacing, density = self.supply.get("volts"), self.supply.get("amps"), self.spacing(), self.density()
+    def fed(self):
+        """What feeds it as far as it is known, by the same rule that dims the strip, or None as long as something for it is missing."""
+        volts, spacing, density = self.supply.get("volts"), self.spacing(), self.density()
         zone = "leds" in self.one["asks"]
         count = (density and self.length and self.length * density / 1000 if volts == 5 else spacing and self.length and self.length / spacing) if zone else self.one.get("count")
-        if not (volts and amps and count) or power.clash(self.chipset, volts):
-            return ""
-        its = power.Supply({**self.supply, "length": self.length or 0}, round(count), power.STRIP)
-        full, share = its.draws(b"\xff" * 3), its.fits(b"\xff" * 3) / 255
-        text = f"Full white takes about {plain(full / 1000, 1)} A" + (f", as each LED counts with {3 * power.COLOR} mA" if volts == 5 else "") + "."
-        if share == 1:
-            return text + " The supply can give that."
-        return text + f" {plain(its.may / 1000, 1)} A are allowed, " + ("which the small plug can carry" if its.plugged else f"{power.SHARE * 100:.0f} % of its label") + f", so white shows at {share * 100:.0f} %. Other colors are rarely dimmed."
+        if not volts or not count or power.clash(self.chipset, volts):
+            return None
+        return power.Supply({**self.supply, "length": self.length or 0, "density": density if zone else None, "chipset": self.chipset}, round(count), power.STRIP)
 
     def laid(self, now):
         """(the strip, its entry on the desk `now`) as it was said to lie, or None if that comes later or not enough is known."""
@@ -249,7 +244,7 @@ class Plan:
         spacing, density, line = self.spacing(), self.density(), []
         sums = [f"{self.length * density / 1000:.0f} LEDs" if self.per == "metre" else f"{density:.0f} LEDs per metre"] if self.length and density else []
         sums += [f"{self.length / spacing:.0f} chips"] if self.length and spacing else []
-        doubt = self.doubt()
+        doubt, fed = self.doubt(), self.fed()
         laid, edge, back = self.laid(now), self.lies in desk.EDGES, self.lies == "screen"
         if laid and back:  # from the front
             line = [[x, -z] for x, _, z in segments.behind(laid[1]["screen"])["points"]]
@@ -268,11 +263,11 @@ class Plan:
                 "leds": plain(self.leds, 1) if self.leds else "", "per": self.per, "chip": "" if not self.chip else measure(self.chip, unit) if self.unit == "size" else plain(self.chip, 0), "in": self.unit,
                 "sums": ", ".join(sums), "doubt": {"text": doubt[0], "length": f"{measure(doubt[1], unit)} {unit}", "say": f"{doubt[1] / 1000:.2f} m"} if doubt else {}, "chipset": self.chipset or UNKNOWN, "chipsets": [*power.CHIPS, UNKNOWN],
                 "chipSays": "" if not chip else f"Made for {' or '.join(map(str, sorted(chip[0])))} V" + (". More than that destroys it" if len(chip[0]) == 1 else ", so look at the label of the strip"),
-                "clash": power.clash(self.chipset, self.supply.get("volts")), "white": self.white(),
+                "clash": power.clash(self.chipset, self.supply.get("volts")), "white": fed.tells() if fed else "",
                 "order": self.order, "seen": self.seen or "Choose what you saw", "orders": list(ORDERS), "tests": not (self.strip and self.new),
                 "orderSays": f"The controller says {told}" + (f", the data sheet of a {self.chipset} {chip[2]}. What you see decides." if chip and chip[2] else ".") if told else "",
                 "feeds": {} if "supply" not in one["asks"] else {**{key: f"{self.supply[key]:g}" if key in self.supply else "" for key in power.ASKS},
-                                                                 "plug": {True: "yes", False: "no"}.get(self.supply.get("plug"), ""), "length": self.length or 0, "strip": True},
+                                                                 "plug": {True: "yes", False: "no"}.get(self.supply.get("plug"), ""), "length": self.length or 0, "strip": True, **self.bridge.follows(fed.tells() if fed else "", fed.odd if fed else (), self.supply)},
                 "lies": "?" if self.lies is None else self.lies, "places": [{"name": key, "label": label} for key, label in LIES.items() if key != "keep" or lying(data, self.id)],
                 "edge": edge, "behind": back, "screen": plain(math.hypot(wide, high) / 25.4, 1) if wide else "", "guessed": self.guessed,
                 "monitors": [label for label, _ in monitors(data)], "monitor": next((label for label, one in monitors(data) if one == self.behind), "Another one"),
