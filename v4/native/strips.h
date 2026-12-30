@@ -293,19 +293,47 @@ static struct rgb typed(const struct frame *f, const struct spot *k)
     return pile(f, k, b->round, b->shown, 2 * b->feast / FEAST, 1);
 }
 
+/* What waits goes down for so many seconds. Worked out exactly, so that it is the same at any number of pictures a second. */
+static void lower(struct built *b, double step)
+{
+    const double pace = OFTEN / 9, soft = .1, near = 2e-4;  /* 9 blocks are the most */
+    while (step > 0) {
+        const double left = fmin(b->due, 1) - b->shown;
+        double take = step;
+        if (b->shown > 1 - 1e-9) {
+            take = fmin(step, FEAST - b->feast);
+            if ((b->feast += take) > FEAST - 1e-9) {
+                b->due = clamp(b->due - 1, 0, 1);  /* what was typed in the meantime counts, but never more than one full strip */
+                b->shown = b->feast = 0;
+                b->round++;
+            }
+        } else if (left < 1e-12) {
+            return;
+        } else if (left > pace * soft + 1e-9) {
+            take = fmin(step, left / pace - soft);
+            b->shown += pace * take;
+        } else if (step < soft * log(left / near)) {
+            b->shown += left * (1 - exp(-step / soft));
+        } else {
+            take = fmax(0, soft * log(left / near));
+            b->shown = fmin(b->due, 1);
+        }
+        step -= take;
+    }
+}
+
 static void build_on(struct v4e *e, double step)
 {
     struct built *b = &e->built;
-    b->due += (double)(e->touch_total - b->counted) / e->look.value[V4E_PRESSES];
-    b->counted = e->touch_total;
-    if (b->shown >= 1 && (b->feast += step) >= FEAST) {
-        b->due = clamp(b->due - 1, 0, 1);  /* what was typed in the meantime counts, but never more than one full strip */
-        b->shown = b->feast = 0;
-        b->round++;
-    } else if (b->shown < 1) {
-        const double left = fmin(b->due, 1) - b->shown, now = b->shown + fmin(left * (1 - exp(-step / .1)), step * OFTEN / 9);  /* 9 blocks are the most */
-        b->shown = left < 2e-4 ? fmin(b->due, 1) : now;
+    double now = e->clock - step;
+    for (uint64_t i = e->touch_total - b->counted < TOUCHES ? e->touch_total - b->counted : TOUCHES; i; i--) {  /* each key at its own moment */
+        const double at = clamp(e->touch[(e->touch_next + TOUCHES - (int)i) % TOUCHES].clock, now, e->clock);
+        lower(b, at - now);
+        b->due += 1 / e->look.value[V4E_PRESSES];
+        now = at;
     }
+    b->counted = e->touch_total;
+    lower(b, e->clock - now);
 }
 
 /* A snake that finds its food on the way, grows with every bite, and after the last one gets short again. */

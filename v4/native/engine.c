@@ -2458,6 +2458,8 @@ static void take_look(struct v4e *e, const struct v4e_look *asked)
         for (int i = 0; i < TOUCHES; i++)
             if (e->touch[i].landed)  /* a press that came with the new look counts for it */
                 e->touch[i] = (struct touch){0};
+            else if (e->touch[i].id)
+                e->built.counted--;
         memset(&e->water, 0, offsetof(struct water, source));
         memset(e->water.source, 0, sizeof e->water.source);
         memset(e->water.height, 0, sizeof e->water.height);

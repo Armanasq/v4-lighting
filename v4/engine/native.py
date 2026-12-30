@@ -379,11 +379,10 @@ class Engine:
                 self.ways[device.id] = [(*point, 0.) for point in around.get(device.id, ())] or self.points[device.id][0]
             boxes.append(_Device(*near((place.x, place.y, *size)), place.angle,
                                  early.get(device.id, 0.), smooth.get(device.id, 0.), brightness.get(device.id, 1.)))
-            way = iter(path.ways if path else ())
+            more, way = around.get(device.id, ()), iter(path.ways if path else ())
             for led, where in lights:
                 zone = NODE if device.id == scene.NET else zones.get((led.row, led.column), 2 if zones and led.row == 0 else -5 if zones else 6 + numbers.get(device.id.removesuffix(scene.ONE), number))
-                more = around.get(device.id, ())
-                ways += [*(next(way, -1.) for _ in where), *[-1.] * len(more)]  # below 0: on no way
+                ways += [next(way, -1.) for _ in (*where, *more)]  # below 0: on no way
                 leds.append(_Led(number, led.row, led.column, zone, len(points) // 2, len(where), len(more)))
                 for point in (*where, *more):
                     points.extend(point[-2:])

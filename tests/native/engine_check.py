@@ -513,7 +513,8 @@ def first():
                 for i in range(30 * change):
                     engine.render({"pattern": "glow"}, 100 + i / 60)
             pressed.touch(0, 0, 100.5)
-            if not any(pressed.render({"pattern": name}, 100.5 + i / 60) != quiet.render({"pattern": name}, 100.5 + i / 60) for i in range(60)):
+            look = {"pattern": name, "presses": 20}  # with 200 keys for a full strip, as "typed" comes, one key moves its light by less than a key's width
+            if not any(pressed.render(look, 100.5 + i / 60) != quiet.render(look, 100.5 + i / 60) for i in range(60)):
                 lost[change].append(name)
     yield not lost[0], f"a touch before the first frame shows {lost[0] or ''}"
     yield not lost[1], f"a touch together with a new look shows {lost[1] or ''}"
