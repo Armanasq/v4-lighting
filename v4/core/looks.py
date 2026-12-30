@@ -287,10 +287,15 @@ def clean(raw, known=None):
     problems += damaged
     data["rooms"], damaged = room.clean(raw.get("rooms"), data["desk"])
     problems += damaged
+    own, damaged = desk.clean_places(raw.get("places"))
+    problems += damaged
+    data.pop("places", None)
+    if own:
+        data["places"] = own
     room.walled(data)
     room.follow(data)
     if data["version"] <= VERSION:  # version 0.1.0 drops these ways of a strip, so it must not save a file that has one. See store.NEWER
-        data["version"] = 2 if any(entry.keys() & {"segments", "screen"} or "faces" in entry.get("run", {}) for now in data["desk"]["arrangements"].values() for entry in now["devices"]) else 1
+        data["version"] = 2 if own or any(entry.keys() & {"segments", "screen"} or "faces" in entry.get("run", {}) for now in data["desk"]["arrangements"].values() for entry in now["devices"]) else 1
     showing = raw.get("showing", {})
     if not isinstance(showing, dict) or not _finite(showing):
         problems.append("showing")
@@ -303,7 +308,7 @@ def clean(raw, known=None):
     if not look and "look" in showing:
         problems.append("showing.look")
     data["showing"]["look"] = (look or data["looks"][0])["name"]
-    known = {"version", "revision", "looks", "groups", "regions", "mesh", "devices", "rules", "app", "change", "desk", "rooms", "showing"}
+    known = {"version", "revision", "looks", "groups", "regions", "mesh", "devices", "rules", "app", "change", "desk", "rooms", "places", "showing"}
     for key in raw.keys() - known:
         if not _finite(raw[key]):
             problems.append(key)

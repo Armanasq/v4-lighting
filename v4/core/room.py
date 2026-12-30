@@ -26,7 +26,7 @@ where the desk arrangement has it. "aim" is where it shines, one of AIMS. A "wal
 import math
 from dataclasses import dataclass
 
-from . import desk, scene, segments
+from . import desk, places, scene, segments
 from .desk import AIMS, bounded, number, tidy_name
 from .furniture import HANGS, KINDS, ROOM, TALL
 
@@ -433,13 +433,16 @@ def walled(data):
             continue
         done.add(thing["desk"])
         arrangement, (x, y, _, angle) = arrangements[thing["desk"]], at[thing["id"]]
-        if "room" not in arrangement and not any(e.get("run", {}).get("edge") == "room" for e in arrangement["devices"]):
-            continue
-        square = round(angle / 90) * 90
-        corners = [turned(a * room["width"] / 2 - x, b * room["depth"] / 2 - y, -square) for a, b in ((-1, -1), (1, 1))]
-        arrangement["room"] = [round(end(axis), 2) for end in (min, max) for axis in zip(*corners)]
-        if angle != square:
-            arrangement["turn"] = round(square - angle, 2)
+        if "room" in arrangement or any(e.get("run", {}).get("edge") == "room" or "in" in e for e in arrangement["devices"]):
+            _walls(arrangement, room, x, y, angle)
+
+
+def _walls(arrangement, room, x, y, angle):
+    square = round(angle / 90) * 90
+    corners = [turned(a * room["width"] / 2 - x, b * room["depth"] / 2 - y, -square) for a, b in ((-1, -1), (1, 1))]
+    arrangement["room"] = [round(end(axis), 2) for end in (min, max) for axis in zip(*corners)]
+    if angle != square:
+        arrangement["turn"] = round(square - angle, 2)
 
 
 def screens(data):
@@ -460,8 +463,22 @@ def _back(room, thing, at):
 
 def follow(data):
     """Bring each strip that belongs to a screen of the room now in use behind it, wherever it is now. One that somebody has moved on
-    its own since then ("at" says where it was put) does not belong to it any more."""
+    its own since then ("at" says where it was put) does not belong to it any more. A strip at a ready-made place goes where that is now, and one
+    that somebody laid in the room stays there when the desk moves."""
     at, found = desk_at(data), {one["on"]: one for one in screens(data)}
+    for entry in data["desk"]["arrangements"][data["desk"]["current"]]["devices"]:
+        if "place" in entry:
+            if any(abs(a - entry[key]) > .06 for a, key in zip(entry["at"], ("x", "y", "angle"))):  # moved by hand
+                del entry["place"], entry["at"]
+            elif at or places.KINDS[entry["place"]["kind"]].frame == "desk":
+                lay(data, entry, entry["place"])
+        if at and "in" in entry and entry["in"] != list(at):
+            (x, y, z, angle), entry["in"] = entry["in"], list(at)
+            a, b = turned(entry["x"], entry["y"], angle)
+            a, b = turned(x + a - at[0], y + b - at[1], -at[3])
+            entry.update(x=round(a, 2), y=round(b, 2), angle=round(entry["angle"] + angle - at[3], 2) % 360)
+            for point in (point for part in entry["segments"] for point in part["points"] if len(point) == 3):
+                point[2] = round(point[2] + z - at[2], 2)
     for entry in data["desk"]["arrangements"][data["desk"]["current"]]["devices"] if at else ():
         screen = entry.get("screen", {})
         if screen.get("on") not in found:
@@ -474,10 +491,70 @@ def follow(data):
         screen.update(size=one["size"], z=one["z"], at=[one["x"], one["y"], one["angle"]])
 
 
+def _place(room, place):
+    """The answers for a ready-made place, with those that a thing of the room gives, and where its frame is: (x, y, z, angle) in the room."""
+    size, kind = (room["width"], room["depth"], room["height"]), places.KINDS[place["kind"]]
+    if kind.frame == "room":
+        return places.answers(place, size), (0, 0, 0, 0)
+    thing = next((t for t in room["things"] if t["id"] == place.get("of") and t["kind"] in kind.things), None)
+    if not thing:
+        said = places.answers(place, size)
+        half = size[said["wall"] in ("back", "front")] / 2
+        return said, (*turned(said.get("across", 0), -half, WALLS[said["wall"]]), said.get("up", 0), WALLS[said["wall"]])
+    (wide, deep, high), (x, y, z, angle) = thing["size"], world(room)[thing["id"]]
+    told = {"wide": wide, "deep": deep, "high": high}
+    if thing["kind"] == "shelf":  # its boards as furniture.py draws them
+        board = thing["details"]["board"]
+        count = max(1, round((high - board) / thing["details"]["gap"]))
+        told = {"wide": wide - 2 * board, "deep": deep, "boards": count, "first": (high - board) / count, "gap": (high - board) / count}
+    a, b = turned(0, -deep / 2, angle)
+    return places.answers({**place, **{ask.key: told[ask.key] for ask in kind.asks if ask.key in told}}, size), (x + a, y + b, z, angle)
+
+
+def answered(data, place):
+    """All answers for a ready-made place as it is now, and the room that they are about: that in use, or a usual one while there is none."""
+    room = now(data) or starter(data["desk"])
+    if places.KINDS[place["kind"]].frame == "desk":
+        size = (*desk.size(data["desk"]), 0)
+        return places.answers(place, size), size
+    return _place(room, place)[0], (room["width"], room["depth"], room["height"])
+
+
+def lay(data, entry, place):
+    """Lay a strip at a ready-made place, see places.py. `entry` is its one in the desk arrangement in use, and `place` what is said about the place. Its
+    typed length stays: desk.fits() says if it is another one than that of the way. Without a room a usual one is assumed, until there is one."""
+    room, desks, typed = now(data) or starter(data["desk"]), data["desk"], entry.get("length")
+    if places.KINDS[place["kind"]].frame == "desk":
+        said, size = answered(data, place)
+        entry.pop("in", None)
+        entry["angle"], laid = 0, [{"points": points, "on": on} for points, on in places.pieces(said, size)]
+    else:
+        said, (x, y, z, angle) = _place(room, place)
+        (left, back, top, turn), laid = _stands(room, desks) or _stands(starter(desks), desks), []
+        ends = [(places.OFF - side / 2, side / 2 - places.OFF) for side in (room["width"], room["depth"])] + [(0, room["height"])]
+        for points, aim in places.pieces(said, (room["width"], room["depth"], room["height"])):
+            found = []
+            for a, b, c in points:
+                a, b = turned(a, b, angle)
+                a, b, c = (min(max(at, low), high) for at, (low, high) in zip((x + a, y + b, z + c), ends))
+                found.append([*turned(a - left, b - back, -turn), c - top])
+            laid.append({"points": found, "on": "free", "aim": aim})
+        entry.update({"angle": round(angle - turn, 2) % 360, "in": [left, back, top, turn]})
+        arrangement = desks["arrangements"][desks["current"]]
+        if "room" not in arrangement:
+            _walls(arrangement, room, left, back, turn)
+    desk.part(entry, laid)
+    entry.pop("length")
+    entry.update({"place": dict(place), "at": [entry["x"], entry["y"], entry["angle"]], **({"length": typed} if typed else {})})
+
+
 def desk_at(data):
     """(x, y, z, angle) of the middle of the top of the desk in use, in the room now in use, or None."""
-    room = now(data)
-    board = room and next((t for t in room["things"] if t["kind"] == "desk" and t["desk"] == data["desk"]["current"]), None)
+    return _stands(now(data), data["desk"])
+
+
+def _stands(room, desks):
+    board = room and next((t for t in room["things"] if t["kind"] == "desk" and t["desk"] == desks["current"]), None)
     if not board:
         return None
     x, y, z, angle = world(room)[board["id"]]

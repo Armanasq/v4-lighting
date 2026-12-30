@@ -88,30 +88,31 @@ def said(segment):
     return round(long(segment) * segment["density"] / 1000) if "density" in segment else segment.get("lights")
 
 
-def bounds(device, parts):
+def bounds(device, parts, length=None):
     """Where each segment begins on the data line, counted in lights of the device, and where the last one ends: 22 lights, then 20 are
-    [0, 22, 42]. A light is on the one where its middle is. If the last is not the number of lights, what the user said does not fit them."""
+    [0, 22, 42]. A light is on the one where its middle is. If the last is not the number of lights, what the user said does not fit them. `length`: that of
+    the strip in mm, if it is known. Where nobody said how many lights are where, a strip that is shorter than the way ends before its end then."""
     count, own, longs = len(device.leds), [said(part) for part in parts], [long(part) for part in parts]
+    stretch = sum(longs) / length if length and own.count(None) == len(own) else 1
     if count == 1 or device.together:  # one color for all: the numbers of the user are those of the chips, which nobody else counts
         weights = longs if None in own or not sum(own) else own
-        return [0, *(at * count / (sum(weights) or 1) for at in accumulate(weights))]
+        return [0, *(at * count / (sum(weights) or 1) * stretch for at in accumulate(weights))]
     left, rest = max(0, count - sum(n for n in own if n is not None)), sum(l for l, n in zip(longs, own) if n is None)
-    return [0, *accumulate(n if n is not None else left * l / rest if rest else 0 for l, n in zip(longs, own))]
+    return [0, *accumulate(n if n is not None else left * l / rest * stretch if rest else 0 for l, n in zip(longs, own))]
 
 
-def numbers(device, parts):
+def numbers(device, parts, length=None):
     """[(first light, the one after the last)] of each segment."""
-    return [tuple(min(len(device.leds), math.ceil(round(at - .5, 6))) for at in ends) for ends in pairwise(bounds(device, parts))]
+    return [tuple(min(len(device.leds), math.ceil(round(at - .5, 6))) for at in ends) for ends in pairwise(bounds(device, parts, length))]
 
 
 def lights(device, parts, board=BOARD, length=None):
     """[(its segment, ((x, y, z), ...)) for each light of the device], as the points of the segments are. What the segments leave over is at
-    the end of the last one, like what hangs off the end of a strip in one piece. `length`: that of the strip, where it is not that of its way."""
-    ends, ways, count = [round(at, 6) for at in bounds(device, parts)], [line(part, board) for part in parts], len(device.leds)
-    stretch = length / (sum(map(long, parts)) or 1) if length else 1
+    the end of the last one, like what hangs off the end of a strip in one piece. `length`: that of the strip, see bounds()."""
+    ends, ways, count = [round(at, 6) for at in bounds(device, parts, length)], [line(part, board) for part in parts], len(device.leds)
 
     def place(point):
-        at = point[0] / device.width * count * stretch  # on the data line. Several points of one light are beside each other
+        at = point[0] / device.width * count  # on the data line. Several points of one light are beside each other
         k = next((k for k, end in enumerate(ends[1:]) if at < end), None)
         if k is None:
             return parts[-1], ways[-1][-1]

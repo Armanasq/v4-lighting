@@ -7,7 +7,7 @@ import copy
 import math
 from dataclasses import replace
 
-from . import scene, segments
+from . import places as spots, scene, segments
 
 GAP = 10     # mm left between a new device and its neighbors
 ROOM = 1000  # mm around the desk where things may stand too, unless the arrangement has a room of its own
@@ -22,7 +22,7 @@ AIMS = "up", "down", "front", "back", "all"         # and where it shines, "aim"
 # A new desk: the usual size for office work under EN 527-1, mm. Read in other publications, not in the standard itself.
 USUAL = 1600, 800
 UNITS = {"cm": 10, "mm": 1, "in": 25.4}  # that sizes are shown and typed in, in mm; everything saved is in mm
-MOST = {"arrangements": 50, "devices": 100, "bends": 120}  # a strip of 20 m around the smallest desk has 113
+MOST = {"arrangements": 50, "devices": 100, "places": 50, "bends": 120}  # a strip of 20 m around the smallest desk has 113
 CORNERS = "back left", "back right", "front right", "front left"  # of the desk or of the walls, clockwise as seen from above
 EDGES = "desk", "under", "room"  # outside the edge of the desk, below the desk, inside the walls
 DEFAULT = {"unit": "cm", "snap": True, "current": "My desk",
@@ -47,6 +47,10 @@ def tidy_bends(bends, length):
     """Bends in order, without those past the end or twice at one place."""
     found = {round(abs(b), 2): round(b, 2) for b in bends if .01 <= abs(b) < length}
     return [found[at] for at in sorted(found)][:MOST["bends"]]
+
+
+def _numbers(value, count):
+    return isinstance(value, list) and len(value) == count and all(map(number, value))
 
 
 def _segment(raw):
@@ -80,7 +84,7 @@ def _screen(raw):
     if "on" in given:
         if isinstance(given["on"], str) and 0 < len(given["on"]) <= 100:
             found["on"] = given["on"]
-            if isinstance(given.get("at"), list) and len(given["at"]) == 3 and all(map(number, given["at"])):
+            if _numbers(given.get("at"), 3):
                 found["at"] = list(given["at"])
         else:
             fine = False
@@ -141,8 +145,20 @@ def _entry(raw, limits, found):
         screen, good = _screen(raw["screen"])
         fine = fine and good and "segments" not in entry
         entry["screen"] = screen
+    for key, count in (("in", 4), ("at", 3)):  # see room.lay()
+        if raw.get(key) is not None:
+            fine = fine and _numbers(raw[key], count)
+            if _numbers(raw[key], count) and "segments" in entry:
+                entry[key] = list(raw[key])
+    if raw.get("place") is not None:
+        place, good = spots.clean(raw["place"])
+        fine = fine and good and "at" in entry
+        if place and "at" in entry:
+            entry["place"] = place
+    if "place" not in entry:
+        entry.pop("at", None)
     if "screen" in entry or "segments" in entry:  # these say all of its way
-        entry = {key: value for key, value in entry.items() if key not in ("run", "bends", "laid", "hangs") and not (key == "segments" and "screen" in entry)}
+        entry = {key: value for key, value in entry.items() if key not in (("run", "bends", "laid", "hangs", "segments", "place", "at", "in") if "screen" in entry else ("run", "bends", "laid", "hangs"))}
     return entry, fine
 
 
@@ -219,6 +235,22 @@ def clean(raw):
             data[key] = usual
     data["current"] = tidy_name(data["current"])
     return data, problems
+
+
+def clean_places(raw):
+    """The places for a strip that the user made: {name: what way_of() gives}, and what was dropped. Never raises."""
+    if not isinstance(raw, dict):
+        return {}, [] if raw is None else ["places"]
+    found, problems = {}, []
+    for key, value in raw.items():
+        name = tidy_name(key)
+        entry, fine = _entry({"on": True, **value, "id": "place"}, (-FAR, -FAR, FAR, FAR), {}) or (None, False) if isinstance(value, dict) else (None, False)
+        if name and entry and name not in found and len(found) < MOST["places"]:
+            found[name] = {key: value for key, value in entry.items() if key not in ("id", "on")}
+            problems += [] if fine else ["places." + name]
+        else:
+            problems.append("places." + (name or "?"))
+    return found, problems
 
 
 # What the service needs
@@ -344,7 +376,7 @@ def raised(device, entry, board=segments.BOARD):
     if device.kind != "strip":
         return None
     if parts(entry):
-        found = segments.lights(device, parts(entry), board, entry.get("length") if entry.get("screen") else None)
+        found = segments.lights(device, parts(entry), board, entry.get("length"))
         return [(part.get("aim", segments.AIMS[part["on"]]), where) for part, where in found]
     run = entry.get("run") or {}
     if not run.get("faces") or run["at"] != _where(entry):  # moved by hand it lies free
@@ -741,6 +773,10 @@ def reorder(now, device, entry, row, to):
 
 # In several segments or behind a screen, see segments.py
 
+# What an entry says about its way. "place" is the ready-made one that it is, see places.py, "at" the [x, y, angle] that this gave, and "in" the
+# [x, y, z, angle] of the desk in the room when it was laid: it is in the room and not on the desk, so room.follow() keeps it there.
+WAY = "run", "bends", "laid", "hangs", "segments", "screen", "place", "at", "in"
+
 def parted(now, device, entry):
     """The segments of a strip, with their points as seen from the middle of the desk. One in one piece is divided at its corners,
     and its lights stay where they are: each side of the desk that it runs along is another surface."""
@@ -763,7 +799,7 @@ def _out(entry, point):
 def part(entry, laid):
     """Lay a strip in these segments, with points as parted() gives them. Its angle stays, its place is the middle of the box around them, and its
     length is that of all of them together. None: it is in one piece again, straight and as long, and still has to be laid somewhere."""
-    for key in ("run", "bends", "laid", "hangs", "segments", "screen"):
+    for key in WAY[:-1] if laid else WAY:  # it stays in the room where it is
         entry.pop(key, None)
     if not laid:
         return
@@ -794,24 +830,53 @@ def behind_screen(now, device, inches=27, shape=(16, 9), size=None, x=0, y=None,
     return {"x": x, "y": round(-now["depth"] / 2 + 100, 2) if y is None else y, "angle": angle, "screen": _screen(screen)[0], **({"length": bounded(length, LENGTHS)} if length else {})}
 
 
+def way_of(entry):
+    """How a strip lies, to lay another one the same way with take_place()."""
+    return copy.deepcopy({key: entry[key] for key in ("x", "y", "angle", "length", *WAY) if key in entry})
+
+
+def take_place(now, device, entry, values):
+    """Lay a strip like the one that way_of() was asked about. Its own typed length stays. How many lights are on a segment holds only for a strip with as many."""
+    values, typed = copy.deepcopy(values), entry.get("length")
+    count = sum(part.get("lights", 0) for part in values.get("segments", ()))
+    for part in values.get("segments", ()) if count > len(device.leds) else ():
+        part.pop("lights", None)
+    take_way(entry, values)
+    if typed and "screen" not in values:
+        entry["length"] = typed
+    elif parts(entry):
+        entry.pop("length", None)
+    if "run" in entry:
+        _lay(now, device, entry)
+
+
 def measured(entry):
     """How long a strip is, as far as its entry says: as typed, or behind a screen the way around that. Else None."""
-    return entry.get("length") or (around_screen(entry)["way"] if "screen" in entry else None)
+    return entry.get("length") or (fits(entry)["way"] if parts(entry) else None)
+
+
+def fits(entry):
+    """How long the way of a strip in segments or behind a screen is, and whether it fits: {"way": mm, "off": how many mm the way is longer than the typed
+    length, "end": where its last mm is, (x, y, z) as in segments.line()}. A strip that is longer has the rest at its end."""
+    ways = [segments.line(part) for part in parts(entry)]
+    long = [sum(math.dist(a, b) for a, b in zip(way, way[1:])) for way in ways]
+    whole = sum(long)
+    left, k = min(entry.get("length", whole), whole), 0
+    while k < len(ways) - 1 and left > long[k]:
+        left, k = left - long[k], k + 1
+    return {"way": round(whole, 2), "off": round(whole - entry.get("length", whole), 2), "end": tuple(round(at, 2) for at in segments.along(ways[k], left / long[k] if long[k] else 1))}
 
 
 def around_screen(entry):
-    """How a strip behind a screen fits there: {"way": mm along its edges, "off": how many mm the way is longer than the typed length, "end": where
-    its last mm is, (mm right of the middle of the screen, mm above the desk)}. A strip that is longer has the rest at its end."""
-    path = segments.behind(entry["screen"])["points"]
-    way = sum(math.dist(a, b) for a, b in zip(path, path[1:]))
-    x, _, z = segments.along(path, entry.get("length", way) / way)
-    return {"way": round(way, 2), "off": round(way - entry.get("length", way), 2), "end": (round(x, 2), round(z, 2))}
+    """fits() of a strip behind a screen, with "end" as (mm right of the middle of the screen, mm above the desk)."""
+    found = fits(entry)
+    return {**found, "end": found["end"][::2]}
 
 
 def take_way(entry, values):
     """Give an entry another way, as behind_screen() and along() give it. What it said about the old one goes. Its typed
     length stays, but not behind a screen, whose size says how long the way is."""
-    for key in ("run", "bends", "laid", "hangs", "segments", "screen", *(["length"] if "screen" in values else [])):
+    for key in (*WAY, *(["length"] if "screen" in values else [])):
         entry.pop(key, None)
     entry.update(values)
 
