@@ -64,6 +64,7 @@ Rectangle {
         id: taker
         property var then: null
         property Item from: null
+        onFromChanged: if (!from) then = null   // its page was left with the keyboard: there is nothing to color any more
         onThenChanged: if (!then && from) { from.forceActiveFocus(Qt.TabFocusReason); from = null }
         property real x_
         property real y_
