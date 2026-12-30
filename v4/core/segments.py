@@ -28,7 +28,7 @@ MOST = {"segments": 40, "points": 60, "lights": 5000, "density": 1000}
 CORNERS = "bottom left", "top left", "top right", "bottom right"  # of a screen, clockwise for who sits in front of it
 SCREEN = tuple(round(side, 1) for side in screen(27))  # mm: the usual one, 27 inches and 16:9
 SCREENS = 50, 5000
-WALL, WALLS, WHITE = 150, (10, 3000), 0xFFFFFF  # mm from a strip behind a screen to the wall that it lights, where nobody said, its limits, and the color of that wall
+WALL, WALLS, WHITE = 150, (10, 1000), 0xFFFFFF  # mm from a strip behind a screen to the wall that it lights, where nobody said, its limits, and the color of that wall
 
 
 def height(on, board=BOARD):
