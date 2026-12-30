@@ -124,9 +124,11 @@ def step():
     return 0
 
 
-service.step, service.ready, service.recover = step, False, recovered.append
-loop.time = types.SimpleNamespace(monotonic=lambda: 0., sleep=lambda seconds: None)
+service.step, service.ready, service.recover, service.changed_at = step, False, recovered.append, 0.
+waited = []
+loop.time = types.SimpleNamespace(monotonic=lambda: 0., sleep=waited.append)
 service.loop()
 assert len(steps) == loop.FAILING + 2 and len(recovered) == 1, (len(steps), recovered)
+assert waited[:3] == [.2, .4, .8], waited  # longer each time, and no news cuts it short
 
 print("PASS reliability")

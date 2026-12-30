@@ -653,7 +653,7 @@ class Service:
                     watched = start
                     faulthandler.dump_traceback_later(HANGING, exit=True, file=dump)
                 pause = max(.001, pause - (time.monotonic() - start))
-                self.rest(pause, news) if .05 < pause <= REST else time.sleep(pause)
+                self.rest(pause, news) if not failures and .05 < pause <= REST else time.sleep(pause)  # after a fault it waits in full
             logging.info("Asked to end: %s", why or ("by the system" if ENDED else "no reason given"))
         finally:
             faulthandler.cancel_dump_traceback_later()
