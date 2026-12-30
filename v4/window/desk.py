@@ -64,6 +64,8 @@ class Desk(QObject):
         self.pressed, self.turned = 0., ((),)  # where the handle was taken; and of the last turn by keys ((step, revision), start, angle)
         self.known, self.now, self.all, self.told = {}, {}, [], {}
         self.loose = None, ""  # the drag that took a strip from its monitor or its place, and what is said about that
+        self.said = None  # what `one` gives until the next change: a page asks for it hundreds of times
+        self.changed.connect(self._forget)  # first, before anything of the window hears of it
         bridge.changed.connect(self._refresh)
         bridge.ticked.connect(self._carry)
         bridge.lamps.changed.connect(self.changed)
@@ -185,6 +187,14 @@ class Desk(QObject):
     @Property("QVariantMap", notify=changed)
     def one(self):
         """What is chosen: the numbers of the last one, and what all of them show."""
+        if self.said is None:
+            self.said = self._one()
+        return self.said
+
+    def _forget(self):
+        self.said = None
+
+    def _one(self):
         if not self.chosen:
             return {"count": 0}
         members = [thing for id in self.chosen for thing in self.all if thing["id"] == id]
