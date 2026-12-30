@@ -204,7 +204,7 @@ class Bridge(QObject):
 
     def _blinks(self, devices, now):
         """Whether a device is only away for a moment, as while a light starts again with new settings. It stays chosen then."""
-        away = self.scene_now is not None and {d.id for d in self.live_devices} - {d["id"] for d in devices}
+        away = self.scene_now is not None and {d.id for d in self.there} - {d["id"] for d in devices}
         self.away = (self.away or now) if away else 0
         return away and now - self.away < AWAY
 
@@ -399,7 +399,7 @@ class Bridge(QObject):
             return found.name
         if device or listed:
             return (device or listed).name
-        return {**self._lit(), **self._left()}.get(id, {}).get("name") or id  # one that is away still has the name its driver gave
+        return {**self._lit(), **self._left()}.get(id, {}).get("name") or self.lamps.known.get(id, {}).get("name") or id  # one that is away still has the name its driver gave, and a new one that nobody has lit yet too
 
     def _described(self, id, found=None):
         """One device for the Gear page. `found` is what the system says about it, if it was found that way."""
@@ -988,9 +988,12 @@ class Bridge(QObject):
         self._edit(self.together(ids) + {"flow": " with the desk", "mirror": " mirroring the keyboard", "own": " on its own"}[mode], change)
 
     def start_apart(self, ids):
-        """A strip that was added beside one of the same name starts with a copy of the profile: two of them are for two places, each to be set by itself."""
+        """The first strip goes with the desk, as every other device. Another one that would share its profile with a strip starts with a copy: two of them
+        are for two places, each to be set by itself. Only what is saved counts, as the service may not have named the new one yet."""
         known, devices = self.lamps.known, self.store.data["devices"]
-        ids = [id for id in ids if id not in devices and known.get(id, {}).get("kind") == "strip" and self.reported(id) != known[id]["name"]]
+        strips = [*self.serial(), *(id for id, light in known.items() if light.get("kind") == "strip")]
+        together = [id for id in strips if self._entry(id)["mode"] != "own"]
+        ids = [id for id in ids if id not in devices and id in strips and together[0] != id]
 
         def change(data):
             for id in ids:

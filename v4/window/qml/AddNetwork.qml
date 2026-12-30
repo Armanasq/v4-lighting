@@ -38,12 +38,15 @@ Scroll {
             }
         }
         Item {
-            visible: root.net.added.length > 0; width: parent.width; height: added.height + 28
+            visible: root.net.added.length > 0 || root.net.removed !== ""; width: parent.width; height: added.height + 28
             Panel { anchors.fill: parent }
             Column {
                 id: added
                 x: 18; y: 14; width: parent.width - 36; spacing: 8
                 Txt { height: 26; size: 17; strong: true; text: "Added" }
+                Item { visible: root.net.removed !== ""; width: parent.width; height: 40
+                    Txt { height: 36; width: parent.width - back.width - 12; size: 14; color: T.muted; text: root.net.removed + " is removed"; Accessible.role: Accessible.StaticText; Accessible.name: text }
+                    Btn { id: back; anchors.right: parent.right; sign: "undo-2"; text: "Put it back"; hint: root.net.removed + " comes back as it was, with its length and its supply"; enabled: !root.net.busy; onClicked: A.putBack() } }
                 Repeater { model: root.net.added.length
                     Item { id: lamp; required property int index; property var one: root.net.added[index] || one; property bool sure: false; width: added.width; height: 44
                         Txt { width: parent.width - acts.width - 12; height: 24; strong: true; text: lamp.one.name }

@@ -79,9 +79,9 @@ class Lamps(QObject):
                                       if light["id"] not in before and light["family"] == gone["family"] and light["id"] in gone.get("ids", [light["id"]])]
             if "lights" in answer:
                 self.families = answer["families"]
-                if not self.questions:  # else the answer is older than what the user has just chosen
-                    self.known = {light["id"]: {**light, "effects": answer["families"][light["family"]]["effects"]} for light in answer["lights"]}
-                    self.changed.emit()
+                before = self.known if self.questions else {}  # then the answer is older than what the user has just chosen. Only what is new counts
+                self.known = {light["id"]: before.get(light["id"]) or {**light, "effects": answer["families"][light["family"]]["effects"]} for light in answer["lights"]}
+                self.changed.emit()
             if "error" in answer:
                 self.failed.emit(answer["error"])
             self.answered.emit(question, answer)

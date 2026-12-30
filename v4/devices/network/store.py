@@ -148,8 +148,8 @@ def stamp():
     return secrets.stamp(LIGHTS), secrets.stamp(KEYS)
 
 
-def put(entry):
-    """Add a light, or replace it where it was."""
+def put(entry, at=None):
+    """Add a light, or replace it where it was. `at`: a new one comes before the one that is there now."""
     entry = clean(entry)
     with ipc.held(LOCK):
         saved = lights()
@@ -157,7 +157,7 @@ def put(entry):
         if places:
             saved[places[0]] = entry
         else:
-            saved.append(entry)
+            saved.insert(len(saved) if at is None else at, entry)
         _save(saved)
 
 

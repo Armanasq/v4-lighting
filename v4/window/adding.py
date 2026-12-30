@@ -69,6 +69,7 @@ class Adding(QObject):
         self.ports, self.looked = None, (None, 0.)  # of catalog.serial(); for which strips it was read, and when
         self.unchosen, self.free = [], []  # the strips whose port has to be chosen again, by their place in the list, and which it could be
         self.busy, self.found, self.problem, self.form, self.offers = "", None, "", {}, []  # of the network, see net()
+        self.removed = None  # the light that was removed last: (name, what restore() of manage.py takes)
         self.question, self.forms = None, 0  # what is asked for just now, and how many forms were opened
         bridge.serial = lambda data=None: {self._id(one): one for one in self._strips(data)}
         bridge.lamps.answered.connect(self._answered)
@@ -113,10 +114,9 @@ class Adding(QObject):
                 continue
             unlit = more(c, "unlit", False)  # no light of it is set by this app, see base.Light
             lit, twins = held and not b.off and not unlit, sum(one.id == c.id and one.name == c.name for one in b.known)
-            place = int(id.partition("#")[2] or 1)  # 2 for the second of one model
             own, (warn, keeps) = untried(c), catalog.risk(c.family)
             result[id] = {
-                "id": id, "name": b.name(id) + f" ({place})" * (place > 1), "called": b.name(id), "twins": twins if own or b.trying(id) else 1, "sign": SIGNS.get(c.kind, "usb"),
+                "id": id, "name": b.name(id), "called": b.name(id), "twins": twins if own or b.trying(id) else 1, "sign": SIGNS.get(c.kind, "usb"),
                 "about": " · ".join(filter(None, ("" if c.kind == catalog.UNKNOWN or c.port in (catalog.CARD, catalog.MEMORY) else c.kind.capitalize(), c.port if c.port in catalog.APART else "USB"))),
                 "line": "Lit" + ". You are trying it" * b.trying(id) if lit else "You are trying it" if b.trying(id) else "Its driver was never tried" if own
                         else "Switched off" if b.switchable(id) and not b._switched_on(id) else "Stays off" if blocked(c) else "Not lit" if c.ways else "Can't be lit yet",
@@ -151,7 +151,7 @@ class Adding(QObject):
         """The page is opened. From now on the first device stays the open one, also when it is unplugged."""
         if self.chosen not in (*self.bridge.entries, "network", "serial"):
             self.chosen = ""
-        self.chosen = self.at
+        self.chosen, self.removed = self.at, None
         self.changed.emit()
 
     @Slot(str)
@@ -209,7 +209,8 @@ class Adding(QObject):
         lamps = self.bridge.lamps
         return {"busy": self.busy, "searched": self.found is not None, "found": self.found or [], "problem": self.problem, "form": self.form, "offers": self.offers,
                 "families": [{**one, "id": id} for id, one in lamps.families.items() if "address" in one["needs"]],
-                "added": [{"id": id, "name": one["name"], "kind": lamps.families.get(one["family"], {}).get("name", "")} for id, one in lamps.known.items()]}
+                "added": [{"id": id, "name": self.bridge.name(id), "strip": one.get("kind") == "strip", "kind": lamps.families.get(one["family"], {}).get("name", "")} for id, one in lamps.known.items()],
+                "removed": self.removed[0] if self.removed and self.removed[1] else ""}
 
     def _ask(self, busy, **question):
         if not self.busy:
@@ -231,15 +232,20 @@ class Adding(QObject):
         self.busy = ""
         if "found" in answer:
             self.found, self.problem = answer["found"], answer.get("problem", "")
+        elif question["do"] == "remove":
+            self.removed = (self.removed[0], answer.get("removed"))
+        elif question["do"] == "restore":
+            self.removed = self.removed if "error" in answer else None
         elif "choose" in answer:
             self.offers = [{"id": one["id"], "name": one["name"], "added": one["added"]} for one in answer["choose"]]
         elif "added" in answer:
             self.form, self.offers = {}, []
             self.found = [{**one, "added": one["added"] or (one["family"], one["address"]) == (question["family"], question["address"])} for one in self.found or []]
             new = answer["added"]
-            apart = self.bridge.start_apart([new] if isinstance(new, str) else new)
+            new = [new] if isinstance(new, str) else new
+            apart = self.bridge.start_apart(new)
             self.bridge.say("Added. Now it can be put on the desk or in the room." + (
-                f" It is called {self.bridge.name(apart[0])} and has a profile of its own, so that each can be set by itself." if len(apart) == 1 else ""), False)
+                f" It is called {self.bridge.name(new[0])} and " + ("has a profile of its own, so that each strip can be set by itself." if apart else "shows the profile of the desk, as your other devices do.") if len(new) == 1 else ""), False)
         self.changed.emit()
 
     @Slot()
@@ -283,7 +289,15 @@ class Adding(QObject):
 
     @Slot(str)
     def remove(self, id):
+        if not self.busy:
+            self.removed = self.bridge.name(id), None
         self._ask("remove", do="remove", id=id)
+
+    @Slot()
+    def putBack(self):
+        """The light that was removed last, as it was. Undo can't do it, as it is not in looks.json."""
+        if self.removed and self.removed[1]:
+            self._ask("restore", do="restore", **self.removed[1])
 
     # Strips on a serial port. Which ports there are is read from the system; none is opened here, and none by the service before a strip is on
 

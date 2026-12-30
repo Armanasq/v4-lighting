@@ -254,8 +254,19 @@ def _drop(entries, doors=()):
 
 def remove(id):
     """Forget a light, and the key of its bridge if it was the last one there. It returns to normal as soon as the service lets go.
-    "problem" says if its key stays valid in the light, because that could not be reached."""
-    return _drop([entry for entry in store.lights() if entry["id"] == id])
+    "problem" says if its key stays valid in the light, because that could not be reached. "removed" is what restore() takes, None if its key has ended."""
+    at, entry = next(((at, entry) for at, entry in enumerate(store.lights()) if entry["id"] == id), (0, None))
+    told = _drop([entry] if entry else [])
+    return {**told, "removed": {"entry": entry, "at": at} if entry and (not entry.get("door") or store.key(entry["door"])) else None}
+
+
+def restore(entry, at):
+    """Add a light again as it was before remove(), with all that its user said about it, and in its place: the names of equal ones follow the order."""
+    entry = store.clean(entry)
+    if entry["family"] not in FAMILIES or entry.get("door") and not store.key(entry["door"]):
+        raise ValueError("Its key has ended. Add it once more")
+    store.put(entry, int(net.number(at, 0, 10000)))
+    return lights()
 
 
 def forget(family, address):
