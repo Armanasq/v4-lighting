@@ -33,6 +33,7 @@ from .simulate import Simulation
 from .strips import Strips
 from .studio import Studio
 from .timing import Timing
+from .wonders import Wonders
 from .testing import Testing
 
 HERE = Path(__file__).parent
@@ -88,6 +89,7 @@ def window(store=None, code=None):
     context.setContextProperty("E", Testing(bridge, view))
     context.setContextProperty("J", Laying(bridge, desk, view))
     context.setContextProperty("Y", Strips(bridge, desk))
+    context.setContextProperty("Q", Wonders(bridge))
     context.setContextProperty("family", FAMILY)
     view.setResizeMode(QQuickView.SizeRootObjectToView)
     view.setTitle("V4 Lighting")

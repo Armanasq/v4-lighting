@@ -29,6 +29,7 @@ Item {
             Btn { visible: how.shown.pattern === "unsent"; height: 34; size: 14; primary: true; text: "Begin the minute"; hint: "Opens a dark page on your largest screen"; onClicked: minute.active = true
                 Loader { id: minute; active: false; sourceComponent: Minute { onDone: minute.active = false } } }
             Item { width: 1; height: 2 }
+            Wonder { width: parent.width; pattern: how.shown.pattern || "" }
             Repeater { model: how.shown.parameters.length; Param { required property int index; info: how.shown.parameters[index] || info; width: settings.width } }
             Item { width: parent.width; height: 50
                 Txt { text: "Strength"; size: 14; color: T.muted; height: 22 }

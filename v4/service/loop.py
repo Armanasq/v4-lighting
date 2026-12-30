@@ -314,6 +314,7 @@ class Service:
             self.retry = time.monotonic() + 3
             try:
                 self.engine, self.trouble = Player(), ""
+                self.engine.told = self.idle is not None
             except EngineError as error:
                 self.trouble = str(error)
                 logging.warning("%s", error)

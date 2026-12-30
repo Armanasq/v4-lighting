@@ -8,8 +8,10 @@ newest frame in memory, and small request files. How the window is meant to work
 v4lighting.py        launcher and command line
 v4/
   core/              settings, colors, key and desk geometry, messages between processes. signals.py: numbers that effects follow. timelines.py: effects that change by themselves or when something happens. switching.py: profiles that come by themselves
+                     keepsakes.py: the one private file of what the wonders remember
                      pictures.py: a picture on the desk, its file and what each light sees of it
   engine/            settings + time + keys + sound -> colors for every light. inputs.py: keys and what the computer plays.
+                     made.py: patterns that Python works out for the whole place: silence.py, elsewhere.py, sealed.py
                      music.py: the drums, beat, notes and sides in it, found by native/music.c
                      samples.py: the ready-made profiles. kinds.py: those for ambient light, see KINDS.md
   devices/           base.py: the interface of every light. detect.py: finds hardware, sends nothing
@@ -30,6 +32,7 @@ v4/
                      strips.py: where the chosen strip runs, `Y` in QML. placing.py: the ready-made places as cards and fields, also for a strip that is not there yet:
                      PlaceCards.qml, PlaceForm.qml and StripFront.qml show them
                      inside.py: what a mouse keeps itself, `I` in QML
+                     keycaps.py: devices as pictures, from their list of lights. light.py: glow and previews. kinds.py: a small made-up desk for the list of ambient light                     wonders.py: the kept songs and the sealed letter, `Q` in QML
                      keycaps.py: devices as pictures, from their list of lights. light.py: glow and previews. kinds.py: a small made-up desk for the list of ambient light
                      bodies.py: the outline, surface and shadow of each kind of device. models.py: the furniture of the room in detail
     qml/             what is seen, one file per part. T.qml: colors. textures and shaders draw the devices
@@ -68,6 +71,8 @@ tests/
   focus_check.py     the profile Ambient Focus: where its sun is, how slowly it changes, the wave of a key by true distances, and that a film that fills the screen covers it
   kinds_check.py     the kinds of ambient light: how fast, how strong, how colorful, in which places, and how far one is from the next. KINDS.md says why
   kinds_window_check.py  their list on the page Profiles, from the first press to one of the user's own
+  echo_check.py      What the Music Leaves, Somewhere Else and The Sealed Letter: what they do and what they leave alone, with answers worked out by hand
+  echo_window_check.py  their settings in the window: the kept songs and the letter
   power_check.py     no strip gets more than its supply can give, with numbers worked out by hand
   service_check.py   the running service: lights that come, go, hang or are two alike; start, stop and being killed
   sleep_check.py     sleep, shutdown and battery, with a bus and a logind of its own

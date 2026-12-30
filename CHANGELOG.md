@@ -31,6 +31,9 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
   turns green just before it sets at the right end. When the stars are out, the time is over. A film or game that fills the screen lights the wall and the room instead, and your keys send a soft wave
   up the wall.
 - Effects and profiles can follow whether a window fills the screen, on X11 and Windows, where it has not been tried on a real computer yet.
+- A group of effects called Wonders, in which the wall, the strips and the keys play one piece together, each with a ready-made profile. What the Music Leaves: a song takes the light out of the
+  room, and when it ends it stands on the wall as its own negative. Somewhere Else: a glacier, a forest, a desert, the ocean floor or a city, and it moves on only while your hands are busy, more
+  slowly than people notice. The Sealed Letter: a light follows something that your hands do, and a letter that opens on a set day says what. None has been tried on real lights yet.
 - Twelve effects made for light strips and light on a wall, in the group "Made for strips", and sixteen ready-made profiles in the group "Strips". A line moves through the room, upright,
   level or tilted, and all that it touches lights up at the same moment: both sides of a strip behind a monitor, the front and the back of the desk, and the keys between them. A line
   can also turn like a wheel, and light can rise like water. Others run along a strip by its real length, around corners and without a gap where its ends meet: running lights, two that

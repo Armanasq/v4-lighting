@@ -124,6 +124,8 @@ On Windows the app needs no administrator rights, and it refuses to run as admin
 - The effect **Screen** and others that follow the screen read what is on it, many times a second: as a small picture of at most 240 x 240 dots for each monitor, in which small text can't be
   read. It is read only while such an effect shows, not while the lights are off or the system says that the screen is locked. It stays in the memory of the computer until the next one, and is never
   kept, logged or sent. The lights get their colors, so somebody who sees them sees those.
+- **What the Music Leaves** keeps nothing unless you switch *Keep the last songs* on: then eleven levels and colors for each of the last 24 songs, no title, no time, no sound. **The Sealed Letter** keeps
+  the name of what it follows, its day and two counts. Both are in `wonders.json`, which only your user can read, and never in an exported profile. A button deletes each of them.
 - Serial numbers and network keys are never logged or exported.
 - Other programs can set lights and signals only while you allow it in **Settings → Apps**. It is off at first, open to your own user only, and never
   reachable from the network.

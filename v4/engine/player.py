@@ -36,6 +36,7 @@ class Player:
         self.touches = collections.deque(maxlen=8)  # the latest: ((x, y, z) in mm from the middle of the desk's top, when)
         self.runs, self.happened, self.last = {}, [], math.inf  # runs: {(name of a look, id of a layer): timelines.Run}. happened: events since the last frame
         self.locked = False  # whether the screen is, as the service says
+        self.told = True  # whether the system says how long there was no key and no mouse
         self.afresh = False  # another look starts without the engine's own fade, as service/change.py moves it over the desk
 
     def arrange(self, data, devices, leads, app="", net="", by=""):
@@ -320,7 +321,7 @@ class Player:
                 engine.point(seen[0], now)
             if key in self.watching:
                 engine.see(screen() if screen else None, self.standing)
-            engine.hands(idle, now)
+            engine.hands(idle if self.told else None, now)
             look = self.drawn[key][1]
             if self.timed and key not in self.plain:
                 look = self.played(key, look, readings)

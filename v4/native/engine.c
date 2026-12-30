@@ -1960,6 +1960,9 @@ static const struct v4e_parameter PARAMETERS[V4E_PARAMETERS] = {
     [V4E_EASE] = {"ease", "Time for a sudden change", "s", V4E_NUMBER},
     [V4E_BALANCE] = {"balance", "Brightness of the gray", "", V4E_NUMBER},  /* against the color beside it */
     [V4E_SKY] = {"sky", "Sky", "As outside|Sunrise|Day|Sunset|Moonlight", V4E_CHOICE},
+    [V4E_KEEP] = {"keep", "Keep the last songs", "", V4E_SWITCH},
+    [V4E_PLACE] = {"place", "Set out from", "Anywhere|A glacier|A deep forest|A desert at night|The ocean floor|A city from the air", V4E_CHOICE},
+    [V4E_CALLS] = {"calls", "Time between two calls", "s", V4E_NUMBER},
 };
 
 /* Order is the pattern's number while running. Save names, not numbers. */
@@ -2189,6 +2192,13 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
       COLORS(0x0064FF, 0xFF2850), {R(SPEED, 30, 1500, 220), BACKGROUND(0)}}, crossing, ENDLESS | ALONG},
     {{"timer", "Timer", "A full strip runs empty in the time you set. At the end it breathes for half a minute.", 0, V4E_RAMP,
       COLORS(0x1EC878, 0xFFB41E, 0xFF321E), {R(MINUTES, 1, 120, 25), PART(REVERSE, 0), BACKGROUND(0)}}, timer, ENDLESS | ALONG},
+    /* Worked out in Python, see engine/made.py */
+    {{"silence", "What the Music Leaves", "Dark while the music plays. When a song ends, it stands on the wall as its own negative.",
+      V4E_TO_SOUND, V4E_LOOP, COLORS(0xFF1E14, 0xFF6A00, 0xFFB428, 0x28DC78, 0x00B4FF, 0x1E46FF, 0x8C1EFF, 0xFF1482), {SECONDS(12, 60, 24), R(REST, 0, .5, .12), PART(KEEP, 0)}}, picture, ENDLESS},
+    {{"elsewhere", "Somewhere Else", "The room travels from place to place while you work, and stands still whenever you look up.", 0, V4E_UNUSED, COLORS(0xFFFFFF),
+      {R(PLACE, 0, 5, 0), R(PACE, .25, 1.5, 1)}}, picture, ENDLESS},
+    {{"sealed", "The Sealed Letter", "The blue light follows something that your hands do. Bring it to the amber one.",
+      V4E_TO_POINTER | V4E_AND_KEYS, V4E_UNUSED, COLORS(0xFFFFFF), {R(CALLS, 20, 3600, 240)}}, picture, ENDLESS},
 };
 enum { PATTERN_COUNT = sizeof PATTERNS / sizeof *PATTERNS };
 

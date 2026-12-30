@@ -436,7 +436,7 @@ class Engine:
             show.point(place, now)
 
     def hands(self, idle, now):
-        """Seconds without a key or the mouse, for the patterns of made.py."""
+        """Seconds without a key or the mouse, None if nobody knows, for the patterns of made.py."""
         for _, show in self._made.values():
             show.hands(idle, now)
 

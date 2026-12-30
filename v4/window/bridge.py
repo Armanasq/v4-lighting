@@ -46,7 +46,7 @@ SELECTIONS = {"Movement": ("W A S D", ["W", "A", "S", "D"]), "Arrows": ("Arrows"
 WHITE, LAMP = [0xFFFFFF], 0xFFDF9E
 # How the effects are sorted where one is picked. What is in none of them comes last, see effects()
 GROUPS = {
-    "Wonders": ("sea", "drummer", "unsent"),  # those of engine/made.py: the whole place plays one piece
+    "Wonders": ("sea", "drummer", "unsent", "silence", "elsewhere", "sealed"),  # those of engine/made.py: the whole place plays one piece
     "Colors": (STILL, "sync", "gradient", "picture", "screen", "drift", "cycle", "steps", "fixed"),
     "Movement": ("wave", "radial", "spiral", "plasma", "wipe", "checker", "breathe", "heartbeat", "scanner", "comets", "radar", "helix", "traffic"),
     "Made for strips": ("line", "turning", "level", "typed", "runners", "meet", "fill", "stack", "grower", "parts", "crossing", "timer"),
@@ -1444,7 +1444,7 @@ class Bridge(QObject):
     @staticmethod
     def _pace(pattern, parameter):
         """Whether these seconds are one turn of something that goes on, which people set as a speed."""
-        return parameter.name == "seconds" and pattern.reacts != "keys"
+        return parameter.name == "seconds" and pattern.reacts != "keys" and pattern.name != "silence"  # there it is how long the picture of a song stays
 
     def _change_layer(self, text, change, drag=None):
         look, number = self._look(), self.layer

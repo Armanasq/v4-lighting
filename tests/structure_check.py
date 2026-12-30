@@ -26,7 +26,7 @@ ALLOWED = {
 }
 # What a window may use of a part: it may look for devices, but only the service may drive them, and it may draw
 # small previews, but only the service plays looks and listens to keys and sound.
-WINDOWS = {"devices": {"catalog", "detect", "power"}, "engine": {"native", "room_light", "samples"}}
+WINDOWS = {"devices": {"catalog", "detect", "power"}, "engine": {"native", "room_light", "samples", "silence"}}
 
 OWN = {"backends.msi_mouse"}  # counts its changes itself, in a program that nobody else can start
 

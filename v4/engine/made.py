@@ -8,7 +8,7 @@ Each is a class Show in a module of its own, loaded when it is first shown and g
     show.touch(x, y, z, strength, now)    a key or a click, in mm from the middle of the desk's top
     show.music(Music)                     the latest of what is heard
     show.point((x, y) or None, now)       where the mouse pointer is, 0 to 1 over all screens. Only if the pattern reacts to it
-    show.hands(idle, now)                 seconds without a key or the mouse
+    show.hands(idle, now)                 seconds without a key or the mouse, None if this desktop does not say
     show.ask(message)                     what the user asks for on the page of the effect, see window/wonders.py
     show.colors(now, locked)              (lights, 4): red, green and blue as sent to the light, and how much of the light it covers, all 0 to 1
 """
@@ -19,7 +19,7 @@ import numpy as np
 
 from ..core import pictures, scene
 
-SHOWS = {"sea": "sea", "drummer": "drummer", "unsent": "unsent"}  # pattern: its module
+SHOWS = {name: name for name in ("sea", "drummer", "unsent", "silence", "elsewhere", "sealed")}  # pattern: its module
 WALL, RING, FLOOR, DESK = "wall", "ring", "floor", "desk"  # where a light shines: from the desk at the wall behind it, from a monitor at that wall, at the floor, or it lies on the desk
 AWAY, NEAR = "away", 300.  # a strip somewhere else in the room: so many mm beyond the desk
 
@@ -111,7 +111,7 @@ class Base:
         """Where the mouse pointer is, as Engine.point() has it. Only for a pattern that reacts to it."""
 
     def hands(self, idle, now):
-        """Seconds without a key or the mouse."""
+        """Seconds without a key or the mouse, or None."""
 
     def ask(self, message):
         """A dict from the window."""
