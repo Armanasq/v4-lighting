@@ -120,6 +120,11 @@ on the whole surface. A click on an empty place starts a wave there.
 - **Pictures** lays a PNG, JPEG, SVG or GIF under the lights, see below.
 - **Preview** shows the result alone.
 
+**Turning.** The round handle above the chosen device turns it around its middle. The angle stands beside it, and also in **Turned**, where you can type one.
+With **Snap** on it turns in steps of 15°, and any angle with Alt held. With Snap off it turns by any angle, and in steps of 15° with Shift held. Reach the handle with
+Tab and the arrow keys turn by 1°, with Shift by 15°. Esc while dragging puts it back. With several devices chosen they turn around the last one.
+A strip that lies along an edge has no handle: pull it away from the edge first.
+
 The side panel holds the **arrangements** (keep one for each way your desk is set up: copy, rename, delete), the size of the desk, the
 distances of lights to the walls, the units (cm, mm or inches), snapping, and groups of devices. **With the walls** takes the walls behind the
 desk into the picture.
@@ -142,7 +147,8 @@ The app keeps a small copy, so you may move or delete the file. Version 0.1.0 ke
 | Keys | |
 |---|---|
 | Arrows | Move by 1 mm, with Shift by 10 mm |
-| `[` `]`, `R` | Turn a little, turn by 90° |
+| `[` `]`, `R` | Turn by 1°, turn by 90° |
+| Arrows on the round handle | Turn by 1°, with Shift by 15° |
 | Ctrl+A | Select all |
 | Enter | Start a wave |
 | `+` `-` `0` | Zoom in, out, fit |

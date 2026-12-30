@@ -59,6 +59,9 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 
 ### Changed
 
+- Desk: the handle that turns a device follows the mouse to 0.1°, shows the angle beside it, and can be used with the keyboard: the arrow keys turn by 1°,
+  with Shift by 15°. With Snap on it turns in steps of 15° (before: whole degrees, and it caught only near 90°); hold Alt for any angle, or with Snap off
+  hold Shift for the steps.
 - The lighting service needs less of the processor: with a moving wave about 14 instead of 20 percent of one core, measured with made-up devices. The pictures are the same.
 - When nothing moves on the lights, the service rests and needs about 1 percent of one core instead of about 3. A key, a changed setting or another window wakes it at once.
   With an LED strip over Bluetooth, a moving wave needs about a fifth less. Measured with made-up devices.
@@ -94,6 +97,8 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 
 ### Fixed
 
+- Desk: the round handle that turns a device did not work where it was drawn: it answered only at a place to the lower right of it. Now it can be
+  taken anywhere on it, the device no longer jumps when you do, and it stays inside the picture, also for a device at its edge.
 - Two strips with the same controller could not be set separately without knowing how. Both had the same name, an effect chosen for one changed both, and a profile made for one
   strip was shared by both. Now the second is called "SP548E 2", a strip that is added beside one of the same name starts with a profile of its own, and such a profile is copied
   for the other one.

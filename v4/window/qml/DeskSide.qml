@@ -131,7 +131,7 @@ Item {
             Head { text: "Measuring" }
             Row { spacing: 12
                 Segment { size: 14; value: K.unit; options: [{name: "cm", label: "cm"}, {name: "mm", label: "mm"}, {name: "in", label: "inch"}]; onPicked: n => K.setUnit(n) }
-                Btn { text: "Snap"; size: 14; checked: K.snap; hint: "Pull devices to edges and middles while they are dragged"; onClicked: K.setSnap(!K.snap) }
+                Btn { text: "Snap"; size: 14; checked: K.snap; hint: "Pull devices to edges and middles while they are dragged, and turn them in steps of 15°"; onClicked: K.setSnap(!K.snap) }
             }
         }
     }

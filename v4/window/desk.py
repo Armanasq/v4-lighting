@@ -21,6 +21,7 @@ NAMES = {"x": "Position", "y": "Position", "angle": "Angle", "length": "Length",
 # What a typed size can be, and how to say so
 LIMITS = {"width": ("The desk", desk.WIDTHS, "wide"), "depth": ("The desk", desk.DEPTHS, "deep"), "wide": ("A device", desk.SIZES, "wide"),
           "deep": ("A device", desk.SIZES, "deep"), "tall": ("A device", desk.UPRIGHT["tall"], "high"), "length": ("A strip", desk.LENGTHS, "long")}
+STEP = 15  # degrees in which the handle turns with Snap on or Shift held
 
 
 def plain(value, digits):
@@ -53,6 +54,7 @@ class Desk(QObject):
         self.held = False  # whether the mouse has hold of something
         self.start, self.wish, self.lines = {}, None, []  # of a drag: where all began, where it is now, what it snaps to
         self.grip, self.gripped = time.time_ns(), (None, 0.)  # changes with the same grip are one step to undo, so no earlier window may have had it
+        self.pressed, self.turned = 0., ((),)  # where the handle was taken; and of the last turn by keys ((step, revision), start, angle)
         self.known, self.now, self.all, self.told = {}, {}, [], {}
         bridge.changed.connect(self._refresh)
         bridge.ticked.connect(self._carry)
@@ -344,15 +346,25 @@ class Desk(QObject):
         """Mm since grab(). The change follows with the next picture, however often the mouse reports."""
         self.wish = "move", dx, dy, distance
 
+    def _direction(self, x, y):
+        """Of this point as seen from where the middle of the last chosen one was: degrees clockwise from the back."""
+        x0, y0, _ = self.start[self.chosen[-1]]
+        return math.degrees(math.atan2(x - x0, y0 - y))
+
     @Slot(float, float)
-    def aim(self, x, y):
-        """Turn the last chosen one so that its upper side points here."""
+    def grabTurn(self, x, y):
+        """The handle is taken at this point of the desk."""
+        self.grab()
+        self.pressed = self._direction(x, y)
+
+    @Slot(float, float, bool, bool)
+    def aim(self, x, y, shift, alt):
+        """The pointer is here now: the last chosen one turns as far as the pointer went around it, in steps of STEP with Snap on or Shift, never with Alt."""
         if not self.held:
             return
-        x0, y0, _ = self.start[self.chosen[-1]]
-        angle = math.degrees(math.atan2(x - x0, y0 - y))
-        right = round(angle / 90) * 90
-        self.wish = "turn", right if self.snap and abs(angle - right) < 5 else round(angle)
+        angle = self.start[self.chosen[-1]][2] + self._direction(x, y) - self.pressed
+        step = STEP if (self.snap or shift) and not alt else .1
+        self.wish = "turn", round(round(angle / step) * step, 1)
 
     def _carry(self):
         if not self.wish or not self.chosen or set(self.chosen) != set(self.start):
@@ -411,8 +423,16 @@ class Desk(QObject):
 
     @Slot(float)
     def turn(self, by):
-        if self.chosen:
-            self._turn(self._spots(), self._spots()[self.chosen[-1]][2] + by, self._again("turn") if abs(by) < 90 else None)
+        if not self.chosen:
+            return
+        grip = self._again("turn") if abs(by) < 90 else None
+        # Presses in quick succession count from where they began, as a drag does: what a wall pushed away comes back
+        if grip is None or self.turned[0] != (grip, self.data["revision"]):
+            spots = self._spots()
+            self.turned = (), spots, spots[self.chosen[-1]][2]
+        _, spots, angle = self.turned
+        self._turn(spots, angle + by, grip)
+        self.turned = (grip, self.data["revision"]), spots, angle + by
 
     @Slot(bool)
     def stack(self, front):

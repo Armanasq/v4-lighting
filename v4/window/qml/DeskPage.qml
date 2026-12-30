@@ -30,7 +30,7 @@ Item {
     function thing(id) { return K.things.find(t => t.id === id) || null }
     function seen(id) { return !editing || G.hidden.indexOf(id) < 0 }
     function beside(t) { return Math.abs(t.x) - t.across > K.space.width / 2 || Math.abs(t.y) - t.down > K.space.depth / 2 }
-    readonly property bool pulling: hand.pressed || over.pulling || nodes.pulling || laid.pulling
+    readonly property bool pulling: hand.pressed || turner.pulling || over.pulling || nodes.pulling || laid.pulling
     property bool late: false              // to be fitted once the mouse has let go: until then its way must keep its scale
     onPullingChanged: if (!pulling && late) Qt.callLater(fit)
     function fit() {
@@ -175,15 +175,14 @@ Item {
     }
     MouseArea {
         id: hand
-        property string what: ""            // turn, corner, move, frame, view or, until the mouse has moved, "" 
+        property string what: ""            // corner, move, frame, view or, until the mouse has moved, "" 
         property string hit: ""
         property int corner: -1             // of the chosen strip, under the mouse
         property point from
         property point first
-        readonly property bool aiming: turner.visible && Math.hypot(mouseX - turner.x - 13, mouseY - turner.y - 13) < 16
         visible: root.layout; x: root.stage.x; y: root.stage.y; width: root.stage.width; height: root.stage.height; hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
-        cursorShape: what === "view" ? Qt.ClosedHandCursor : aiming || corner >= 0 || what === "turn" ? Qt.PointingHandCursor : root.pointed ? Qt.SizeAllCursor : Qt.CrossCursor
+        cursorShape: what === "view" ? Qt.ClosedHandCursor : corner >= 0 ? Qt.PointingHandCursor : root.pointed ? Qt.SizeAllCursor : Qt.CrossCursor
         function cornerAt(e) {              // -1 for none
             const t = turner.thing
             if (!t || t.line.length < 3 || K.ids.length > 1 || K.one.ends.edge) return -1   // on an edge they are those of the desk
@@ -195,7 +194,6 @@ Item {
             from = Qt.point(e.x, e.y); first = root.mid; what = ""
             hit = under(e)
             if (e.button !== Qt.LeftButton) { what = "view"; root.fitted = ""; return }
-            if (aiming) { what = "turn"; K.grab(); return }
             corner = cornerAt(e)
             if (corner >= 0) { what = "corner"; K.grabCorner(corner); return }
             if (!hit) { view.forceActiveFocus(); return }
@@ -204,18 +202,17 @@ Item {
             holds.itemAt(K.things.findIndex(t => t.id === hit)).forceActiveFocus(Qt.MouseFocusReason)
         }
         onPositionChanged: e => {
-            if (!pressed) { const was = corner; corner = cornerAt(e); if (was !== corner) { K.light(was + 1, false); if (corner >= 0) K.light(corner + 1, true) } root.pointed = aiming ? "" : under(e); return }
+            if (!pressed) { const was = corner; corner = cornerAt(e); if (was !== corner) { K.light(was + 1, false); if (corner >= 0) K.light(corner + 1, true) } root.pointed = under(e); return }
             const dx = e.x - from.x, dy = e.y - from.y
             if (what === "" && Math.hypot(dx, dy) > (hit === K.one.id && K.one.ends && K.one.ends.edge ? 40 : 4))   // a strip does not come off its edge by a small slip
                 { what = hit ? "move" : "frame"; if (hit) K.grab() }
             if (what === "view") root.mid = Qt.point(first.x - dx / root.s, first.y - dy / root.s)
-            else if (what === "turn") K.aim(root.mx(e.x + x), root.my(e.y + y))
             else if (what === "corner") K.dragCorner(root.mx(e.x + x), root.my(e.y + y), 7 / root.s)
             else if (what === "move") K.drag(dx / root.s, dy / root.s, 7 / root.s)
         }
         onReleased: e => {
             const a = root.mx(Math.min(e.x, from.x) + x), b = root.my(Math.min(e.y, from.y) + y), more = (e.modifiers & (Qt.ShiftModifier | Qt.ControlModifier)) !== 0
-            if (["turn", "move", "corner"].indexOf(what) >= 0) K.drop()
+            if (["move", "corner"].indexOf(what) >= 0) K.drop()
             else if (what === "frame") K.frame(a, b, Math.abs(e.x - from.x) / root.s, Math.abs(e.y - from.y) / root.s, more)
             else if (what === "" && !more) { if (hit) K.select([hit], "only"); root.wave(root.mx(e.x + x), root.my(e.y + y)) }
             what = ""
@@ -237,18 +234,64 @@ Item {
             NumberAnimation { target: mark; property: "size"; from: 8; to: 30; duration: 280 }
             NumberAnimation { target: mark; property: "opacity"; from: .9; to: 0; duration: 280 } }
     }
-    Rectangle {   // turns what was chosen last
+    Rectangle {   // turns what was chosen last, as far as the pointer goes around its middle, so it may be taken anywhere on it
         id: turner
+        objectName: "turn handle"
         readonly property var thing: K.ids.length ? root.thing(K.ids[K.ids.length - 1]) : null
         readonly property real way: thing ? thing.angle * Math.PI / 180 : 0
         readonly property real across: Math.sin(way)
         readonly property real down: -Math.cos(way)
+        readonly property rect within: Qt.rect(root.stage.x + 20, root.stage.y + 66, root.stage.width - 40, root.height - root.stage.y - 132)   // not under the first line or the help
+        readonly property real far: thing ? thing.height * root.s / 2 + 26 : 0
         function room(at, by, low, high) { return by > .001 ? (high - at) / by : by < -.001 ? (low - at) / by : 1e6 }   // from here to the edge of the picture
-        readonly property real up: !thing ? 0 : Math.max(20, Math.min(thing.height * root.s / 2 + 26, room(root.px(thing.x), across, root.stage.x + 20, root.stage.x + root.stage.width - 20),
-                                                                     room(root.py(thing.y), down, root.stage.y + 66, root.height - 66)))
-        visible: root.layout && thing !== null && hand.what !== "move" && !(K.one.ends && K.one.ends.edge); width: 26; height: 26; radius: 13; color: "#e6101217"; border.width: 2; border.color: T.lamp
-        x: thing ? root.px(thing.x) + across * up - 13 : 0; y: thing ? root.py(thing.y) + down * up - 13 : 0
+        function free(to) { return thing ? Math.min(room(root.px(thing.x), to * across, within.x, within.x + within.width), room(root.py(thing.y), to * down, within.y, within.y + within.height)) : 0 }
+        property int taken: 0   // where it was when it was taken: it must not change under the mouse
+        readonly property int facing: taken || (free(1) >= Math.min(far, 30) || free(1) >= free(-1) ? 1 : -1)   // above the device, or below it where there is no room
+        readonly property real up: Math.max(20, Math.min(far, free(facing)))
+        readonly property alias pulling: grip.pressed
+        readonly property string degrees: thing ? +thing.angle.toFixed(1) + "" : ""
+        readonly property string help: !visible ? "" : grip.pressed || grip.containsMouse ? (K.snap ? "Turns in steps of 15°. Hold Alt for any angle" : "Turns by any angle. Hold Shift for steps of 15°") : activeFocus ? "Arrow keys turn it by 1°, with Shift by 15°" : ""
+        visible: root.layout && thing !== null && hand.what !== "move" && !(K.one.ends && K.one.ends.edge); width: 26; height: 26; radius: 13; color: "#e6101217"; border.width: 2; border.color: T.lamp; z: 2
+        x: thing ? Math.max(within.x, Math.min(root.px(thing.x) + across * facing * up, within.x + within.width)) - 13 : 0   // inside, also when its middle is not
+        y: thing ? Math.max(within.y, Math.min(root.py(thing.y) + down * facing * up, within.y + within.height)) - 13 : 0
+        activeFocusOnTab: true   // with Tab; a click leaves the keys with the desk, where arrows move and [ ] R turn
+        // A slider for screen readers, which read "value" and the limits
+        property real value: thing ? thing.angle : 0
+        property real minimumValue: 0
+        property real maximumValue: 360
+        property real stepSize: 1
+        Accessible.role: Accessible.Slider; Accessible.focusable: true; Accessible.name: thing ? "Turn " + thing.name + ", " + degrees + " degrees" : "Turn"
+        Accessible.onIncreaseAction: K.turn(1); Accessible.onDecreaseAction: K.turn(-1)
+        Keys.onPressed: e => {
+            const way = e.key === Qt.Key_Right || e.key === Qt.Key_Up ? 1 : e.key === Qt.Key_Left || e.key === Qt.Key_Down ? -1 : 0
+            if (!way || e.modifiers & Qt.ControlModifier) return
+            K.turn(way * (e.modifiers & Qt.ShiftModifier ? 15 : 1)); e.accepted = true
+        }
         Icon { anchors.centerIn: parent; name: "rotate-cw"; size: 14; ink: T.lamp }
+        Rectangle { visible: turner.activeFocus; anchors.fill: parent; anchors.margins: -4; radius: 17; color: "transparent"; border.width: 2; border.color: "white" }
+        Rectangle {   // the angle, beside the handle
+            visible: grip.pressed || turner.activeFocus
+            x: turner.x + 34 + width > root.stage.x + root.stage.width ? -width - 8 : 34; y: 0; width: number.implicitWidth + 20; height: 26; radius: 13; color: "#f0101217"; border.width: 1; border.color: T.lamp
+            Txt { id: number; objectName: "turn angle"; anchors.centerIn: parent; size: 14; strong: true; color: T.lamp; text: turner.degrees + "°" }
+        }
+        MouseArea {
+            id: grip
+            property point from
+            property bool moved: false
+            anchors.fill: parent; anchors.margins: -3; hoverEnabled: true; preventStealing: true; cursorShape: Qt.PointingHandCursor
+            function let_go() { K.drop(); turner.taken = 0 }
+            onPressed: e => {
+                from = mapToItem(root, e.x, e.y); moved = false; turner.taken = turner.facing
+                view.forceActiveFocus(Qt.MouseFocusReason); K.grabTurn(root.mx(from.x), root.my(from.y))
+            }
+            onPositionChanged: e => {
+                if (!pressed) return
+                const p = mapToItem(root, e.x, e.y)
+                if (moved || Math.hypot(p.x - from.x, p.y - from.y) > 3) { moved = true; K.aim(root.mx(p.x), root.my(p.y), (e.modifiers & Qt.ShiftModifier) !== 0, (e.modifiers & Qt.AltModifier) !== 0) }
+            }
+            onReleased: let_go()
+            onCanceled: let_go()
+        }
     }
     Repeater {   // names, upright whatever the device does
         model: K.things.length
@@ -260,7 +303,7 @@ Item {
             visible: (named || root.next === thing.id || !thing.on) && root.layout && hand.what !== "view"
             width: inner.implicitWidth + 20; height: 28
             x: Math.max(root.stage.x + 6, Math.min(root.px(thing.x) - width / 2, root.stage.x + root.stage.width - width - 6))
-            y: Math.max(root.stage.y + 60, Math.min(root.py(thing.y + thing.down) + (turner.thing && turner.thing.id === thing.id && turner.down > .5 ? 46 : 9), root.height - 90)); z: named ? 1 : 0
+            y: Math.max(root.stage.y + 60, Math.min(root.py(thing.y + thing.down) + (turner.thing && turner.thing.id === thing.id && turner.down * turner.facing > .5 ? 46 : 9), root.height - 90)); z: named ? 1 : 0
             Rectangle { anchors.fill: parent; radius: 8; color: "#f0101217"; border.width: 1; border.color: tag.thing.placed ? "#40ffffff" : T.lamp }
             Row {
                 id: inner
@@ -329,13 +372,13 @@ Item {
         Txt { x: 6; height: 16; size: 13; color: T.muted; text: scale.span + " " + K.unit }
     }
     Rectangle {   // one line of help, or what went wrong
-        readonly property bool calm: root.layout && K.calm !== "" && !D.message
+        readonly property bool calm: root.layout && K.calm !== "" && !D.message && !turner.help
         x: root.stage.x + (root.stage.width - width) / 2; y: root.foot - 46; width: said.implicitWidth + 28; height: 34; radius: 17; color: "#d90b0c0f"; border.width: 1; border.color: "#40ffffff"
         Row {
             id: said
             anchors.centerIn: parent; spacing: 10
-            Txt { height: 34; size: 14; color: D.message && D.messageIsTrouble ? T.warn : T.muted
-                text: D.message || (parent.parent.calm ? "This profile does not answer clicks" : root.preview ? "Click anywhere to start a wave" : root.editing ? root.help() : root.laying ? laid.help : K.ids.length ? "Arrow keys move it by 1 mm, with Shift by 10" : "Click anywhere to start a wave, drag a device to move it") }
+            Txt { objectName: "help line"; height: 34; size: 14; color: D.message && D.messageIsTrouble ? T.warn : T.muted
+                text: D.message || turner.help || (parent.parent.calm ? "This profile does not answer clicks" : root.preview ? "Click anywhere to start a wave" : root.editing ? root.help() : root.laying ? laid.help : K.ids.length ? "Arrow keys move it by 1 mm, with Shift by 10" : "Click anywhere to start a wave, drag a device to move it") }
             Btn { visible: parent.parent.calm; anchors.verticalCenter: parent.verticalCenter; height: 26; size: 14; primary: true; text: "Add waves"; hint: "Water over " + K.calm; onClicked: K.addWaves() }
         }
     }

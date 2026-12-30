@@ -70,6 +70,7 @@ tests/
   qmk_check.py       the drivers for QMK keyboards against the keyboards' own firmware, compiled into the test
   network_lamps_check.py  WiZ, Magic Home, BanlanX SP63xE and ELK-BLEDOM: lamps that get few colors, simulated in a network of their own
   music_check.py     drums, tempo, notes and sides in sounds made by the check, how late and at what cost
+  turning_check.py   turning a device by its handle and by keys, with real mouse and key events on the window off screen
   twins_check.py     two strips with the same controller, each with its own name, profile and colors
   strip_fitted_check.py  the pieces of a strip from C are those from Python, for thousands of pictures
   calm_check.py      the service rests when nothing moves, wakes at once, and no light is told too late
