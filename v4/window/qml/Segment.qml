@@ -37,7 +37,7 @@ Rectangle {
                     Icon { visible: !!modelData.icon; name: modelData.icon || ""; size: 16; ink: one.on ? T.lampInk : T.muted; anchors.verticalCenter: parent.verticalCenter }
                     Txt { visible: !!modelData.label && !modelData.quiet; text: modelData.label; size: root.size; strong: one.on; color: one.on ? T.lampInk : T.muted; anchors.verticalCenter: parent.verticalCenter }
                 }
-                Rectangle { anchors.fill: parent; radius: 6; color: "transparent"; border.width: 2; border.color: T.lamp; visible: parent.activeFocus }
+                Rectangle { anchors.fill: parent; anchors.margins: one.on ? -3 : 0; radius: one.on ? 9 : 6; color: "transparent"; border.width: 2; border.color: T.lamp; visible: parent.activeFocus }   // on the chosen one it would not be seen
                 HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
                 TapHandler { id: tap; onTapped: root.picked(modelData.name) }
                 Tip { text: modelData.quiet ? modelData.label : ""; hovered: over.hovered; focused: one.activeFocus; pressed: tap.pressed }

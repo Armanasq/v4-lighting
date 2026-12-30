@@ -19,6 +19,15 @@ Rectangle {
     function back() { const [where, device] = before; go(where); if (device) D.open(device) }
     function choosePicture(what) { files.what = what; files.active = true; files.item.open() }   // see J.open()
     function takeColor(from, then) { taker.from = from; taker.x_ = width / 2; taker.y_ = height / 2; taker.then = then; taker.forceActiveFocus() }   // then(color) gets the one that is clicked anywhere in the window, and `from` the keyboard again
+    property Item shown                // what had the keyboard on the page last, if it was reached with it
+    readonly property Item typed: Window.activeFocusItem
+    onTypedChanged: {   // Qt gives the keyboard back when a list closes, but does not show it: whoever uses the keyboard has to see where they are
+        if (!typed || typed.visualFocus === undefined) return
+        if (typed === shown && typed.focusReason !== Qt.MouseFocusReason) { typed.focusReason = Qt.TabFocusReason; return }
+        let up = typed.parent
+        while (up && up !== stage) up = up.parent
+        if (up) shown = typed.visualFocus ? typed : null   // not of the list itself
+    }
     Item {   // Pages are laid out for 1100 x 700 and larger. In a smaller window, as on a small or enlarged screen, all of it is drawn smaller
         id: stage
         scale: Math.min(1, window.width / 1100, window.height / 700)

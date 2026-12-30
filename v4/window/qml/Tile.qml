@@ -32,6 +32,7 @@ Item {
         Timer { running: root.picture !== "" && root.hot && root.near; repeat: true; interval: 66; onTriggered: { P.moveOn(root.picture); root.frame++ } }
         Preview { lying: root.lying; visible: root.near && root.picture === ""; anchors.fill: parent; anchors.margins: 3; what: root.what; number: root.number; calm: root.hot || !root.quiet ? 0 : 1; Behavior on calm { NumberAnimation { duration: 160 } } }
     }
+    Rectangle { visible: root.activeFocus; anchors.fill: glass; anchors.margins: -3; radius: 11; color: "transparent"; border.width: 2; border.color: T.text }   // also on the chosen one
     Txt { visible: root.says !== ""; y: parent.height - 56; width: parent.width; height: 54; verticalAlignment: Text.AlignTop; wrapMode: Text.WordWrap; elide: Text.ElideRight; size: 13; color: T.muted; text: root.says }
     Txt { y: parent.height - root.below + 4; width: parent.width; text: root.name; size: 14; strong: root.on; color: root.on ? T.lamp : root.hot || root.says ? T.text : T.muted }
     HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
