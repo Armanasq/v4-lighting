@@ -57,6 +57,7 @@ tests/
   device_page_check.py  the page of one device, read back from its picture: contrast on white light, overlaps, clicks for what is done most, nothing lost
   looks_check.py     looks: conversion, layers, undo, several processes at once, being killed while saving
   outputs_check.py   the hub and its backends against simulated devices and servers
+  random_use_check.py  a user who does anything in any order, everywhere but on Desk and Room: rules that always hold, and the shortest lists of actions that once broke one
   cooling_check.py   temperatures and speeds of fans and pumps, from folders like those of hwmon to the page and the lights
   wear_check.py      the count of changes a day, with a clock that jumps and with two programs that count at once
   two_programs_check.py  another program that lights a device too: one that nobody has tried waits, a tried one stays lit and warns
