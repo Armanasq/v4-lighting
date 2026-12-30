@@ -46,8 +46,7 @@ SELECTIONS = {"Movement": ("W A S D", ["W", "A", "S", "D"]), "Arrows": ("Arrows"
 WHITE, LAMP = [0xFFFFFF], 0xFFDF9E
 # How the effects are sorted where one is picked. What is in none of them comes last, see effects()
 GROUPS = {
-    "From your screen": ("screen",),
-    "Colors": (STILL, "sync", "gradient", "picture", "drift", "cycle", "steps", "fixed", "zones", "map"),
+    "Colors": (STILL, "sync", "gradient", "picture", "screen", "drift", "cycle", "steps", "fixed", "zones", "map"),
     "Movement": ("wave", "radial", "spiral", "plasma", "wipe", "checker", "breathe", "heartbeat", "scanner", "comets", "snake", "radar", "helix", "traffic", "matrix"),
     "Nature": ("storm", "lightning", "fire", "lava", "ocean", "borealis", "rain", "pond", "stars", "fireflies"),
     "Simulated": ("swell", "chemical", "marbles"),
