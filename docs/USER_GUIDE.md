@@ -292,9 +292,11 @@ glow in the colors of the nearest part. To begin, take the ready-made profile **
 - *Which screen*: with several monitors each light follows the one that it stands at, or all follow the one that you choose.
 - *Depth of the edge*: how far into the picture the lights look. *Calm*: small changes come softer; a cut still comes at once. *Strength of the colors*: 0 is gray, 2 is stronger than on the screen.
 - *Light when the screen is black*: 0 keeps the lights dark, more gives a soft white glow.
-- The nearer the strip is to the wall, the clearer the picture goes on. Black bars of a film are left out after a second.
+- The nearer the strip is to the wall, the clearer the picture goes on. That is about where it really is: the distance that you type only makes the light a little softer, and only above 80 mm.
+  The color of the wall matters more, as the lights make up for it as far as they can.
+- Black bars of a film are left out after a second.
 
-It needs an X11 session or Windows; [Wayland](FAQ.md#wayland) shows no app the screen. Your screen is read only while such an effect shows, and never saved or sent: see
+It needs an X11 session or Windows. [Wayland](FAQ.md#wayland) shows no app the screen: the lights stay dark, and the window says why. Your screen is read only while such an effect shows, and never saved or sent: see
 [Privacy](SAFETY.md#privacy). Some protected films are black for other apps, and so for the lights.
 
 ### Effects that follow the computer

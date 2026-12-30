@@ -19,6 +19,10 @@ The server says when something changed (DAMAGE), so a still screen costs nothing
 **The limits do not hold for text:** a made-up page of small letters is off by .019 on the mean and .073 at most, and the worst region of a real screen by .052. One small pixel is the mean
 of 4 real ones, not of all 256.
 
+**Adaptive sampling** (finer where the picture has detail) is not built: with photographs even the mean of every pixel would bring the wall only .001 nearer. With a page of text on evenly spaced
+lines on a 3840 x 2160 screen there is something to gain: the wall is .035 off now, and .013 with 480 x 270 everywhere, which needs no search for detail. That took 5.6 to 6.9 % of a core
+instead of 3 to 3.9 %, over the limit of 5 %, so it is open and not chosen. On 2560 x 1440 the same page is .013 off now and .007 then.
+
 ## From the picture to the lights
 
 `core/ambient.py`: each light takes a weighted mean, in linear light, of 80 x 45 cells. The weights are worked out once for a layout. Behind a monitor a light looks at the
@@ -42,7 +46,9 @@ within .11 %. A difference of .02 is about what one just notices; that was the l
 - Solving gains at most .011, less than one notices, so it is not used.
 - The nearer the LEDs are to the wall, the better: 70 mm is 23 % nearer to the aim than 150 mm, 30 mm another 19 %. 50 or 90 mm instead of 70 changes 9 %. Against what was really cut off the
   steps are smaller: .066, .080 and .096 at 30, 70 and 150 mm with 13 runs. All this is for LEDs that shine straight at a flat, white wall.
-- The number set for the distance changes nearly nothing in what the LEDs show (less than .0015): it only makes them look a little wider. The real distance is what counts.
+- The number that is set for the distance does little, and nothing at all up to 80 mm. Above that the LEDs look wider, so the light gets softer, not nearer to the aim. Set to 150 mm instead of 70 the
+  wall changes by .0006 on the mean of the photographs and by .003 at most in pictures with hard edges; set to 400 mm by .004 and .017. A single LED at a hard edge changes much more, up to
+  .18 and .42. What counts is where the strip really is, and the color of the wall: on the beige wall of the check white is .035 off in its color without the correction and right with it.
 - A strip with an SP548E takes about 13 runs of one color. At 70 mm the steps between them show more than at 150 mm: 6.5 % of the lit wall is off by more than .02, and 4.5 % at 150 mm. The driver
   already puts the borders at the picture's own edges, which halves that (12 % with even runs), and a search through all divisions is not nearer by more than .0004.
 - Dimmed for its power supply, all colors stay as they are to each other, so the pattern on the wall is the same, only darker.
@@ -77,7 +83,9 @@ screen the service rests and looks 20 times a second, so the first change can be
 
 ## Not done, not tried
 
-- Wayland: no app may read the screen without the portal and PipeWire. The effect says so and stays dark.
+- Wayland: no app may read the screen without the portal and PipeWire. The lights stay dark, and the window says why: on the page where the profile was chosen, at the top and in the settings of
+  the effect. What it would take: `org.freedesktop.portal.ScreenCast` over D-Bus, where the desktop asks the user which screen to share, a token to be asked only once, and a small C library that
+  takes the pictures from `libpipewire-0.3` and makes them small. Its headers are needed to build that.
 - Windows: read with GDI, tried only against a stand-in and never on a real Windows. Desktop Duplication would cost less and say when something changed.
 - Compute shaders and the capture of the graphics driver: the X server already makes the picture small on the graphics card, for less than 4 % of it.
 - HDR, and protected films, which some players keep black.

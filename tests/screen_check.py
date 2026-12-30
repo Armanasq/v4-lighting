@@ -29,6 +29,8 @@ calm      a cut has 90 % of its way behind it 2 pictures later at 60 a second an
 dark      (25, 25, 35) and grays from 40 down to 0, over 8 s and at once: LEDs of 8 bits show red and green alike and never blue alone, and go out all three together, once.
           At the edge where they go out, a picture that wavers by 1 of 255 doesn't make them flicker. With the glow at 100 %, black gives a white light of .06, and white stays white
 flash     a screen that flashes black and white 10 times a second, and one with red: at most 3 flashes in any second, counted by engine_check.py's own detector
+says      the window, off screen, while the service says that Wayland hides the screen: the reason is on the Profiles page as a warning, in the line about the lights at the top, and in
+          the effect's settings, each a text that a screen reader gets, at 1440 x 900 and 820 x 520. Once there is a screen again it is gone from the last two. Of other effects it says nothing
 reads     in the service: another profile, an idle layer that waits, all lights off, and lights gone dark for idleness bring 0 reads; the screen effect some. Nothing of the picture goes to the window
 lag       36000 pictures, 10 minutes at 60 a second, for a light that takes 5 times as long as the time between two: the picture it is given is never older than two of its own turns,
           at the end as at the beginning
@@ -482,6 +484,72 @@ def screened(saved, name="Beyond", **said):
     looks.show(saved, name)
 
 
+def says():
+    if "V4_CHECK" not in os.environ:
+        return service("says", V4_INSTANCE=f"screen-{os.getpid()}", QT_QPA_PLATFORM="offscreen")
+    folder = Path(os.environ["V4_CHECK"])
+    os.environ.update(HOME=str(folder), V4_DATA=str(folder / "data"), V4_SHARED=str(folder / "shared"), LOCALAPPDATA=str(folder / "local"), XDG_CONFIG_HOME=str(folder / "config"))
+    from dataclasses import asdict
+    from v4.core import ipc
+    ipc.start_service = lambda: None
+    from PySide6 import QtGui
+    from v4.core import scene
+    from v4.devices import catalog
+    from v4.window import app
+    catalog.connected = lambda: []
+    QtGui.QAccessible.setActive(True)
+    qt = app.application()
+    view, bridge = app.window()
+    live, rooms, shown = ipc.Live(), ipc.Live("scene"), [scene.BLACKWIDOW_V4]
+
+    def spin(trouble, seconds=1.):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            live.publish({"stamp": time.monotonic(), "asleep": False, "ready": True, "follows": None, "status": "", "code": bridge.code, "folder": str(app.settings.FOLDER), "release": ipc.RELEASE,
+                          "devices": {}, "lights": {d.id: {"name": d.name, "state": "Lit", "kind": d.kind} for d in shown}, "colors": {}, "screen": trouble})
+            rooms.publish({"devices": [asdict(d) for d in shown]})
+            bridge.tick()
+            qt.processEvents()
+            time.sleep(.02)
+
+    def told():
+        """How many texts there are to read that have the reason."""
+        found, waiting = 0, [QtGui.QAccessible.queryAccessibleInterface(view)]
+        while waiting:
+            face = waiting.pop()
+            for child in map(face.child, range(face.childCount())):
+                if child and child.isValid() and not child.state().invisible:
+                    found += screen.WAYLAND in child.text(QtGui.QAccessible.Name)
+                    waiting.append(child)
+        return found
+    view.show()
+    counts, notes = {}, []
+    for size in ((1440, 900), (820, 520)):
+        view.resize(*size)
+        bridge.show("Ice Blue")
+        view.rootObject().setProperty("place", "profiles")
+        spin("")
+        counts[size] = [told()]
+        with bridge.store.edit("The screen") as data:
+            screened(data, f"Beyond {size[0]}")
+        bridge._apply()
+        spin(screen.WAYLAND)
+        counts[size].append(told())
+        if os.environ.get("V4_SHOTS"):
+            view.grabWindow().save(f"{os.environ['V4_SHOTS']}/screen-says-{size[0]}.png")
+        bridge.layer = bridge._look()["layers"][0]["id"]
+        notes.append(bridge.chosen["note"] == screen.WAYLAND and bridge.chosen["trouble"])
+        view.rootObject().setProperty("place", "studio")
+        spin(screen.WAYLAND)
+        counts[size].append(told())
+        spin("")
+        notes.append(bridge.chosen["note"] != screen.WAYLAND and not bridge.chosen["trouble"] and screen.WAYLAND not in bridge.status["text"])
+    check("says", all(none == 0 and page >= 2 and studio >= 2 for none, page, studio in counts.values()) and all(notes),
+          f"texts with the reason before, on the Profiles page and in the Studio: {counts}; in the settings, and gone again: {notes}")
+    view.setSource("")
+    return None
+
+
 def reads():
     if not (c := service("reads")):
         return
@@ -633,7 +701,7 @@ def cost():
 
 
 PARTS = {"read": read, "gone": gone, "windows": windows, "cells": cells, "strip": strip, "wall": wall, "others": others, "bars": bars, "calm": calm, "dark": dark, "flash": flash,
-         "reads": reads, "lag": lag, "delay": delay, "cost": cost}
+         "says": says, "reads": reads, "lag": lag, "delay": delay, "cost": cost}
 NEEDS = dict.fromkeys(("read", "gone", "delay", "cost"), ("Xvfb", "xrandr"))
 
 if __name__ == "__main__":

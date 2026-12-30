@@ -15,7 +15,7 @@ Item {
         Column {
             id: settings
             width: how.width; spacing: 9
-            Txt { visible: !!how.shown.note; width: parent.width; wrapMode: Text.WordWrap; size: 13; color: how.shown.trouble ? T.warn : T.muted; text: how.shown.note || "" }
+            Txt { visible: !!how.shown.note; width: parent.width; wrapMode: Text.WordWrap; size: 13; color: how.shown.trouble ? T.warn : T.muted; text: how.shown.note || ""; Accessible.role: Accessible.StaticText; Accessible.name: text }
             Txt { visible: how.shown.usesColors; text: "Colors"; size: 14; color: T.muted; height: 20 }
             Colors { visible: how.shown.usesColors; width: parent.width; colors: how.shown.colors }
             Row {

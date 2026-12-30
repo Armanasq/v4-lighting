@@ -117,7 +117,7 @@ class Bridge(QObject):
         self.store = store or Store()
         self.live, self.rooms, self.presses = ipc.Live(), ipc.Live("scene"), ipc.Presses()
         self.devices, self.placed, self.spots, self.glows, self.cells, self.first = {}, {}, {}, {}, {}, {}
-        self.lamps, self.ran = Lamps(), {}
+        self.lamps, self.ran, self.unseen = Lamps(), {}, ""  # unseen: why the lights can't follow the screen
         self.hardware = {}  # {name: (label, unit)} of the signals that are temperatures and speeds of this computer, see cooling.py
         self.lamps.failed.connect(self._refused)
         self.lamps.changed.connect(self.gear)
@@ -181,6 +181,10 @@ class Bridge(QObject):
         if before != self._status():
             self.gear.emit()
             self.changed.emit()
+        if frame and frame.get("screen", "") != self.unseen:
+            before, self.unseen = self.unseen, frame.get("screen", "")
+            if self.unseen or self.note == before:  # the lights stay dark, and nobody has to look for why
+                self.say(self.unseen)
         if seen:
             self._draw(now)
         self.ticked.emit()
@@ -717,10 +721,12 @@ class Bridge(QObject):
         dark = [light["name"] for light in f["lights"].values() if light["state"] == setup.BLUETOOTH_OFF]
         if dark and not self.off:
             text += f". {setup.BLUETOOTH_OFF}. Switch it on to light " + ", ".join(dict.fromkeys(dark))
+        if f.get("screen"):
+            text += f". {f['screen']}"
         if job == "takeover":
             text = f"Another copy of V4 Lighting runs the lights, from {f['folder']}"
         button, about = OWN_JOBS.get(job) or (setup.about(job) if job else ("", ""))
-        return {"text": text, "good": bool(f["ready"] or self.off) and job not in OWN_JOBS and (self.off or not dark), "action": button,
+        return {"text": text, "good": bool(f["ready"] or self.off) and job not in OWN_JOBS and (self.off or not dark) and not f.get("screen"), "action": button,
                 "about": about, "brief": setup.BRIEF.get(job, ""), "says": f["status"], "offer": job in setup.OFFERS, "busy": False,  # an offer: nothing is wrong, all lights go on
                 "dark": not lit or off}
 

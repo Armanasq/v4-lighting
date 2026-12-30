@@ -41,7 +41,7 @@ ASKING = 1 / 25     # the same where the system does not say that something chan
 CALM = 2., .2       # there: after so many seconds without a change it looks only so often
 AGAIN = 3           # seconds until the system is asked anew after it did not answer
 MONITORS = 2        # seconds after which it is looked up again which monitors there are
-WAYLAND = "Wayland does not let apps see the screen, so the lights cannot follow it. Log in with 'Ubuntu on Xorg' to use this."
+WAYLAND = "Your desktop runs on Wayland, which does not let apps see the screen, so the lights cannot follow it. To use this, choose 'Ubuntu on Xorg' when you log in."
 NEEDS = "Seeing what is on the screen needs an X11 session with the RENDER and RANDR extensions."
 
 
