@@ -13,7 +13,8 @@ from v4.window.bridge import Bridge  # noqa: E402
 lights = {"away:1": {"state": "Off or unreachable", "name": "SP548E"}, "there:2": {"state": "Lit", "name": "Lamp"},
           "weak:3": {"state": "Lit", "name": "Strip", "power": "Dimmed: tell V4 what feeds it"}}
 window = types.SimpleNamespace(_lit=lambda: lights, _left=dict, _shown=dict, _feeds=lambda id: id == "weak:3", off=False,
-                               name=lambda id: lights[id]["name"], strips={}, found=[], devices={}, _listed=lambda id: None)
+                               name=lambda id: lights[id]["name"], strips={}, found=[], devices={}, _listed=lambda id: None, lamps=types.SimpleNamespace(known={}))
+window._reported = lambda id: Bridge._reported(window, id)
 
 told = Bridge.apart.fget(window)
 assert [(one["id"], one.get("asks")) for one in told] == [("weak:3", True)], told  # only what the user can answer

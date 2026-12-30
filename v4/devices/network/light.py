@@ -136,6 +136,7 @@ class NetworkLight(base.Light):
 
     def __init__(self, entry, key=None):
         self.entry, self.key, self.device = entry, key or {}, place(entry)
+        self.called = f"{entry['family']} {entry['id'][-4:]}"  # in the log: which one of two alike. An id says nothing of the address, see store.ident()
         self.state, self.gone, self.stays, self.online, self.began = "Connecting", False, False, False, time.monotonic()
         self.failed, self.missed, self.retry, self.looked, self.lead = 0, 0, 0., 0., self.delay
         self.flashes, self.sent, self.sent_at, self.again = Flashes(), None, 0., 0
@@ -363,7 +364,7 @@ class NetworkLight(base.Light):
         if not self.known.left:
             self.known.left = self.state = why
             self.forget()  # what it shows is what its user wants
-            logging.info("%s light: %s", self.entry["family"], why)
+            logging.info("%s light: %s", self.called, why)
 
     def connect(self, now):
         if now < self.retry:
@@ -384,17 +385,17 @@ class NetworkLight(base.Light):
         if now - self.known.at > REST:
             self.known.tries = min(self.known.tries, TRIES - 1)
         self.looked = time.monotonic() - LOOK + self.settle
-        logging.info("%s light: answers after %.1f s", self.entry["family"], time.monotonic() - self.began)
+        logging.info("%s light: answers after %.1f s", self.called, time.monotonic() - self.began)
         return True
 
     def lost(self, error):
         if self.link and self.link.overdone():  # better slow than gone. Adding it again forgets this
-            logging.info("%s light: its connection stays slow from now on, as it ended after it was made faster", self.entry["family"])
+            logging.info("%s light: its connection stays slow from now on, as it ended after it was made faster", self.called)
             self.entry = {**self.entry, "gentle": True}
             if any(entry["id"] == self.entry["id"] for entry in store.lights()):
                 store.put(self.entry)
         if self.online:
-            logging.info("%s light: connection lost", self.entry["family"])
+            logging.info("%s light: connection lost", self.called)
             self.began = time.monotonic()
         self.online, self.sent, self.own = False, None, None
         self.failed += 1
@@ -402,7 +403,7 @@ class NetworkLight(base.Light):
         self.retry = time.monotonic() + wait
         state = str(error) if isinstance(error, net.Refused) else "Off or unreachable"
         if state != self.state:
-            logging.info("%s light: %s (%s)", self.entry["family"], state, type(error).__name__)
+            logging.info("%s light: %s (%s)", self.called, state, type(error).__name__)
         self.state = state
         self.shut()
 

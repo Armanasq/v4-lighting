@@ -362,7 +362,13 @@ class Bridge(QObject):
         self._edit(f"Rename {old}", change)
 
     def reported(self, id):
-        """What a device calls itself, and only if it says nothing the name of its model."""
+        """What a device calls itself. Of several lights of the network with one name the second that was added is "... 2" and so on, whichever answers first."""
+        said, known = self._reported(id), self.lamps.known
+        same = [one for one, light in known.items() if light["name"] == known[id]["name"]] if id in known else [id]
+        return f"{said} {same.index(id) + 1}" if same[0] != id else said
+
+    def _reported(self, id):
+        """Only if it says nothing the name of its model."""
         if id in self.strips:
             return self.strips[id]
         found, device = next((d for d in self.found if d.id == id), None), self.devices.get(id)
@@ -754,12 +760,14 @@ class Bridge(QObject):
         self.give_profile([id], name)
 
     def give_profile(self, ids, name):
-        """The devices get a copy, so that what is changed there changes nothing elsewhere, or the profile itself if it is such a copy."""
+        """The devices get a copy, so that what is changed there changes nothing elsewhere, or the profile itself if it is such a copy and no other device has it."""
         kinds = {self._described(id)["kind"].lower() for id in ids}
 
         def change(data):
             before = [data["devices"].get(id, looks.SHOWN)["look"] for id in ids]
-            own = name if re.search(r" \([a-z ]+\)( \d+)?$", name) else looks.for_devices(data, name, kinds.pop() if len(kinds) == 1 else "several")
+            elsewhere = {entry["look"].casefold() for id, entry in data["devices"].items() if id not in ids}  # also one that waits there until it is on its own again
+            copied = re.search(r" \([a-z ]+\)( \d+)?$", name) and name.casefold() not in elsewhere
+            own = name if copied else looks.for_devices(data, name, kinds.pop() if len(kinds) == 1 else "several")
             for id in ids:
                 looks.set_device(data, id, mode="own", look=own)
             for old in before:
@@ -946,6 +954,18 @@ class Bridge(QObject):
                     looks.tidy(data, entry["look"])
         self._edit(self.together(ids) + {"flow": " with the desk", "mirror": " mirroring the keyboard", "own": " on its own"}[mode], change)
 
+    def start_apart(self, ids):
+        """A strip that was added beside one of the same name starts with a copy of the profile: two of them are for two places, each to be set by itself."""
+        known, devices = self.lamps.known, self.store.data["devices"]
+        ids = [id for id in ids if id not in devices and known.get(id, {}).get("kind") == "strip" and self.reported(id) != known[id]["name"]]
+
+        def change(data):
+            for id in ids:
+                looks.set_device(data, id, mode="own", look=looks.for_devices(data, data["showing"]["look"], "strip"))
+        if ids:
+            self._edit(self.together(ids) + " on its own", change)
+        return ids
+
     def together(self, ids):
         return self.name(ids[0]) if len(ids) == 1 else f"{len(ids)} devices"
 
@@ -1056,7 +1076,9 @@ class Bridge(QObject):
         look = self._look()
         painted = self._painted(device)
         chosen = {painted.get(n) for n in self.selected}
-        return {**self._described(self.device, found), "paint": hexed(chosen.pop()) if len(chosen) == 1 and None not in chosen else "",
+        shown = self._shown(on=True)
+        sharing = [self.name(id) for id in self.devices if id != self.device and id in self._lit() and shown[id][0] is shown[self.device][0]]
+        return {**self._described(self.device, found), "sharing": sharing, "paint": hexed(chosen.pop()) if len(chosen) == 1 and None not in chosen else "",
                 "painted": [hexed(color) for color in dict.fromkeys(painted.values())][:8],
                 "coloredSelected": any(n in painted for n in self.selected), "lights": len(device.leds), "together": device.together, "named": keycaps.ours(device), "testable": bool(testing.places(device)),
                 "roles": {role: [l for l in layers if l["role"] == role] for role in ("base", "type", "idle")}, "role": self.role,

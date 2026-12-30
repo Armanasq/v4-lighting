@@ -91,6 +91,10 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 
 ### Fixed
 
+- Two strips with the same controller could not be set separately without knowing how. Both had the same name, an effect chosen for one changed both, and a profile made for one
+  strip was shared by both. Now the second is called "SP548E 2", a strip that is added beside one of the same name starts with a profile of its own, and such a profile is copied
+  for the other one.
+- The page of a device says at the top which other devices a change there also changes. A new button makes the device blink, to see which one it is.
 - Linux: a Razer device that is slow to answer gets more time, with longer pauses between the questions. A changed polling rate or other setting could be reported as failed
   and then written back when the app was closed, although the device had taken it.
 - Linux: the app notices when a Razer device stops answering while its picture stands still.

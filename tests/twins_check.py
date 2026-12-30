@@ -1,0 +1,258 @@
+#!/usr/bin/env python3
+"""Two strips with the same controller, each lit on its own: the real window off screen, and the real driver with two simulated SP548E.
+No service is started and no device is touched. About 15 seconds.
+
+    python3 tests/twins_check.py          V4_SHOTS=/some/folder also saves screenshots
+
+Pass criteria, written before the first run:
+  names   both controllers call themselves SP548E. The one that was added first is "SP548E" and the other "SP548E 2" on the cards, on the Desk page, on the
+          page of each and in what Undo says, whichever connects first. A name that the user gave stays as it is
+  tell    the page of a device says at its top whom a change there also changes, by name, and has a button that makes this device blink: only its id is asked for
+  own     the second on its own: an effect put on it changes its layers and not one of the first, and the other way round. Before that it shows what it showed
+  shared  the profile "... (strip)" of the first, given to the second as well, is a copy: a change of one leaves the other
+  joined  a profile given to both at once is one for both, as before
+  added   a strip that is added beside one of the same name starts on its own, with the layers that show at that moment, and one Undo puts it with the desk. The
+          first of its name does not, nor one that the user had set up before, nor a lamp
+  wire    (red 255, 0, 0 for the first and blue 0, 0, 255 for the second, then the other way round, in pieces) each controller gets only its own color. The dark piece at the end of a table, see banlanx.runs(), counts for nothing
+"""
+import json
+import os
+import re
+import shutil
+import socket
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+TMP = Path(tempfile.mkdtemp())
+os.environ.setdefault("V4_INSTANCE", f"twins-{os.getpid()}")  # its own locks and memory: never those of the running app
+os.environ.update(V4_DATA=str(TMP / "data"), V4_SHARED=str(TMP / "shared"), LOCALAPPDATA=str(TMP / "local"), XDG_CONFIG_HOME=str(TMP / "config"), QT_QPA_PLATFORM="offscreen")
+if sys.platform == "win32":
+    os.environ.setdefault("QT_QUICK_BACKEND", "software")
+    os.environ.setdefault("QT_QPA_FONTDIR", str(Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"))
+
+from dataclasses import asdict  # noqa: E402
+
+from v4.core import ipc, looks, scene  # noqa: E402
+
+ipc.start_service = lambda: None  # a service of a check would still drive the real devices
+
+from PySide6 import QtCore, QtGui  # noqa: E402
+
+from v4.devices import catalog, power  # noqa: E402
+from v4.devices.network import banlanx, bluetooth, light, store  # noqa: E402
+from v4.window import app, lamps  # noqa: E402
+
+FIRST, SECOND, LAMP = "banlanx:ffff00000001", "banlanx:000000000002", "wled:000000000003"  # the second comes first in any order of ids
+catalog.connected = lambda: []
+bad = []
+
+
+def check(name, good, text=""):
+    print(f"{'PASS' if good else 'FAIL'}  {name:8} {text}", flush=True)
+    bad.extend([] if good else [name])
+
+
+def entry(id, name="SP548E", kind="strip"):
+    return {"id": id, "family": id.partition(":")[0], "name": name, "count": 1, "length": 5000, "address": "Bluetooth", "own": None, "kind": kind, "supply": None}
+
+
+added = [entry(FIRST), entry(SECOND)]
+answer = {"lights": added, "families": {family: {"name": family, "hint": "", "needs": [], "effects": []} for family in ("banlanx", "wled")}}
+lamps.Lamps._talk = lambda self, question, told: told.update(answer, **({"added": question["address"]} if question["do"] == "add" else {}))
+strip = [light.place({"id": id, "family": "banlanx", "name": "SP548E", "count": 1, "zone": 100, "length": 5000, "pieces": True}) for id in (SECOND, FIRST)]
+shown = [scene.BLACKWIDOW_V4, *strip]
+
+QtGui.QAccessible.setActive(True)
+qt = app.application()
+view, bridge = app.window()
+live, rooms = ipc.Live(), ipc.Live("scene")
+data = lambda: bridge.store.data  # noqa: E731
+
+
+def spin(seconds=.4):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        live.publish({"stamp": time.monotonic(), "asleep": False, "ready": True, "follows": None, "status": "", "code": bridge.code, "folder": str(app.settings.FOLDER), "release": ipc.RELEASE,
+                      "devices": {}, "lights": {d.id: {"name": d.name, "state": "Lit", "kind": d.kind} for d in shown}, "colors": {}})
+        rooms.publish({"devices": [asdict(d) for d in shown]})
+        bridge.tick()
+        qt.processEvents()
+        time.sleep(.02)
+
+
+def texts():
+    found, waiting = [], [QtGui.QAccessible.queryAccessibleInterface(view)]
+    while waiting:
+        face = waiting.pop(0)
+        for child in map(face.child, range(face.childCount())):
+            if child and child.isValid() and not child.state().invisible:
+                found.append(child.text(QtGui.QAccessible.Name))
+                waiting.append(child)
+    return found
+
+
+def shot(name):
+    if os.environ.get("V4_SHOTS"):
+        spin(.6)
+        view.grabWindow().save(f"{os.environ['V4_SHOTS']}/twins-{name}.png")
+
+
+def layers(id):
+    return [layer["pattern"] for layer in bridge._shown()[id][0]["layers"]]
+
+
+def window():
+    view.show()
+    view.resize(1440, 900)
+    bridge.show("Ice Blue")
+    end = time.monotonic() + 30  # on a busy computer the devices and the answer of the helper come later. The check is what they are called then
+    while not (bridge.lamps.known and {FIRST, SECOND} <= {d["id"] for d in bridge.devicesFound}) and time.monotonic() < end:
+        spin(.1)
+    spin(.5)
+    cards = {d["id"]: d["name"] for d in bridge.devicesFound}
+    shot("gear")
+    view.rootObject().setProperty("place", "desk")
+    spin()
+    desk = texts()
+    view.rootObject().setProperty("place", "gear")
+    bridge.open(SECOND)
+    spin()
+    page = texts()
+    shot("page")
+    bridge.setDeviceBrightness(SECOND, 90, "")
+    undo = json.loads(bridge.store.history.read_text(encoding="utf-8"))["done"][-1]["text"]
+    bridge.rename(FIRST, "Shelf")
+    named = bridge.name(FIRST), bridge.name(SECOND)
+    bridge.rename(FIRST, "")
+    check("names", (cards[FIRST], cards[SECOND]) == ("SP548E", "SP548E 2") and any("SP548E 2" in t for t in desk) and "Rename SP548E 2" in page and named == ("Shelf", "SP548E 2") and undo == "Brightness of SP548E 2",
+          f"cards {cards[FIRST]!r}, {cards[SECOND]!r}; one renamed: {named}; {undo!r}")
+
+    whom = next((t for t in page if t.startswith("Changes here also change ")), "")
+    ipc.collect("identify")
+    blink = next((t for t in page if t.startswith("Blink")), "")
+    if blink:
+        view.rootContext().contextProperty("K").identify(SECOND)
+    check("tell", whom and "SP548E" in whom and "SP548E 2" not in whom and "BlackWidow" in whom and ipc.collect("identify") == SECOND, f"{whom!r}, {blink!r}")
+
+    before = layers(FIRST), layers(SECOND)
+    bridge.setMode(SECOND, "own")
+    same = layers(SECOND) == before[1]
+    bridge.open(SECOND)
+    bridge.putEffect("fire")
+    spin(.2)
+    alone = layers(FIRST), layers(SECOND)
+    says = [t for t in texts() if t.startswith("Changes here")]
+    bridge.open(FIRST)
+    bridge.putEffect("wave")
+    other = layers(FIRST), layers(SECOND)
+    check("own", same and alone[0] == before[0] and "fire" in alone[1] and "wave" in other[0] and other[1] == alone[1] and says == ["Changes here stay on this device"], f"{alone}, then {other}; {says}")
+
+    bridge.setMode(FIRST, "own")
+    copy = data()["devices"][FIRST]["look"]
+    bridge.setProfileOf(SECOND, copy)
+    bridge.open(SECOND)
+    bridge.putEffect("plasma")
+    spin(.2)
+    check("shared", " (strip)" in copy and data()["devices"][SECOND]["look"] != copy and "plasma" in layers(SECOND) and "plasma" not in layers(FIRST), f"{layers(FIRST)} and {layers(SECOND)}")
+
+    bridge.give_profile([FIRST, SECOND], "Ember")
+    check("joined", data()["devices"][FIRST]["look"] == data()["devices"][SECOND]["look"] != "Ember")
+
+    adding = view.rootContext().contextProperty("A")
+
+    def add(id, name="SP548E", kind="strip"):
+        """Its button is pressed on the Add page: what looks.json says of it then."""
+        added[:] = [one for one in added if one["id"] != id] + [entry(id, name, kind)]
+        spin(.2)
+        adding.fill(id.partition(":")[0], id, 0)
+        adding.add(id, {})
+        spin(.5)
+        return dict(data()["devices"].get(id, {}))
+    with bridge.store.edit("Start") as fresh:
+        fresh["devices"].clear()
+    now = [layer["pattern"] for layer in looks.find(data(), "Ice Blue")["layers"]]
+    added[:] = []
+    spin(.2)
+    first, second = add(FIRST), add(SECOND)
+    copied = [layer["pattern"] for layer in (looks.find(data(), second.get("look", "")) or {"layers": []})["layers"]]
+    bridge.undo()
+    undone = data()["devices"].get(SECOND, {}).get("mode", "flow")
+    bridge.setDeviceBrightness(SECOND, 50, "")
+    again = add(SECOND)
+    lamp = add(LAMP, "Lamp", "other"), add(LAMP[:-1] + "4", "Lamp", "other")
+    check("added", first.get("mode", "flow") == "flow" and second.get("mode") == "own" and copied == now and undone == "flow" and again == {"mode": "flow", "look": "", "brightness": 50} and lamp == ({}, {}),
+          f"first {first}, second {second} {copied}, undone {undone}, set up before {again}, lamps {lamp}")
+    view.setSource(QtCore.QUrl())
+
+
+class Strip:
+    """A controller, answering as in tests/strip_same_check.py."""
+    def __init__(self):
+        self.got, self.end, self.connected = [], None, False
+
+    def parts(self):
+        now = bytes((1, 6, 0, 1, 0, 0, 7, 1, 1, 200, 255, 9, 8, 7, 0, 0, 10, 10, 1, 16, 0, 255, 0, 0, 0, 255, 0, 14, 150, 9, 8, 7)) + bytes(52)
+        data = b"\1" + b"".join(bytes((kind, 0, len(chunk))) + chunk for kind, chunk in ((1, b"\0\x28V3.0.19 \6\3\3\0\1\0\1"), (3, now)))
+        pieces = [data[i:i + 14] for i in range(0, len(data), 14)]
+        return [bytes((0x53, 2, 0, len(pieces), i, len(piece))) + piece for i, piece in enumerate(pieces)]
+
+
+def wire():
+    """Both lit by the real driver at the same time, down to the calls to BlueZ."""
+    power.STRIP, power.PLUG = 100, 10 ** 6
+    address = {FIRST: "AA:BB:CC:00:00:01", SECOND: "AA:BB:CC:00:00:02"}
+    there = {f"/org/bluez/hci0/dev_{id[-1]}": Strip() for id in address}
+
+    def call(path, interface, method, values="()", timeout=5., want_fd=False):
+        if method == "GetManagedObjects":
+            objects = {"/org/bluez/hci0": {bluetooth.ADAPTER: {"Powered": True}}}
+            for (id, where), (at, one) in zip(address.items(), there.items()):
+                objects[at] = {bluetooth.DEVICE: {"Address": where, "Name": "SP548E", "RSSI": -50, "Connected": one.connected, "ServicesResolved": one.connected, "ManufacturerData": {20563: bytes((0x63, 0x10))}}}
+                objects[at + "/char0001"] = {bluetooth.CHARACTERISTIC: {"UUID": bluetooth.UUID.format("ffe1"), "Flags": ["write", "notify"]}}
+            return [objects]
+        one = there.get(path.partition("/char")[0])
+        if method in ("Connect", "Disconnect"):
+            one.connected = method == "Connect"
+        elif method == "AcquireNotify":
+            one.end, ours = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+            return [ours.detach(), 512]
+        elif method == "WriteValue":
+            sent = bytes(map(int, re.findall(r"byte (\d+)", values)))
+            if sent[1] == 2:
+                for part in one.parts():
+                    one.end.send(part)
+            elif sent[1] == 0x63:
+                one.got.append(sent[7:])
+        return []
+    bluetooth._call = call
+    lit = [banlanx.Light({"id": id, "family": "banlanx", "address": where, "port": 0, "name": "SP548E", "count": 1, "zone": 100, "pieces": True, "length": 5000, "volts": 12, "amps": 5, "watts": 1,
+                          "plug": False, "gentle": True, "firmware": "V3.0.19", "facts": []}) for id, where in address.items()]
+    told = []
+    for colors in ((255, 0, 0), (0, 0, 255)), ((0, 0, 255), (255, 0, 0)):
+        for one in there.values():
+            one.got.clear()
+        end = time.monotonic() + 1.5
+        while time.monotonic() < end:
+            for one, color in zip(lit, colors):
+                one.look = {"pattern": "", "colors": (), "seconds": 6., "level": 1.}
+                one.draw(bytes(color) * (one.device.rows * one.device.columns))
+            time.sleep(.02)
+        told.append([{tuple(v > 0 for v in table[i + 1:i + 4]) for table in one.got[1:] for i in range(0, len(table) - 3, 4) if table[i] and any(table[i + 1:i + 4])} for one in there.values()])
+    for one in lit:
+        one.release()
+    red, blue = {(True, False, False)}, {(False, False, True)}
+    check("wire", told == [[red, blue], [blue, red]], f"{told}, {[len(one.got) for one in there.values()]} messages")
+
+
+try:
+    window()
+    if sys.platform != "win32":  # there is no Bluetooth light on Windows
+        store.lights = lambda: []
+        wire()
+finally:
+    shutil.rmtree(TMP, ignore_errors=True)
+print("Twins check:", f"FAIL ({', '.join(bad)})" if bad else "PASS", flush=True)
+os._exit(bool(bad))

@@ -236,7 +236,10 @@ class Adding(QObject):
         elif "added" in answer:
             self.form, self.offers = {}, []
             self.found = [{**one, "added": one["added"] or (one["family"], one["address"]) == (question["family"], question["address"])} for one in self.found or []]
-            self.bridge.say("Added. Now it can be put on the desk or in the room.", False)
+            new = answer["added"]
+            apart = self.bridge.start_apart([new] if isinstance(new, str) else new)
+            self.bridge.say("Added. Now it can be put on the desk or in the room." + (
+                f" It is called {self.bridge.name(apart[0])} and has a profile of its own, so that each can be set by itself." if len(apart) == 1 else ""), False)
         self.changed.emit()
 
     @Slot()

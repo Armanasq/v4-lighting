@@ -141,6 +141,21 @@ Item {
       Column {
         id: cards
         width: 260; spacing: 12
+        Item {   // first, as it says which lights every change below reaches
+            width: 260; height: reach.y + reach.height + (root.page.mode === "own" ? 100 : 50)
+            Panel { anchors.fill: parent }
+            Txt { x: 14; y: 8; height: 22; text: "This device"; size: 15; strong: true }
+            Btn { visible: root.page.lit === true; anchors.right: parent.right; anchors.rightMargin: 10; y: 5; height: 28; size: 13; sign: "eye"; iconSize: 15; text: "Blink"; hint: "Blink " + root.page.name + " white for 5 seconds, to see which one it is"; onClicked: K.identify(root.page.id) }
+            Segment { x: 10; y: 38; size: 13; pad: root.page.main ? 24 : 9; value: root.page.mode
+                options: [{name: "flow", label: "With the desk"}].concat(root.page.main ? [] : [{name: "mirror", label: "Mirrors"}], [{name: "own", label: "On its own"}]); onPicked: n => D.setMode(root.page.id, n) }
+            Txt { id: reach; readonly property var others: root.page.sharing || []
+                x: 14; y: 80; width: 232; wrapMode: Text.WordWrap; size: 14; color: others.length ? T.lamp : T.muted; Accessible.role: Accessible.StaticText; Accessible.name: text
+                text: others.length ? "Changes here also change " + others.join(", ") : "Changes here stay on this device" }
+            Icon { x: 14; y: reach.y + reach.height + 13; name: "sun"; ink: T.muted }
+            Fader { x: 38; y: reach.y + reach.height + 8; width: 160; from: 0; to: 100; stepSize: 1; value: root.page.brightness || 0; say: "Brightness of " + root.page.name; onChanged: (v, drag) => D.setDeviceBrightness(root.page.id, v, drag) }
+            Txt { anchors.right: parent.right; anchors.rightMargin: 14; y: reach.y + reach.height + 8; height: 28; text: (root.page.brightness || 0) + " %"; strong: true }
+            Choice { visible: root.page.mode === "own"; x: 10; y: reach.y + reach.height + 50; width: 240; say: "Profile of " + root.page.name; value: root.page.look || ""; options: { const all = D.profiles; return all.map(p => p.name) } onPicked: n => D.setProfileOf(root.page.id, n) }
+        }
         Item {   // before all else, as nobody but the user knows it and the strip stays dim until then
             visible: root.page.feeds !== undefined && root.page.feeds.plug !== undefined; width: 260; height: feeds.height
             Panel { anchors.fill: parent }
@@ -163,17 +178,6 @@ Item {
         RoleCard { width: 260; role: "base"; title: "Base"; about: "Always on"; icon: "lightbulb" }
         RoleCard { width: 260; role: "type"; title: "When you type"; about: "On top, from the keys you press"; icon: "zap" }
         RoleCard { width: 260; role: "idle"; title: "When idle"; about: "On top while you are away"; icon: "moon"; after: true }
-        Item {   // how it goes together with the others
-            width: 260; height: root.page.mode === "own" ? 176 : 128
-            Panel { anchors.fill: parent }
-            Txt { x: 14; y: 8; height: 22; text: "This device"; size: 15; strong: true }
-            Segment { x: 10; y: 36; size: 13; pad: root.page.main ? 24 : 9; value: root.page.mode
-                options: [{name: "flow", label: "With the desk"}].concat(root.page.main ? [] : [{name: "mirror", label: "Mirrors"}], [{name: "own", label: "On its own"}]); onPicked: n => D.setMode(root.page.id, n) }
-            Icon { x: 14; y: 89; name: "sun"; ink: T.muted }
-            Fader { x: 38; y: 84; width: 160; from: 0; to: 100; stepSize: 1; value: root.page.brightness || 0; say: "Brightness of " + root.page.name; onChanged: (v, drag) => D.setDeviceBrightness(root.page.id, v, drag) }
-            Txt { anchors.right: parent.right; anchors.rightMargin: 14; y: 84; height: 28; text: (root.page.brightness || 0) + " %"; strong: true }
-            Choice { visible: root.page.mode === "own"; x: 10; y: 126; width: 240; say: "Profile of " + root.page.name; value: root.page.look || ""; options: { const all = D.profiles; return all.map(p => p.name) } onPicked: n => D.setProfileOf(root.page.id, n) }
-        }
         Btn { visible: root.page.testable === true; width: 260; sign: "keyboard"; text: "Test the keys"; hint: "Which keys arrive, and whether every light works"; onClicked: E.open(root.page.id) }
         Item {   // last, as it has nothing to do with light
             visible: I.now.has !== undefined; width: 260; height: visible ? kept.height : 0
