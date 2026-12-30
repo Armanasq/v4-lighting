@@ -7,6 +7,7 @@ Item {
     property point origin
     property real s: 1
     property rect bounds                     // where the names must stay
+    property bool places: true               // whether its corners show too, where a click starts it. Not where a click chooses lights
     readonly property var ends: K.one.ends || null
     readonly property var turned: { const a = thing.angle * Math.PI / 180; return [Math.cos(a), Math.sin(a)] }
     readonly property var line: thing.line.map(p => Qt.point(origin.x + (thing.x + p[0] * turned[0] - p[1] * turned[1]) * s, origin.y + (thing.y + p[0] * turned[1] + p[1] * turned[0]) * s))
@@ -23,7 +24,7 @@ Item {
         }
     }
     Repeater {   // its corners with their numbers in the list, and on an edge a click starts it there
-        model: (K.one.corners || []).length
+        model: root.places ? (K.one.corners || []).length : 0
         Item {
             id: turn
             required property int index

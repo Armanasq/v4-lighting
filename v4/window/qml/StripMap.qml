@@ -1,56 +1,76 @@
 import QtQuick
-// A strip as it lies around the desk, from above, on its own page: with its start and end to drag, and beside it their numbers.
+// A strip as it lies, large and lit as it is now: on the desk from above, or behind a monitor from the front. Its start and end can be dragged here.
+// Its corners can be used while it is `placing`; else the page chooses lights on it, whose places it gets from `spots`.
 Item {
     id: root
     property string which                  // its id
-    property bool single                   // one light, so one color
-    property bool together                 // the pieces are calculated, but its controller shows one color for all
+    property bool placing: false
+    property var covered: []               // lights to mark
     readonly property var thing: K.one.id === which ? K.things.find(t => t.id === which) || null : null
+    readonly property bool front: thing !== null && thing.way === "screen"
+    readonly property bool walls: K.space.room === true && (K.one.ends || {}).edge === "room"
     readonly property var box: thing ? [Math.max(K.space.width / 2, Math.abs(thing.x) + thing.across), Math.max(K.space.depth / 2, Math.abs(thing.y) + thing.down)] : [1, 1]
     property real kept: 0                  // the scale while a corner is pulled: a strip that grows under the mouse must not shrink its picture
-    readonly property real s: kept || Math.max(.001, Math.min((stage.width - 80) / 2 / box[0], (stage.height - 84) / 2 / box[1]))
+    readonly property real s: kept || Math.max(.001, Math.min((width - 130) / 2 / box[0], (height - 100) / 2 / box[1]))
+    readonly property var pieces: {        // [{light, x, y, long, angle}], the middle of each light in this picture
+        const seen = front ? Y.now.view : thing, picture = shown.item
+        if (!seen || !seen.runs || front && !(picture && picture.origin)) return []
+        const by = front ? picture.s : s, at = front ? picture.origin : Qt.point(width / 2 + thing.x * s, height / 2 + thing.y * s), turn = front ? 0 : thing.angle * Math.PI / 180, c = Math.cos(turn), n = Math.sin(turn), found = []
+        for (const run of seen.runs) {
+            const lights = run.to - run.from, dx = run.b[0] - run.a[0], dy = run.b[1] - run.a[1]
+            for (let i = Math.max(0, Math.ceil(run.from - .5)); lights > 0 && i + .5 < run.to && i < thing.count; i++) {
+                const share = (i + .5 - run.from) / lights, x = run.a[0] + dx * share, y = run.a[1] + dy * share
+                found.push({light: i, x: at.x + (x * c - y * n) * by, y: at.y + (x * n + y * c) * by, long: Math.hypot(dx, dy) / lights * by, angle: Math.atan2(dy, dx) + turn})
+            }
+        }
+        return found
+    }
+    readonly property real thick: thing ? Math.max(5, thing.tape * s) : 5
+    readonly property var spots: pieces.map(p => {   // a frame around each, large enough to hit
+        const w = Math.max(14, Math.abs(Math.cos(p.angle)) * p.long + 8), h = Math.max(14, Math.abs(Math.sin(p.angle)) * p.long + 8)
+        return {light: p.light, x: p.x - w / 2, y: p.y - h / 2, w: w, h: h}
+    })
+    clip: true
     onWhichChanged: K.select([which], "only")
-    Txt {
-        id: note
-        readonly property int runs: root.thing && K.one.runs || 0
-        visible: root.single || root.together || runs > 0; y: 4; width: stage.width - 8; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter; size: 14; color: T.muted
-        text: root.together ? "Every piece as calculated. So far this controller shows one color for the whole strip" : root.single ? "This controller shows one color for the whole strip" : "This controller shows at most " + runs + " runs of color at once along the strip"; Accessible.role: Accessible.StaticText; Accessible.name: text
+    Rectangle {
+        readonly property var walls: K.space.box || [0, 0, 0, 0]
+        visible: root.walls; x: root.width / 2 + walls[0] * root.s; y: root.height / 2 + walls[1] * root.s; width: (walls[2] - walls[0]) * root.s; height: (walls[3] - walls[1]) * root.s
+        color: "#0fffffff"; border.width: 2; border.color: "#4a4f5a"
     }
-    Item {
-        id: stage
-        y: note.visible ? note.height + 6 : 0; width: root.width - (root.wide ? 536 : 268); height: parent.height - y
-        Rectangle {
-            visible: !root.thing || root.thing.way !== "screen"; objectName: "desk from above"; anchors.centerIn: parent; width: K.space.width * root.s; height: K.space.depth * root.s; radius: 4; border.width: 1; border.color: "#3a3e47"
-            gradient: Gradient { GradientStop { position: 0; color: "#1c1e23" } GradientStop { position: 1; color: "#141519" } }
-            Txt { visible: parent.width > 200 && parent.height > 120; anchors.centerIn: parent; size: 13; color: T.muted; text: "Your desk from above" }
-        }
-        Loader {
-            active: root.thing !== null; anchors.fill: parent
-            sourceComponent: root.thing && root.thing.way === "screen" ? front : above
-            Component { id: front; StripFront {} }
-            Component { id: above; Item {
-                Item { x: stage.width / 2 + root.thing.x * root.s; y: stage.height / 2 + root.thing.y * root.s; rotation: root.thing.angle
-                    StripView { thing: root.thing; mm: root.s; body: false }
-                    StripView { thing: root.thing; mm: root.s } }
-                PartMarks { visible: root.thing.way === "segments"; onPullingChanged: root.kept = pulling ? root.s : 0; Component.onDestruction: root.kept = 0; anchors.fill: parent; s: root.s; origin: Qt.point(stage.width / 2, stage.height / 2) }
-                EndMarks { visible: root.thing.way === ""; anchors.fill: parent; thing: root.thing; s: root.s; origin: Qt.point(stage.width / 2, stage.height / 2); bounds: Qt.rect(0, 0, stage.width, stage.height) }
-            } }
-        }
+    Rectangle {
+        visible: !root.front; objectName: "desk from above"; anchors.centerIn: parent; width: K.space.width * root.s; height: K.space.depth * root.s; radius: 6; border.width: 1; border.color: "#4a4f5a"
+        gradient: Gradient { GradientStop { position: 0; color: "#23262d" } GradientStop { position: 1; color: "#17191e" } }
     }
-    readonly property bool wide: width > 780
-    Component { id: way; StripWay {} }
-    Component { id: parts; StripParts {} }
-    Component { id: monitor; StripScreen { picture: false } }
-    Scroll {
-        x: stage.width + 12; width: 256; height: parent.height; contentHeight: numbers.height
-        Column {
-            id: numbers; width: parent.width - 10; spacing: 16
-            StripStart { picture: false; numbers: !root.wide; width: parent.width }
-            Loader { active: !root.wide && Y.now.way !== "screen"; visible: active; width: parent.width; sourceComponent: Y.now.way ? parts : way }
+    Loader {
+        id: shown
+        active: root.thing !== null; anchors.fill: parent
+        sourceComponent: root.front ? screen : above
+        Component { id: screen; StripFront { placing: root.placing } }
+        Component { id: above; Item {
+            Item { x: root.width / 2 + root.thing.x * root.s; y: root.height / 2 + root.thing.y * root.s; rotation: root.thing.angle
+                StripView { thing: root.thing; mm: root.s; body: false }
+                StripView { thing: root.thing; mm: root.s } }
+        } }
+    }
+    Repeater {   // each light for a screen reader, with a line on both sides of those that are chosen
+        model: root.placing ? 0 : root.pieces.length
+        Item {
+            id: piece
+            required property int index
+            readonly property var one: root.pieces[index] || {light: -1, x: 0, y: 0, long: 0, angle: 0}
+            readonly property bool on: root.covered.indexOf(one.light) >= 0
+            x: one.x - width / 2; y: one.y - height / 2; width: Math.max(1, one.long); height: root.thick + 10; rotation: one.angle * 180 / Math.PI
+            Accessible.role: Accessible.Button; Accessible.name: "Light " + (one.light + 1); Accessible.selected: on; Accessible.onPressAction: D.pick(one.light, false, false)
+            Rectangle { visible: piece.on; width: parent.width + .5; height: 2; color: "white" }
+            Rectangle { visible: piece.on; width: parent.width + .5; height: 2; y: parent.height - 2; color: "white" }
         }
     }
-    Scroll {
-        visible: root.wide; x: stage.width + 280; width: 256; height: parent.height; contentHeight: list.height
-        Loader { id: list; active: parent.visible; width: parent.width - 10; sourceComponent: Y.now.way === "screen" ? monitor : Y.now.way ? parts : way }
+    Loader {
+        active: root.thing !== null && !root.front; anchors.fill: parent
+        sourceComponent: Item {
+            PartMarks { visible: root.placing && root.thing.way === "segments"; onPullingChanged: root.kept = pulling ? root.s : 0; Component.onDestruction: root.kept = 0; anchors.fill: parent; s: root.s; origin: Qt.point(root.width / 2, root.height / 2) }
+            EndMarks { visible: root.thing.way === ""; places: root.placing; anchors.fill: parent; thing: root.thing; s: root.s; origin: Qt.point(root.width / 2, root.height / 2); bounds: Qt.rect(4, 4, root.width - 8, root.height - 8) }
+        }
     }
+    Plate { visible: !root.front; anchors.horizontalCenter: parent.horizontalCenter; y: 8; text: root.walls ? "Your room from above" : "Your desk from above" }
 }

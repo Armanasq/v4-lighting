@@ -9,7 +9,8 @@ Item {
     readonly property var layers: (D.page.roles || {})[role] || []
     readonly property bool on: D.page.role === role
     property bool after: false
-    height: 52 + Math.max(1, layers.length) * 50 + 8 + (after && layers.length ? 38 : 0)
+    readonly property bool small: !layers.length && !on   // one line for what is not used and not chosen
+    height: small ? 48 : 52 + Math.max(1, layers.length) * 50 + 8 + (after && layers.length ? 38 : 0)
     Behavior on height { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
     activeFocusOnTab: true
     Keys.onReturnPressed: D.chooseRole(role); Keys.onEnterPressed: D.chooseRole(role); Keys.onSpacePressed: D.chooseRole(role)
@@ -17,12 +18,13 @@ Item {
     Panel { anchors.fill: parent; lit: root.on }
     Rectangle { anchors.fill: parent; anchors.margins: -3; radius: 15; color: "transparent"; border.width: 2; border.color: T.lamp; visible: root.activeFocus }
     Icon { x: 14; y: 14; name: root.icon; size: 20; ink: root.on ? T.lamp : T.muted }
-    Txt { x: 44; y: 7; height: 20; text: root.title; size: 17; strong: true; color: root.on ? T.lamp : T.text }
-    Txt { x: 44; y: 27; height: 16; width: parent.width - 54; text: root.about; size: 13; color: T.muted }
+    Txt { x: 44; y: root.small ? 14 : 7; height: 20; text: root.title; size: 17; strong: true; color: root.on ? T.lamp : T.text }
+    Txt { visible: root.small; anchors.right: parent.right; anchors.rightMargin: 14; y: 14; height: 20; text: "Nothing yet"; size: 13; color: T.muted }
+    Txt { visible: !root.small; x: 44; y: 27; height: 16; width: parent.width - 54; text: root.about; size: 13; color: T.muted }
     HoverHandler { cursorShape: Qt.PointingHandCursor }
     TapHandler { onTapped: D.chooseRole(root.role) }
     Column {
-        y: 50; x: 8; width: parent.width - 16
+        visible: !root.small; y: 50; x: 8; width: parent.width - 16
         Repeater {
             model: root.layers.length
             Item {
@@ -45,7 +47,7 @@ Item {
                 Btn { id: eye; anchors.right: parent.right; anchors.rightMargin: 4; y: 8; width: 30; height: 30; flat: true; iconSize: 17; sign: one.modelData.on ? "eye" : "eye-off"; hint: (one.modelData.on ? "Hide " : "Show ") + one.modelData.label; onClicked: D.toggleLayer(one.modelData.id) }
             }
         }
-        Txt { visible: !root.layers.length; x: 8; height: 44; text: root.on ? "Nothing yet. Pick an effect below." : "Nothing yet"; size: 14; color: T.muted }
+        Txt { visible: !root.layers.length; x: 8; height: 44; text: "Nothing yet. Pick an effect below."; size: 14; color: T.muted }
     }
     Item {
         visible: root.after && root.layers.length > 0; x: 14; width: parent.width - 28; height: 30; anchors.bottom: parent.bottom; anchors.bottomMargin: 10

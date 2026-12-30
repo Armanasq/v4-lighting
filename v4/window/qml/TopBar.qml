@@ -4,6 +4,7 @@ import QtQuick.Controls.Basic as C
 Item {
     id: root
     height: 60; z: 10
+    function ask(id) { window.asked = id; D.open(id) }
     readonly property real notice: D.apart.length || D.instead ? 30 : 0    // the room that the notice needs below the bar
     readonly property string among: { const all = D.profiles; return all.filter(p => p.favorite).length > 1 ? ", among your favorites" : "" }
     function pick(name) { list.close(); D.show(name) }      // not in the entry itself, which is gone once the list is closed
@@ -59,7 +60,7 @@ Item {
                             Icon { x: 12; y: 9; size: 16; name: heed.one.waits ? "triangle-alert" : "unlink"; ink: heed.one.waits ? T.warn : T.lamp }
                             Txt { x: 36; y: 6; height: 20; width: parent.width - 44; size: 14; strong: true; text: heed.one.name }
                             Txt { id: why; x: 36; y: 26; width: parent.width - 44; size: 13; wrapMode: Text.WordWrap; color: heed.one.waits ? T.warn : T.muted; text: heed.one.text }
-                            Btn { visible: heed.one.asks === true; x: 36; y: 30 + why.height; height: 30; size: 13; text: "Tell it"; hint: "What feeds " + heed.one.name; onClicked: { const id = heed.one.id; list.close(); D.open(id) } }
+                            Btn { visible: heed.one.asks === true; x: 36; y: 30 + why.height; height: 30; size: 13; text: "Tell it"; hint: "What feeds " + heed.one.name; onClicked: { const id = heed.one.id; list.close(); root.ask(id) } }
                             Btn { visible: !heed.one.waits; x: 36; y: 30 + why.height; height: 30; size: 13; sign: "link"; iconSize: 15; text: "With the others again"; hint: heed.one.name + " shows the chosen profile again"; onClicked: D.setMode(heed.one.id, "flow") }
                         }
                     }
@@ -95,7 +96,7 @@ Item {
             parent: root; visible: (D.apart.length > 0 || D.instead !== "") && !list.visible; z: 1
             x: Math.max(24, Math.min(middle.x + profile.x + (profile.width - width) / 2, root.width - width - 24)); y: 63; height: 24; width: Math.min(said.implicitWidth + 44, root.width - 48)
             Accessible.name: said.text; Accessible.description: first.asks && !several && !D.instead ? "Opens the questions about it" : "Opens the list of profiles"
-            onClicked: first.asks && !several && !D.instead ? D.open(first.id) : list.visible ? list.close() : list.open()
+            onClicked: first.asks && !several && !D.instead ? root.ask(first.id) : list.visible ? list.close() : list.open()
             Keys.onReturnPressed: clicked()
             Keys.onEnterPressed: clicked()
             HoverHandler { cursorShape: Qt.PointingHandCursor }

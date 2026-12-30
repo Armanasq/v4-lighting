@@ -20,6 +20,7 @@ HOLD = 10           # seconds that a strip counts as dimmed after the last frame
 PLAIN = bytes(range(256))
 _DIM = [bytes(value * step // 255 for value in range(256)) for step in range(256)]
 VOLTS = 5, 12, 24
+CROWD = 500         # lights a metre that no strip has. More follow only from a wrong length, such as 5 cm for 5 m, which would make it look harmless
 ASKS = {"volts": VOLTS, "amps": (.1, 100), "watts": (.5, 100)}  # what each answer can be: one of these, or from one to the other
 
 
@@ -33,6 +34,13 @@ def checked(entry):
     if type(entry.get("plug")) is bool:
         found["plug"] = entry["plug"]
     return found
+
+
+def likely(length, count, around=0):
+    """None if so many lights can lie on so many mm, else the length that it probably is. `around`: the way around the monitor that the strip is behind."""
+    if 1000 * count / length <= CROWD and length >= around / 2:
+        return None
+    return around or next((length * times for times in (10, 100) for dense in (30, 60, 96, 144) if abs(1000 * count / (length * times) / dense - 1) < .05), 1000 * count / 60)
 
 
 class Supply:

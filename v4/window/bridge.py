@@ -531,7 +531,15 @@ class Bridge(QObject):
         desk_ = self.store.data["desk"]
         typed = next((desk.measured(e) for e in desk_["arrangements"][desk_["current"]]["devices"] if e["id"] == id), None)
         length = typed or (strip.get("length") if strip else lamp["length"] if lamp["measured"] else None) or 0
-        return {**{key: f"{said[key]:g}" if key in said else "" for key in power.ASKS}, "plug": {True: "yes", False: "no"}.get(said.get("plug"), ""), "length": length,
+        around = 2 * sum((self._behind(self.store.data, id) or {}).get("size", ()))
+        lights = len(self.devices[id].leds) if id in self.devices else strip.get("count", 0) if strip else 0
+        probably = power.likely(length, lights, around) if length and type(lights) is int else None
+        unit = desk_["unit"]
+        doubt = {"text": f"{lights} lights on {round(length / desk.UNITS[unit], 2):g} {unit} cannot be." if 1000 * lights / length > power.CROWD else "That is much less than once around its monitor.",
+                 "length": f"{round(probably / desk.UNITS[unit], 1):g} {unit}", "say": f"{probably / 1000:.2f} m"} if probably else {}
+        if doubt:
+            doubt["text"] += f" Is it {doubt['say']}?"
+        return {**{key: f"{said[key]:g}" if key in said else "" for key in power.ASKS}, "plug": {True: "yes", False: "no"}.get(said.get("plug"), ""), "length": length, "doubt": doubt,
                 "strip": bool(strip) or lamp.get("kind") == "strip"}
 
     @Slot(str, str, str)
@@ -557,6 +565,11 @@ class Bridge(QObject):
             self._edit(f"What feeds {self.name(id)}", change)
         else:
             self.lamps.feed(id, said)
+
+    @staticmethod
+    def _behind(data, id):
+        """The monitor that a strip is behind, as its place on the desk has it, or None."""
+        return next((e.get("screen") for e in data["desk"]["arrangements"][data["desk"]["current"]]["devices"] if e["id"] == id), None)
 
     @Property("QVariantList", notify=changed)
     def apart(self):

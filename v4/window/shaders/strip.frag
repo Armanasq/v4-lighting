@@ -5,7 +5,7 @@ layout(location = 0) out vec4 fragColor;
 layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix;
     float qt_Opacity;
-    float rows, first, count, lights;  // of `colors`: how many rows, this strip's first light, lights in a row, lights of the strip
+    float row, rows, first, count, lights;  // the row of `colors`, how many there are, this strip's first light, lights in a row, lights of the strip
     float from, to;    // which lights of the strip are on this part
     float low, high;   // its colors go over into those of these lights, and not across a cable to others
     float len, around; // of the part, and how far its light reaches
@@ -17,7 +17,7 @@ layout(std140, binding = 0) uniform buf {
 layout(binding = 1) uniform sampler2D colors;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-vec3 one(float n) { return pow(texture(colors, vec2((first + clamp(n, low, max(low, high - 1.)) + .5) / count, .5 / rows)).rgb, vec3(2.2)); }
+vec3 one(float n) { return pow(texture(colors, vec2((first + clamp(n, low, max(low, high - 1.)) + .5) / count, (row + .5) / rows)).rgb, vec3(2.2)); }
 float side(vec2 p, vec2 to) { return distance(p, to * clamp(dot(p, to) / dot(to, to), 0., 1.)); }
 
 void main() {

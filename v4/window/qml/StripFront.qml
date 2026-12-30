@@ -2,17 +2,22 @@ import QtQuick
 // The strip behind a screen as it is seen from the front, through the screen: where it starts and which way it runs. A click on a corner starts it there.
 Item {
     id: root
+    property bool placing: true          // whether a click on a corner starts it there
+    readonly property bool large: height > 260
     readonly property var way: Y.now
     readonly property var view: way.view || {runs: [], first: 0, seen: 1, tape: 10}
-    readonly property real s: Math.max(.001, Math.min((width - 64) / (way.wide || 1), (height - 84) / (way.high || 1)))
+    readonly property real s: Math.max(.001, Math.min((width - 64) / (way.wide || 1), (height - (large ? 120 : 84)) / ((way.high || 1) + (large ? 90 : 0))))
+    readonly property real foot: large ? 90 * s : 0     // the stand below it, so that it is seen to be a monitor
+    readonly property point origin: Qt.point(width / 2, 24 + (height - 24 - foot) / 2)
     Accessible.role: Accessible.Graphic; Accessible.name: way.says || ""
-    Txt { width: parent.width; height: 24; horizontalAlignment: Text.AlignHCenter; size: 14; color: T.muted; text: "Seen from the front" }
     Item {
         id: mid
-        x: root.width / 2; y: 24 + (root.height - 24) / 2
+        x: root.origin.x; y: root.origin.y
         StripView { thing: root.view; mm: root.s; body: false }
+        Rectangle { visible: root.large; width: 110 * root.s; height: root.foot; x: -width / 2; y: (root.way.high || 0) / 2 * root.s; color: "#1a1d23" }
+        Rectangle { visible: root.large; width: 260 * root.s; height: 12 * root.s; radius: height / 2; x: -width / 2; y: (root.way.high || 0) / 2 * root.s + root.foot - height; color: "#30343d" }
         Rectangle {
-            width: (root.way.wide || 0) * root.s; height: (root.way.high || 0) * root.s; x: -width / 2; y: -height / 2; radius: 4; border.width: 2; border.color: "#5a606c"; color: "#b0101217"
+            width: (root.way.wide || 0) * root.s; height: (root.way.high || 0) * root.s; x: -width / 2; y: -height / 2; radius: 4; border.width: 2; border.color: "#5a606c"; color: "#f4101217"
             Txt { anchors.centerIn: parent; visible: parent.width > 130; size: 13; color: T.muted; text: "Screen" }
         }
         StripView { thing: root.view; mm: root.s }
@@ -30,6 +35,11 @@ Item {
         Rectangle {
             readonly property var at: root.way.end || [0, 0]
             x: at[0] * root.s - 7; y: at[1] * root.s - 7; width: 14; height: 14; radius: 7; color: "#101217"; border.width: 3; border.color: T.lamp
+            Rectangle {   // on the screen, as the name of the start is beside it
+                visible: root.large; width: end.implicitWidth + 18; height: 24; radius: 12; color: "#f0101217"; border.width: 1; border.color: T.lamp
+                x: parent.at[0] > 0 ? -width - 6 : 20; y: parent.at[1] > 0 ? -34 : 24
+                Txt { id: end; anchors.centerIn: parent; size: 14; strong: true; color: T.lamp; text: "End" }
+            }
         }
         Repeater {
             model: (root.way.corners || []).length
@@ -39,9 +49,10 @@ Item {
                 readonly property var one: (root.way.corners || [])[index] || {x: 0, y: 0, corner: "", start: false}
                 x: one.x * root.s - 9; y: one.y * root.s - 9; width: 18; height: 18; radius: 9
                 color: one.start ? T.lamp : "#101217"; border.width: over.containsMouse ? 3 : 2; border.color: one.start ? "#101217" : over.containsMouse ? T.lamp : T.muted
-                visible: one.start || over.containsMouse || !root.way.end || Math.hypot(one.x - root.way.end[0], one.y - root.way.end[1]) * root.s > 16
+                visible: one.start || root.placing && (over.containsMouse || !root.way.end || Math.hypot(one.x - root.way.end[0], one.y - root.way.end[1]) * root.s > 16)
                 MouseArea {
                     id: over
+                    enabled: root.placing; visible: enabled
                     anchors.fill: parent; anchors.margins: -8; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Y.setCorner(dot.one.corner)
                     Accessible.role: Accessible.Button; Accessible.name: "Start in the picture: " + dot.one.corner; Accessible.onPressAction: Y.setCorner(dot.one.corner)
                 }
@@ -53,4 +64,5 @@ Item {
             }
         }
     }
+    Plate { anchors.horizontalCenter: parent.horizontalCenter; y: root.large ? 8 : 0; text: "Seen from the front" }
 }

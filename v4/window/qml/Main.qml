@@ -7,6 +7,7 @@ Rectangle {
     property var before: ["gear", ""]  // where the settings were opened from: the page, and the device on it
     property string last              // the card that the keyboard opened a device from: it gets the keyboard back
     property string opener: "profiles"  // where the Studio was opened from
+    property string asked              // the device that a notice wants answers about: its page opens at the questions
     function go(where) {
         if (where === "settings" && place !== where) before = [place, D.page.id || ""]
         if (where === "studio" && ["desk", "room", "profiles"].includes(place)) opener = place
