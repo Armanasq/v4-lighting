@@ -785,7 +785,7 @@ def behind_screen(now, device, inches=27, shape=(16, 9), size=None, x=0, y=None,
     inset            mm from the edges of the picture to the middle of the strip
     corner           where it starts, one of segments.CORNERS. From there it goes along so many `sides`, 1 to 4: bottom right,
                      not clockwise and 4 is up, left, down and right, back to where it began
-    wall             mm from the strip to the wall that it lights, 10 to 1000. Saved as entry["screen"]["wall"], 150 where nobody said
+    wall             mm from the strip to the wall that it lights, 10 to 1000. Saved as entry["screen"]["wall"], 70 where nobody said
     wall_color       of that wall, 0xRRGGBB as a number. Saved as entry["screen"]["wall_color"], 0xFFFFFF (white) where nobody said
     length           only if it is known to be another one than the way around: then what is longer than the way is at its end. Else nobody
                      types a length: the way follows from the size and the inset, and the lights are spread over all of it
