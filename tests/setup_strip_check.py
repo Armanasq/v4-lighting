@@ -1,0 +1,584 @@
+#!/usr/bin/env python3
+"""A strip is set up before it is lit: the real window off screen, the real functions of the helper and the real driver with two simulated SP548E.
+No service is started and no device is touched. About 40 seconds. Linux only, as the Bluetooth lights are.
+
+    python3 tests/setup_strip_check.py          V4_SHOTS=/some/folder also saves screenshots
+
+Pass criteria, written before the page was. The main case is a strip behind a 27 inch monitor: WS2812B, 60 LEDs per metre, on a supply of 5 V and 5 A, once
+around from the bottom right corner, up first. The numbers are worked out by hand:
+  nothing  after "Add" the setup is there, and no color was sent, nothing is saved and looks.json is as it was. After "Cancel" too, and the draft is gone
+  told     what the controller says has "From" its source, and no answer is filled in: length, LEDs, chip, volts, amperes, plug and place are empty
+  asks     "Add it" with an answer missing: one sentence for each gap in turn, and still nothing is sent or saved
+  guess    nobody types a length behind a monitor: 27 inch and 16:9 is 597.7 x 336.2 mm, once around 1868 mm, 112 LEDs at 60 per metre. Corrected to 104 LEDs it is
+           1733 mm, so the strip runs (1867.8 - 1733.3) / 8 = 17 mm inside the edge. A connected monitor that tells its size can be chosen instead. Not behind it any more: empty again
+  doubt    a real case of 31 December: 100 lights, 5 V, 1.5 A, 12 W per metre, and 50 mm typed for 1.87 m. Behind the 27 inch monitor the page says at once that 100 lights on it
+           cannot be, offers 1.87 m as a button, and neither page nor helper adds it. 100 on 50 mm elsewhere: 1.67 m, as 60 per metre are the most usual; 288 on 20 mm: 100 times as
+           much, 2 m with 144 per metre. 60 per metre on 50 mm: asked, but not refused. The desk strip, 720 LEDs but 20 chips per metre, is not asked. A strip saved like that before:
+           its page asks the same and one click on the button corrects it, and full white of 6000 mA + 100 is dimmed to the 1200 that 1.5 A may give, as if it had no length
+  last     "Light the last LED" with 112: 111 dark ones and one white. With 104: 103 and one. Then it gets back what it showed before. After it the draft is still a draft
+  wall     at the start what segments.py has as usual and white, and only behind a monitor; 0, 5 mm, a word and nothing are refused with the limits; later the device's page changes both, one
+           Undo for each, and 0 there becomes the least that is possible, which is said
+  clash    WS2812B on 12 V and on 24 V: refused by the page, by setup() and by a file written by hand; a serial strip the same. Not lit by any of them
+  white    112 LEDs take 112 x 60 mA + 112 mA dark = 6.8 A. Of 5 A it may give 4 A, and 3 A while the small plug may carry it: (3000 - 112) / 6720 = 43 %, step 109
+           of 255. Fed directly: (4000 - 112) / 6720 = 58 %, step 147. 5 W per metre typed by hand, less than its LEDs take, changes none of it. 2 m on 5 V 2 A,
+           not over the plug: (1600 - 120) / 7200, step 52 of 255, which is 20 %
+  saved    112 LEDs at 60 per metre are 1867 mm; the entry has exactly these answers and is the same when the file is read again; the driver made from it sends white as 109 of 255 at most. (Its step of the
+           picture is higher, as its curve comes after that: the first form of this criterion took the step itself.)
+  two      the desk strip on its own controller, 12 V 5 A, keeps its entry to the last byte while the other is set up and changed, and its limit: 4.35 m x 10 W /
+           12 V = 3625 mA for white. The other way round as well
+  place    it lies as desk.behind_screen() has it: from the bottom right seen from the front up, left, down and right to its start, at the edge, shining to the wall.
+           One Undo takes it off the desk, and what the helper has saved stays
+  order    a strip that takes green first, on a controller that does not know: the test shows green, red, blue. After that answer red goes out as (0, 255, 0) and
+           the second test shows red, green, blue. For each of the 6 orders of a strip and each of the 6 that a test can have, one answer leads to the right colors
+  later    "Set up" shows all answers again; another length is saved, in the helper's file and on the desk, and its place stays
+  refused  texts, NaN, lists, 0 and too much for each answer, and a draft written by hand: a sentence, nothing is saved
+  lamp     a lamp is added with one click, as before
+  serial   a strip on a serial port: described first, with nothing in looks.json; then its entry has the answers, and it lies where it was said to
+  page     each control has a name for a screen reader, at 1440x900 and 820x520 nothing is wider than its place, and the last button can be reached
+"""
+import json
+import math
+import os
+import re
+import shutil
+import socket
+import sys
+import tempfile
+import time
+from dataclasses import asdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+TMP = Path(tempfile.mkdtemp())
+os.environ.setdefault("V4_INSTANCE", f"setup-{os.getpid()}")  # its own locks and memory: never those of the running app
+os.environ.update(V4_DATA=str(TMP / "data"), V4_SHARED=str(TMP / "shared"), XDG_CONFIG_HOME=str(TMP / "config"), XDG_RUNTIME_DIR=str(TMP / "run"), QT_QPA_PLATFORM="offscreen")
+(TMP / "run").mkdir(mode=0o700)
+
+from v4.core import desk, ipc, segments  # noqa: E402
+
+ipc.start_service = lambda: None  # a service of a check would still drive the real devices
+
+from PySide6 import QtCore, QtGui  # noqa: E402
+
+from v4.devices import catalog, power  # noqa: E402
+from v4.devices.backends import serial  # noqa: E402
+from v4.devices.base import ORDERS, ordered  # noqa: E402
+from v4.devices.network import FAMILIES, banlanx, bluetooth, light, make, manage, store  # noqa: E402
+from v4.window import app, lamps, plan  # noqa: E402
+
+catalog.connected = lambda: []
+bad = []
+
+
+def check(name, good, text=""):
+    print(f"{'PASS' if good else 'FAIL'}  {name:8} {text}", flush=True)
+    bad.extend([] if good else [name])
+
+
+class Strip:
+    """A controller, answering as in tests/strip_same_check.py."""
+    def __init__(self):
+        self.got, self.sent, self.end, self.connected = [], [], None, False
+
+    def parts(self):
+        now = bytes((1, 6, 0, 1, 0, 0, 7, 1, 1, 200, 255, 9, 8, 7, 0, 0, 10, 10, 1, 16, 0, 255, 0, 0, 0, 255, 0, 14, 150, 9, 8, 7)) + bytes(52)
+        data = b"\1" + b"".join(bytes((kind, 0, len(chunk))) + chunk for kind, chunk in ((1, b"\0\x28V3.0.19 \6\3\3\0\1\0\1"), (3, now)))
+        pieces = [data[i:i + 14] for i in range(0, len(data), 14)]
+        return [bytes((0x53, 2, 0, len(pieces), i, len(piece))) + piece for i, piece in enumerate(pieces)]
+
+    def colors(self):
+        """Which of its three bytes were not 0, one after the other, as (True, False, False): the pictures of one color only."""
+        found = []
+        for table in self.got:
+            lit = {tuple(v > 0 for v in table[i + 1:i + 4]) for i in range(0, len(table) - 3, 4) if table[i] and any(table[i + 1:i + 4])}
+            if len(lit) == 1 and [*lit][-1:] != found[-1:]:
+                found += lit
+        return found
+
+
+there = {f"/org/bluez/hci0/dev_{n}": Strip() for n in (1, 2)}
+DESK, SCREEN = there.values()
+
+
+def call(path, interface, method, values="()", timeout=5., want_fd=False):
+    if method == "GetManagedObjects":
+        objects = {"/org/bluez/hci0": {bluetooth.ADAPTER: {"Powered": True}}}
+        for number, (at, one) in enumerate(there.items(), 1):
+            objects[at] = {bluetooth.DEVICE: {"Address": f"AA:BB:CC:00:00:0{number}", "Name": "SP548E", "RSSI": -50, "Connected": one.connected, "ServicesResolved": one.connected,
+                                              "ManufacturerData": {20563: bytes((0x63, 0x10))}}}
+            objects[at + "/char0001"] = {bluetooth.CHARACTERISTIC: {"UUID": bluetooth.UUID.format("ffe1"), "Flags": ["write", "notify"]}}
+        return [objects]
+    one = there.get(path.partition("/char")[0])
+    if method in ("Connect", "Disconnect"):
+        one.connected = method == "Connect"
+    elif method == "AcquireNotify":
+        one.end, ours = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+        return [ours.detach(), 512]
+    elif method == "WriteValue":
+        sent = bytes(map(int, re.findall(r"byte (\d+)", values)))
+        one.sent.append(sent[1])
+        if sent[1] == 2:
+            for part in one.parts():
+                one.end.send(part)
+        elif sent[1] == 0x63:
+            one.got.append(sent[7:])
+    return []
+
+
+bluetooth._call = call
+
+
+def talk(self, question, told):
+    """The helper's own functions, without its process."""
+    from v4.devices.network.__main__ import ACTIONS
+    question = {key: value for key, value in question.items() if key != "without"}
+    try:
+        told.update(json.loads(json.dumps(ACTIONS[question.pop("do")](**question))))
+    except (OSError, ValueError, TypeError) as error:
+        told["error"] = str(error)
+
+
+lamps.Lamps._talk = talk
+QtGui.QAccessible.setActive(True)
+qt = app.application()
+view, bridge = app.window()
+A = view.rootContext().contextProperty("A")
+live, rooms, shown = ipc.Live(), ipc.Live("scene"), []
+data = lambda: bridge.store.data  # noqa: E731
+draft = lambda: (ipc.RUNTIME / manage.DRAFT).exists()  # noqa: E731
+
+
+def spin(seconds=.3):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        live.publish({"stamp": time.monotonic(), "asleep": False, "ready": True, "follows": None, "status": "", "code": bridge.code, "folder": str(app.settings.FOLDER), "release": ipc.RELEASE,
+                      "devices": {}, "lights": {d.id: {"name": d.name, "state": "Lit", "kind": d.kind} for d in shown}, "colors": {}})
+        rooms.publish({"devices": [asdict(d) for d in shown]})
+        bridge.tick()
+        qt.processEvents()
+        time.sleep(.01)
+
+
+def done(seconds=12):
+    """Until the helper has answered all."""
+    end = time.monotonic() + seconds
+    spin(.05)
+    while (A.busy or bridge.lamps.asking or bridge.lamps.questions) and time.monotonic() < end:
+        spin(.05)
+    spin(.1)
+
+
+def faces():
+    found, waiting = [], [QtGui.QAccessible.queryAccessibleInterface(view)]
+    while waiting:
+        face = waiting.pop(0)
+        for child in map(face.child, range(face.childCount())):
+            if child and child.isValid() and not child.state().invisible:
+                found.append(child)
+                waiting.append(child)
+    return found
+
+
+def items(item):
+    yield item
+    for child in item.childItems():
+        yield from items(child)
+
+
+def shot(name):
+    if os.environ.get("V4_SHOTS"):
+        spin(.6)
+        view.grabWindow().save(f"{os.environ['V4_SHOTS']}/setup-{name}.png")
+
+
+def tell(**answers):
+    for key, text in answers.items():
+        A.tell({"runs_in": "in"}.get(key, key), text)
+
+
+def press(number):
+    """ "Add" beside a light that the search has found."""
+    A.fill("banlanx", banlanx.nearby(0)[number - 1]["address"], 0)
+    A.add(A.net["form"]["address"], {})
+    done()
+
+
+def entries():
+    return {entry["id"]: entry for entry in store.lights()}
+
+
+WORKED = {"lies": "screen", "screen": "27", "chipset": "WS2812B", "leds": "60", "volts": "5", "amps": "5"}
+
+
+def first():
+    """From "Add" to the strip on the desk."""
+    before = json.dumps(data(), sort_keys=True)
+    press(2)
+    asked = bool(A.setup), {*SCREEN.sent}, entries(), json.dumps(data(), sort_keys=True) == before, draft()
+    shot("empty")
+    one = A.setup
+    A.fillNothing()
+    done()
+    gone = bool(A.setup), {*SCREEN.sent}, entries(), json.dumps(data(), sort_keys=True) == before, draft()
+    check("nothing", asked == (True, {2}, {}, True, True) and gone == (False, {2}, {}, True, False), f"asked {asked}, cancelled {gone}")
+    sources = {fact["name"]: fact["source"] for fact in one["facts"]}
+    empty = {key: one[key] for key in ("length", "leds", "chip", "chipset", "lies", "white", "sums")}
+    check("told", all(sources.values()) and "Firmware" in sources and "Color order" in sources and not {"Length"} & {*sources} and one["asks"] == ["leds", "chipset", "supply", "order"] and not any(one["feeds"][key] for key in ("volts", "amps", "watts", "plug"))
+          and empty == {"length": "", "leds": "", "chip": "", "chipset": plan.UNKNOWN, "lies": "?", "white": "", "sums": ""}, f"{sources}, {empty}, {one['feeds']}")
+
+    press(2)
+    said = []
+    for answer in ({}, {"lies": ""}, {"lies": "screen"}, {"screen": "27"}, {"leds": "60"}, {"chip": "1"}):
+        tell(**answer)
+        A.finish()
+        said.append(bridge.message)
+    check("asks", all(said) and len({*said}) == 5 and said[3] == said[4] and not entries() and {*SCREEN.sent} == {2}, f"{said}")
+
+    long = [(A.setup[key], A.setup["guessed"]) for key in ("length", "count")]
+    tell(count="104")
+    fewer = A.setup["length"], A.setup["guessed"], round(A.plan.laid(now())[1]["screen"]["inset"], 1)
+    A.fillNothing()
+    done()
+    press(2)
+    plan.monitors = lambda data: [("Wide, 34 inch", {"size": [800, 340]})]
+    tell(lies="screen", monitor="Wide, 34 inch")
+    wide = A.setup["length"], A.setup["monitor"]
+    tell(lies="desk")
+    check("guess", long == [("1868", True), ("112", True)] and fewer == ("1733.3", False, 16.8) and wide == ("2280", "Wide, 34 inch") and A.setup["length"] == "", f"{long}, 104 LEDs: {fewer}, {wide}, elsewhere {A.setup['length']!r}")
+    tell(lies="screen", screen="27", leds="60")
+    doubts()
+
+    warned = []
+    for volts in "12", "24":
+        tell(chipset="WS2812B", volts=volts)
+        warned.append((A.setup["clash"], A.finish() or bridge.message, A.showColors() or bridge.message))
+    shot("clash")
+    id = A.setup["id"]
+    answers = {"length": 1868, "density": 60, "spacing": 1000 / 60, "chipset": "WS2812B", "amps": 5}
+    helper = [refused(manage.setup, id, True, **answers, volts=volts) for volts in (12, 24)] + [refused(manage.test, id, **answers, volts=12)]
+    by_hand = refused(store.clean, {**json.loads((ipc.RUNTIME / manage.DRAFT).read_text()), **answers, "volts": 12})
+    wire = refused(serial.checked, {"port": "serial:0123456789ab", "protocol": "adalight", "speed": 115200, "count": 112, "chipset": "WS2812B", "volts": 12, "amps": 5})
+    texts = [text for three in warned for text in three] + helper + [wire]
+    check("clash", all("destroy" in text for text in [*texts, by_hand]) and not entries() and {*SCREEN.sent} == {2}, f"{texts[0]!r}, {len(texts)} times")
+
+    tell(**WORKED)
+    lines = [A.setup["white"]]
+    for more in {"plug": "yes"}, {"watts": "5"}, {"plug": "no"}, {"length": "2000", "amps": "2"}:
+        tell(**more)
+        lines.append(A.setup["white"])
+    tell(watts="", plug="", length="", **WORKED)
+    steps = [power.Supply({"volts": 5, **said, "length": 1866}, count, power.STRIP).fits(b"\xff" * 3) for said, count in
+             (({"amps": 5}, 112), ({"amps": 5, "watts": 5}, 112), ({"amps": 5, "plug": False}, 112), ({"amps": 2, "plug": False}, 120))]
+    check("white", ["43 %" in line for line in lines] == [True] * 3 + [False] * 2 and all("6.8 A" in line for line in lines[:4]) and "58 %" in lines[3] and "20 %" in lines[4] and steps == [109, 109, 147, 52], f"{lines[0]!r}, {lines[3:]}, {steps}")
+
+    last(id)
+    order(id)
+    walls = [A.setup["wall"], A.setup["wallColor"]]
+    for text in "0", "5", "far", "":
+        A.tell("wall", text)
+        walls.append((A.setup["wall"], bridge.messageIsTrouble and bridge.message))
+    tell(wall="200", wall_color="#ffeedd")
+    walls += [A.setup["wall"], A.setup["wallColor"]]
+    tell(wall=str(segments.WALL), wall_color="#FFFFFF")
+    spin(.2)
+    way, corners = A.setup["way"], A.setup["corners"]
+    shot("full")
+    page()
+    A.finish()
+    done()
+    entry = entries().get(id, {})
+    saved = {key: entry.get(key) for key in ("length", "density", "spacing", "chipset", "order", "volts", "amps", "watts", "plug", "zone")}
+    lamp = make(entry)
+    step = lamp.supply.fits(b"\xff" * 3)
+    check("saved", saved == {"length": 1867, "density": 60, "spacing": 1000 / 60, "chipset": "WS2812B", "order": "GRB", "volts": 5, "amps": 5, "watts": None, "plug": None, "zone": 112} and store.clean(entry) == entry and not draft()
+          and lamp.supply.curve[step] <= 109 < lamp.supply.curve[step + 1] and not A.setup, f"{saved}, step {step}, white goes out as {lamp.supply.curve[step]}")
+
+    lies = lying(id)
+    path = [(x, z) for x, _, z in segments.behind(lies["screen"])["points"]]
+    said = bridge.message
+    bridge.undo()
+    done()
+    after = lying(id)
+    bridge.redo()
+    (x0, z0), (x1, z1), (x2, z2), (x3, z3), end = path
+    check("place", x0 == x1 > 0 > x2 == x3 and z0 == z3 < z1 == z2 and end == (x0, z0) and abs(x0 - x2 - 597.7) < .5 and abs(z1 - z0 - 336.2) < .5 and "up" in way and "Bottom right" in corners and "length" not in lies and "banlanx" not in said
+          and lies["screen"]["wall"] == segments.WALL and lies["screen"]["wall_color"] == 0xFFFFFF and abs(desk.measured(lies) - 112 / .06) < .1 and not after and entries()[id] == entry and lying(id) == lies, f"{way!r}, {path}, undone {after}")
+    wall(id, walls)
+    return id
+
+
+def refused(what, *values, **more):
+    try:
+        what(*values, **more)
+    except ValueError as error:
+        return str(error)
+    return ""
+
+
+def lying(id):
+    return plan.lying(data(), id) or {}
+
+
+def now():
+    return data()["desk"]["arrangements"][data()["desk"]["current"]]
+
+
+def doubts():
+    """In the window, on the draft, and by hand; then all is as it was."""
+    A.fillNothing()
+    done()
+    press(2)
+    tell(lies="screen", screen="27", length="50", per="all", leds="100", chip="1", volts="5", amps="1.5", plug="yes")
+    spin()
+    one = A.setup["doubt"], [face.text(QtGui.QAccessible.Name) for face in faces() if face.text(QtGui.QAccessible.Name).startswith("Use ")]
+    shot("doubt")
+    A.finish()
+    no = bridge.message, refused(manage.setup, A.setup["id"], True, length=50, density=2000, spacing=1, volts=5), entries()
+    A.tell("length", one[0]["length"])
+    right = A.setup["length"], A.setup["doubt"], A.plan.missing()
+    tell(per="metre", leds="60", length="50")
+    short = A.setup["doubt"].get("say"), A.plan.missing()
+    tell(volts="12", length="4350", leds="720", runs_in="size", chip="50", lies="")
+    desk_strip = A.setup["doubt"], A.plan.missing()
+    numbers = [power.likely(*values) for values in ((50, 100, 1867.8), (50, 100), (20, 288), (1870, 112, 1867.8))]
+    its = power.Supply({"volts": 5, "amps": 1.5, "watts": 12, "plug": True, "length": 50}, 100, power.STRIP)
+    step = its.fits(b"\xff" * 3)
+    saved = make({"id": "banlanx:000000000031", "family": "banlanx", "address": "AA:BB:CC:00:00:09", "port": 0, "name": "SP548E", "count": 1, "zone": 100, "pieces": True, "length": 50, "volts": 5, "amps": 1.5, "watts": 12, "plug": True,
+                  "facts": [["Length", "0.05 m", "entered by you"]]}).supply
+    its_white = saved.draws(b"\xff" * 3), saved.draws(b"\xff" * 3, saved.fits(b"\xff" * 3))
+    A.fillNothing()
+    done()
+    press(2)
+    tell(lies="screen", screen="27", leds="60")
+    check("doubt", one[0]["text"] == "100 lights on 50 mm cannot be. Is it 1.87 m?" and one[1] == ["Use 1.87 m"] and no[0] == one[0]["text"] and "can't be" in no[1] and not no[2] and right == ("1867.8", {}, "") and short == ("1.87 m", "") and desk_strip == ({}, "")
+          and numbers[0] == 1867.8 and round(numbers[1]) == 1667 and numbers[2:] == [2000, None] and step == 46 and its.draws(b"\xff" * 3, step) <= 1200 and its_white[0] == 6100 and its_white[1] <= 1200, f"{one}, {no[:2]}, {right}, 60 per metre {short}, {desk_strip}, {numbers}, step {step}, as saved {its_white} mA")
+
+
+def last(id):
+    """What goes out, chip by chip: how many dark ones, then how many lit ones."""
+    found = []
+    for count in "104", "112":
+        tell(count=count)
+        SCREEN.got.clear()
+        A.showLast()
+        done(15)
+        tables = {tuple(table) for table in SCREEN.got if any(table)}
+        for table in tables:
+            pieces = [table[i:i + 4] for i in range(len(table) % 4, len(table) - 3, 4)]
+            lit = [k for k, piece in enumerate(pieces) if any(piece[1:]) and tuple(piece[1:]) != (9, 8, 7)]  # that is its own picture, see parts()
+            if lit:
+                found.append((sum(piece[0] for piece in pieces[:lit[0]]), pieces[lit[0]][0], len(lit)))
+    check("last", found == [(103, 1, 1), (111, 1, 1)] and draft() and not entries().get(id), f"{found}, {bridge.message!r}")
+
+
+def wall(id, walls):
+    shown.append(light.place(entries()[id]))
+    bridge.open(id)
+    spin(.5)
+    bridge.open(id)
+    spin(.5)
+    K, Y = (view.rootContext().contextProperty(name) for name in "KY")  # as StripScreen.qml on that page does
+    before = Y.now["texts"]["wall"], Y.now["wall"]
+    names = {face.text(QtGui.QAccessible.Name) for face in faces()}
+    shot("device")
+    old = entries()[id]
+    bridge._edit("As on 31 December", lambda data: plan.lying(data, id).update(length=50.))
+    spin(.5)
+    wrong_ = bridge._feeds(id)["doubt"]
+    button = next((face for face in faces() if face.text(QtGui.QAccessible.Name) == "Use 1.87 m"), None)
+    shot("device-doubt")
+    if button:
+        button.actionInterface().doAction(QtGui.QAccessibleActionInterface.pressAction())
+    done()
+    long = lying(id).get("length"), bridge._feeds(id)["doubt"]
+    check("doubt", wrong_.get("text") == "112 lights on 50 mm cannot be. Is it 1.87 m?" and button and long[0] and abs(long[0] - 1867.8) < 1 and not long[1], f"on its page: {wrong_}, after the button {long}")
+    bridge.undo(), bridge.undo()
+    done()
+    if entries()[id] != old:
+        store.put(old)
+    K.select([id], "only")
+    Y.setScreen("wall", "200")
+    Y.setWallColor("#FFEEDD", "")
+    changed = lying(id)["screen"]["wall"], lying(id)["screen"]["wall_color"], (Y.now["texts"]["wall"], Y.now["wall"])
+    bridge.undo()
+    once = lying(id)["screen"]["wall"], lying(id)["screen"]["wall_color"]
+    bridge.undo()
+    twice = lying(id)["screen"]["wall"], lying(id)["screen"]["wall_color"]
+    bridge.say("")
+    Y.setScreen("wall", "0")
+    no = bridge.message, lying(id)["screen"]["wall"]
+    bridge.undo()
+    bridge.open("")
+    spin()
+    A.open("network")
+    usual = str(segments.WALL)
+    check("wall", walls[:2] == [usual, "#FFFFFF"] and all(one[0] == usual and one[1] for one in walls[2:6]) and walls[6:] == ["200", "#FFEEDD"] and before == (usual, "#FFFFFF") and "Distance from the strip to the wall in mm" in names
+          and any(name.startswith("Color of the wall") for name in names) and changed == (200, 0xFFEEDD, ("200", "#FFEEDD")) and once == (200, 0xFFFFFF) and twice == (segments.WALL, 0xFFFFFF) and "10 to 1000" in no[0] and no[1] == segments.WALLS[0], f"{walls}, page {before}, {changed}, undone {once}, {twice}, {no}")
+
+
+def order(id):
+    """The strip itself takes green, red, blue, so its first byte lights green. The controller hands the bytes on as they come."""
+    wiring, sees = "GRB", []
+    for _ in range(2):
+        SCREEN.got.clear()
+        A.showColors()
+        done()
+        seen = [wiring[lit.index(True)] for lit in SCREEN.colors() if sum(lit) == 1][:3]
+        sees.append("".join(seen))
+        A.tell("seen", next(text for text, order in plan.ORDERS.items() if order == "".join(seen)))
+        trouble = bridge.message if bridge.messageIsTrouble else ""
+    sent = SCREEN.colors()[:1]
+    wrong = []
+    for strip in ORDERS:
+        for tested in ORDERS:
+            one = plan.Plan(bridge, {"id": "x", "name": "x", "facts": [], "asks": ["order"]}, True)
+            one.tested = tested
+            seen = "".join(strip[ordered(color, tested).index(255)] for color in (b"\xff\0\0", b"\0\xff\0", b"\0\0\xff"))
+            one.tell("seen", next(text for text, order in plan.ORDERS.items() if order == seen))
+            if any(strip[ordered(color, one.order).index(255)] != name for color, name in ((b"\xff\0\0", "R"), (b"\0\xff\0", "G"), (b"\0\0\xff", "B"))):
+                wrong.append((strip, tested, seen, one.order))
+    check("order", sees == ["GRB", "RGB"] and sent == [(False, True, False)] and A.setup["order"] == "GRB" and not wrong and not trouble and not entries().get(id) and {*SCREEN.sent} <= {2, *range(0x50, 0x55), 0x63},
+          f"seen {sees}, red goes out as {sent}, wrong {wrong}, {trouble!r}, messages {sorted(map(hex, {*SCREEN.sent}))}")
+
+
+def two(id):
+    """The strip around the desk on the first controller, with a supply of its own."""
+    press(1)
+    desk_id = A.setup["id"]
+    tell(length="4350", leds="720", runs_in="size", chip="50", volts="12", amps="5", watts="10", plug="no", lies="")
+    before = json.dumps(entries()[id], sort_keys=True)
+    A.finish()
+    done()
+    same = json.dumps(entries()[id], sort_keys=True) == before
+    kept = json.dumps(entries()[desk_id], sort_keys=True)
+    A.change(id)
+    tell(amps="2", plug="no")
+    A.finish()
+    done()
+    bridge.setFeed(id, "amps", "5")
+    done()
+    bridge.setFeed(id, "volts", "12")
+    trouble = bridge.message
+    done()
+    found = {number: {key: entry.get(key) for key in ("volts", "amps", "watts", "plug")} for number, entry in entries().items()}
+    white = make(entries()[desk_id]).supply.draws(b"\xff" * 3)
+    check("two", found[desk_id] == {"volts": 12, "amps": 5, "watts": 10, "plug": False} and found[id] == {"volts": 5, "amps": 5, "watts": None, "plug": False}
+          and "destroy" in trouble and abs(white - 3625) < 1 and same and json.dumps(entries()[desk_id], sort_keys=True) == kept, f"{found}, white of the desk strip {white:.0f} mA, 12 V for the other: {trouble!r}")
+
+
+def later(id):
+    A.change(id)
+    one, before = A.setup, lying(id)
+    told = {key: one[key] for key in ("length", "leds", "chip", "chipset", "order", "lies", "corner", "clockwise", "screen")}
+    shot("again")
+    tell(count="104")
+    A.showLast()
+    first = bridge.message
+    A.finish()
+    done()
+    after = lying(id)
+    check("later", told == {"length": "1866.7", "leds": "60", "chip": "1", "chipset": "WS2812B", "order": "GRB", "lies": "screen", "corner": "Bottom right", "clockwise": "no", "screen": "27"} and one["feeds"]["volts"] == "5" and entries()[id]["length"] == 1733
+          and entries()[id]["zone"] == 104 and abs(after["screen"]["inset"] - 16.8) < .1 and {**after["screen"], "inset": 0} == {**before["screen"], "inset": 0} and not A.setup and "Save" in first and bridge.message == "Saved.",
+          f"{told}, now {entries()[id]['length']} mm and {after['screen']}, {first!r}, {bridge.message!r}")
+
+
+def wrong(id):
+    good, told, kept = {"length": 1866, "density": 60, "spacing": 10, "volts": 5}, [], json.dumps([*entries().values()], sort_keys=True)
+    for key, values in {"length": (None, "a", math.nan, [1], 0, 49, 20001, True), "density": ("a", math.inf, 0, 2001, {}), "spacing": (None, 0, 1001, "1"), "chipset": (1, "WS9999", ["WS2812B"]), "order": ("RGR", 5, "rgb", ["RGB"]),
+                        "volts": (None, 9, "5", True, [5]), "amps": (0, 101, "5"), "watts": (0, 101), "plug": ("yes", 1)}.items():
+        told += [(key, value) for value in values if not refused(manage.setup, id, **{**good, key: value})]
+    drafts = []
+    for text in "", "[]", "null", "{", '{"id": 5}', json.dumps({"id": id, "family": "banlanx", "count": "a"}), "[" * 100000:
+        ipc.leave(manage.DRAFT, text)
+        drafts.append(refused(manage.setup, id, True, **good) != "" and refused(manage.setup, None, True, **good) != "")
+    manage.cancel()
+    check("refused", not told and all(drafts) and json.dumps([*entries().values()], sort_keys=True) == kept, f"taken: {told}, drafts {drafts}")
+
+
+def lamp():
+    entry = {"id": "wiz:000000000009", "family": "wiz", "address": "127.0.0.1", "port": 38899, "count": 1, "name": "Lamp", "length": 60, "facts": []}
+    kept, FAMILIES["wiz"].lights = FAMILIES["wiz"].lights, lambda address, port, **_: [entry]
+    A.fill("wiz", "127.0.0.1", 0)
+    A.add("127.0.0.1", {})
+    done()
+    FAMILIES["wiz"].lights = kept
+    check("lamp", entry["id"] in entries() and not A.setup and not draft(), bridge.message)
+
+
+def port():
+    """Without a port: what looks.json gets, and what the driver would make of it."""
+    free = {"ports": [{"id": "serial:0123456789ab", "name": "Board", "light": "serial:0a1b2c3d4e5f", "numbered": True, "by": "", "busy": False}], "speeds": [115200], "protocols": []}
+    catalog.serial = lambda *_, **__: free
+    A.open("serial")
+    A.ports = free
+    before = json.dumps(data(), sort_keys=True)
+    A.describeStrip("serial:0123456789ab", "adalight", "115200", "112", "Shelf", False)
+    spin()
+    described = A.setup.get("name"), A.setup.get("asks"), json.dumps(data(), sort_keys=True) == before
+    shot("serial")
+    tell(length="1866", chipset="WS2812B", volts="12", amps="5", lies="desk", corner="Front left")
+    A.finish()
+    clash = bridge.message, json.dumps(data(), sort_keys=True) == before
+    tell(volts="5")
+    white = A.setup["white"]
+    A.finish()
+    spin()
+    strip = (data().get("lights", {}).get("serial", {}).get("strips") or [{}])[-1]
+    lies = lying(strip.get("id"))
+    supply = power.Supply(dict(serial.checked(strip)[-1]), strip["count"], power.USB) if strip.get("id") else None
+    A.changeStrip(0)
+    tell(length="1500")
+    A.finish()
+    spin()
+    again = data()["lights"]["serial"]["strips"][0]
+    bridge.undo(), bridge.undo()
+    left = (data().get("lights", {}).get("serial", {}).get("strips") or []), lying(strip.get("id"))
+    check("serial", described == ("Shelf", ["chipset", "supply", "order"], True) and "destroy" in clash[0] and clash[1] and "43 %" in white and {key: strip.get(key) for key in ("length", "chipset", "volts", "amps", "name")} == {"length": 1866, "chipset": "WS2812B", "volts": 5, "amps": 5, "name": "Shelf"}
+          and lies.get("run", {}).get("edge") == "desk" and supply.fits(b"\xff" * 3) == 109 and again == {**strip, "length": 1500} and left == ([], {}), f"{described}, {clash[0]!r}, {strip}, on the desk {bool(lies)}, undone {left}")
+
+
+def page():
+    trouble = []
+    for size in (1440, 900), (820, 520):
+        view.resize(*size)
+        spin(.6)
+        found = faces()
+        roles = QtGui.QAccessible
+        controls = [face for face in found if face.role() in (roles.Button, roles.EditableText, roles.RadioButton, roles.CheckBox, roles.ComboBox)]
+        trouble += [f"no name: {face.role()} at {face.rect()}" for face in controls if not face.text(roles.Name).strip()]
+        trouble += [f"{face.text(roles.Name)!r} is cut at {size}" for face in found if face.rect().right() > view.x() + size[0] + 1 and face.rect().width()]
+        names = {face.text(roles.Name) for face in controls}
+        trouble += [f"{name!r} is missing" for name in ("Add it", "Cancel", "LED chip: WS2812B", "Show the three colors", "Behind a monitor", "Length of the strip in mm", "Light the last LED", "Distance to the wall in mm") if name not in names]
+        shot(f"page-{size[0]}")
+        flick = next(item for item in items(view.rootObject()) if item.property("half") and item.property("places"))
+        flick.setProperty("contentY", max(0, flick.property("contentHeight") - flick.property("height")))
+        spin(.3)
+        shot(f"page-{size[0]}-end")
+        end = next(face for face in faces() if face.text(roles.Name) == "Add it").rect()
+        if not view.y() <= end.top() < end.bottom() <= view.y() + size[1]:
+            trouble.append(f"Add it is out of sight at {size}: {end}")
+    view.resize(1440, 900)
+    spin(.3)
+    check("page", not trouble, f"{len(controls)} controls, {trouble}")
+
+
+try:
+    view.show()
+    view.resize(1440, 900)
+    view.rootObject().setProperty("place", "adding")
+    with bridge.store.edit("Millimetres") as start:
+        start["desk"]["unit"] = "mm"
+    A.open("network")
+    spin(1)
+    done()
+    strip = first()
+    two(strip)
+    later(strip)
+    wrong(strip)
+    lamp()
+    port()
+    view.setSource(QtCore.QUrl())
+finally:
+    shutil.rmtree(TMP, ignore_errors=True)
+print("Setup check:", f"FAIL ({', '.join(bad)})" if bad else "PASS", flush=True)
+os._exit(bool(bad))

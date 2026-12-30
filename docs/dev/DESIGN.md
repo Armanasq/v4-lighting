@@ -104,9 +104,12 @@ Its distance is typed, chosen from four usual ones, or follows from the number o
 - What feeds a strip is asked on its page, in "Place and hardware", for the lights whose maker can't know it: volts and amperes of the supply, watts per metre, length, and whether
   the current goes through the small plug. Until then the strip is dim. Its card and the line under the bar say so, and one click on the line leads to the questions. The card leads to the page, which has a button for them.
   The texts say that it "helps", as the app measures nothing.
+- A strip is set up before it is lit (`plan.py`, `SetUp.qml`). Each question is one that changes something: the LED chip decides which supply would destroy the strip, and fills in how many
+  LEDs one chip lights. What the controller tells is shown with its source, and is never filled in as if the user had said it. A draft of a strip of the network is in the runtime folder
+  until "Add it"; the only light before that is a test that the user starts, once it is known what feeds the strip.
 - One that may store each color says on its card that it gets one still picture.
 - A device that must not get anything has its reason there and no switch.
-- The network is asked only by "Search now", and a serial port is opened only by "Light it". A strip on a board without a serial number of its own stays dark after a restart until its port is chosen again: that is one step, from Gear, and the strip keeps its place and its profile.
+- The network is asked only by "Search now", and a serial port is opened only by "Add it" at the end of the setup of its strip. A strip on a board without a serial number of its own stays dark after a restart until its port is chosen again: that is one step, from Gear, and the strip keeps its place and its profile.
 
 ## The key test
 

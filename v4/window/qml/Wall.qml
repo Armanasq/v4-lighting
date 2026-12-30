@@ -1,0 +1,14 @@
+import QtQuick
+// The wall behind a monitor whose strip lights it, for a strip that is being set up. Once it lies there StripScreen.qml has the same.
+Column {
+    id: root
+    property var wall: ({})   // away, unit, color
+    property var put
+    spacing: 8
+    Field { width: parent.width; labelWidth: 114; label: "To the wall"; say: "Distance to the wall"; unit: root.wall.unit || ""; value: root.wall.away || ""; typed: true; onEntered: t => root.put("wall", t, "") }
+    Txt { width: parent.width; wrapMode: Text.WordWrap; size: 13; color: T.muted; Accessible.role: Accessible.StaticText; Accessible.name: text
+        text: "Measured from the strip to the wall. The effect of the screen needs this and the color of the wall to look right on it." }
+    Item { width: parent.width; height: 34
+        Txt { height: 34; size: 14; color: T.muted; text: "Wall color" }
+        Swatch { x: 114; y: 2; width: 48; say: "Wall color"; color: root.wall.color || "white"; onPicked: (c, drag) => root.put("wall_color", c, drag) } }
+}

@@ -33,11 +33,11 @@ Scroll {
                 Choice { x: 114; width: parent.width - x; say: "Speed in baud"; options: root.all.speeds; value: root.speed; onPicked: name => root.speed = name } }
             Entered { visible: root.all.ports.length > 0; id: count; label: "LEDs"; from: "60" }
             Entered { visible: root.all.ports.length > 0; id: name; label: "Name"; from: "LED strip" }
-            Txt { visible: root.all.ports.length > 0; width: parent.width; wrapMode: Text.WordWrap; size: 13; color: T.muted; text: "What it speaks, the speed and the number of LEDs have to be as in the program on the board. The length of the strip is set on the desk or in the room. After it was unplugged or the computer was off, a board without a serial number of its own waits in “Your strips” until you choose its port again: something else could be there by then." }
+            Txt { visible: root.all.ports.length > 0; width: parent.width; wrapMode: Text.WordWrap; size: 13; color: T.muted; text: "What it speaks, the speed and the number of LEDs have to be as in the program on the board. After it was unplugged or the computer was off, a board without a serial number of its own waits in “Your strips” until you choose its port again: something else could be there by then." }
             Item { visible: root.all.ports.length > 0 && root.protocol === "adalight"; width: parent.width; height: ask.height
                 Asking { id: ask; width: parent.width - 60 }
                 Toggle { id: greets; anchors.right: parent.right; y: 2; say: ask.say } }
-            Btn { visible: root.all.ports.length > 0; primary: true; enabled: root.chosen.id !== ""; text: "Light it"; hint: "From now on the colors go to this port"; onClicked: A.lightStrip(root.chosen.id, root.protocol, root.speed, count.text, name.text, greets.checked) }
+            Btn { visible: root.all.ports.length > 0; primary: true; enabled: root.chosen.id !== ""; text: "Set it up"; hint: "Its length, supply and place come next. Nothing is sent before that"; onClicked: A.describeStrip(root.chosen.id, root.protocol, root.speed, count.text, name.text, greets.checked) }
         }
     }
     Item {
@@ -52,9 +52,10 @@ Scroll {
             Repeater { model: root.all.strips.length
                 Column { id: strip; required property int index; property var one: root.all.strips[index] || one; width: strips.width; spacing: 6; bottomPadding: 8
                     Item { width: parent.width; height: Math.max(44, called.height + 20)
-                        Txt { id: called; width: parent.width - 110; height: Math.max(24, implicitHeight); wrapMode: Text.WordWrap; strong: true; text: strip.one.name }
-                        Txt { y: called.height; width: parent.width - 110; height: 20; size: 13; color: T.muted; text: strip.one.about }
-                        Toggle { anchors.right: parent.right; anchors.rightMargin: 48; y: 10; say: "Light " + strip.one.name; checked: strip.one.on; onToggled: { A.switchStrip(strip.index, checked); checked = Qt.binding(() => strip.one.on) } }
+                        Txt { id: called; width: parent.width - 194; height: Math.max(24, implicitHeight); wrapMode: Text.WordWrap; strong: true; text: strip.one.name }
+                        Txt { y: called.height; width: parent.width - 194; height: 20; size: 13; color: T.muted; text: strip.one.about }
+                        Toggle { anchors.right: parent.right; anchors.rightMargin: 132; y: 10; say: "Light " + strip.one.name; checked: strip.one.on; onToggled: { A.switchStrip(strip.index, checked); checked = Qt.binding(() => strip.one.on) } }
+                        Btn { anchors.right: parent.right; anchors.rightMargin: 44; y: 4; text: "Set up"; Accessible.name: "Set up " + strip.one.name; hint: "Its length, supply and place"; onClicked: A.changeStrip(strip.index) }
                         Btn { anchors.right: parent.right; y: 4; sign: "trash-2"; hint: "Remove " + strip.one.name; onClicked: A.removeStrip(strip.index) } }
                     Txt { visible: text !== ""; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: strip.one.state === "Lit" ? T.muted : T.warn; Accessible.role: Accessible.StaticText; Accessible.name: text
                         text: strip.one.again ? "Its board has no serial number of its own. It was unplugged or the computer was off, so something else could be on that port now. Nothing is sent until you choose its port again. Its place, its profile and all else stay." : strip.one.state }

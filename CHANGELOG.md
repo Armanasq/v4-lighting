@@ -34,6 +34,11 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
   strip controllers can show.
 - "Built by Typing" and the profile "Word by Word": each key you press moves a block of light one notch, and when the strip is full it glows up. Only that a key was pressed counts.
 - On the page of a strip the effects made for strips come first in the list, and on that of a keyboard those made for keys. No effect is left out.
+- A new strip is set up before it is lit: length, LEDs, LED chip, supply, order of its colors, and where it lies. What the controller tells is shown with its source, and nothing is
+  assumed in silence any more. "Set up" beside a strip changes all of it later. A lamp is still added with one click.
+- A strip can be placed behind a monitor while it is set up. Its length follows from the size of the monitor, "Light the last LED" shows whether the number of LEDs is right, and the
+  distance to the wall and its color can be set there and on the page of the strip.
+- Strips that show red as green: a test shows three colors, you choose what you saw, and the app sends them in the right order.
 - Linux: "Its light without this app", on the page of the Razer BlackWidow V4 and Goliathus Extended Chroma. The device keeps an effect with its colors in its own memory and shows it when
   the app is closed or the computer starts. Try it first, which stores nothing. It is stored only when you press the button. Checked against simulated devices, not yet on a real one.
 - Pictures on the lights: choose a PNG, JPEG, SVG or animated GIF, lay it on the desk, and each light shows the part that lies under it. It can be moved, sized
@@ -99,6 +104,8 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 - Desk: the handle that turns a device follows the mouse to 0.1°, shows the angle beside it, and can be used with the keyboard: the arrow keys turn by 1°,
   with Shift by 15°. With Snap on it turns in steps of 15° (before: whole degrees, and it caught only near 90°); hold Alt for any angle, or with Snap off
   hold Shift for the steps.
+- A strip for 5 V is dimmed by the number of its LEDs, 60 mA for each in white, whatever its seller says of its watts. Where the number is not known, 144 for each metre count, so some
+  strips get darker until it is entered.
 - The lighting service needs less of the processor: with a moving wave about 14 instead of 20 percent of one core, measured with made-up devices. The pictures are the same.
 - When nothing moves on the lights, the service rests and needs about 1 percent of one core instead of about 3. A key, a changed setting or another window wakes it at once.
   With an LED strip over Bluetooth, a moving wave needs about a fifth less. Measured with made-up devices.
@@ -153,6 +160,7 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
   give. Such a length no longer counts, and the page asks for it.
 - Desk: the round handle that turns a device did not work where it was drawn: it answered only at a place to the lower right of it. Now it can be
   taken anywhere on it, the device no longer jumps when you do, and it stays inside the picture, also for a device at its edge.
+- A strip that was just added was called by a number, and got a profile of its own also when it was the only one of its name.
 - Two strips with the same controller could not be set separately without knowing how. Both had the same name, an effect chosen for one changed both, and a profile made for one
   strip was shared by both. Now the second is called "SP548E 2", a second strip starts with a profile of its own, and such a profile is copied for the other one.
 - The page of a device says at the top which other devices a change there also changes. A new button makes the device blink, to see which one it is.

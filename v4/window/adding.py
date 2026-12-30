@@ -8,6 +8,9 @@ does the rest:
                "hid": {"outputs": {"0b05:18f3": [30, 0, 24]}}}
     "seen": ["0b05:18f3"]        the user has seen the colors. It stays on this computer, and outside of "lights", as no driver
                                  has to know it
+
+A strip is described before it is lit: `plan` is what its user has said so far, see plan.py. Before finish() the helper has it only as a draft,
+and looks.json knows nothing of it.
 """
 import json
 import sys
@@ -15,7 +18,7 @@ import time
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
-from ..devices import catalog
+from ..devices import catalog, power
 
 BLOCKED = {"1038:1146"}  # nothing may be sent to it, whatever a list says
 LOOK = 2  # seconds between looking for serial ports
@@ -64,12 +67,15 @@ class Adding(QObject):
 
     def __init__(self, bridge):
         super().__init__(bridge)
+        from .plan import Plan  # not above: it needs desk.py, which needs bridge.py, which needs this file
+        self.Plan = Plan
         self.bridge, self.chosen, self.since, self.asked = bridge, "", {}, set()
         self.last = {"id": ""}  # the open device as it was, for when it is gone
         self.ports, self.looked = None, (None, 0.)  # of catalog.serial(); for which strips it was read, and when
         self.unchosen, self.free = [], []  # the strips whose port has to be chosen again, by their place in the list, and which it could be
         self.busy, self.found, self.problem, self.form, self.offers = "", None, "", {}, []  # of the network, see net()
         self.removed = None  # the light that was removed last: (name, what restore() of manage.py takes)
+        self.plan = None  # the strip that is being set up, a Plan
         self.question, self.forms = None, 0  # what is asked for just now, and how many forms were opened
         bridge.serial = lambda data=None: {self._id(one): one for one in self._strips(data)}
         bridge.lamps.answered.connect(self._answered)
@@ -221,10 +227,14 @@ class Adding(QObject):
 
     def _leave(self):
         """The form is closed, or another one is opened: what it has asked for must not be added any more."""
-        if self.busy in ("add", "choose"):
+        new = self.plan and self.plan.new and not self.plan.strip
+        if self.busy in ("add", "choose") or self.busy == "setup" and new:
             self.bridge.lamps.take_back(self.question)
+            new = new or self.busy == "add"  # it may have found the strip just before
             self.busy = ""
-        self.form, self.offers = {}, []
+        if new:
+            self.bridge.lamps.ask(do="cancel")
+        self.form, self.offers, self.plan = {}, [], None
 
     def _answered(self, question, answer):
         if not self.busy or question != self.question:
@@ -238,9 +248,18 @@ class Adding(QObject):
             self.removed = self.removed if "error" in answer else None
         elif "choose" in answer:
             self.offers = [{"id": one["id"], "name": one["name"], "added": one["added"]} for one in answer["choose"]]
+        elif "setup" in answer:
+            self.plan = self.Plan(self.bridge, answer["setup"], True)
+        elif question["do"] == "setup" and "added" in answer and not question["new"]:  # it was there before
+            if self.plan and self.plan.save():
+                self.bridge.say("Saved.", False)
+                self.plan = None
         elif "added" in answer:
-            self.form, self.offers = {}, []
-            self.found = [{**one, "added": one["added"] or (one["family"], one["address"]) == (question["family"], question["address"])} for one in self.found or []]
+            asked = {**self.form, **question}
+            if self.plan:
+                self.plan.save()
+            self.form, self.offers, self.plan = {}, [], None
+            self.found = [{**one, "added": one["added"] or (one["family"], one["address"]) == (asked["family"], asked["address"])} for one in self.found or []]
             new = answer["added"]
             new = [new] if isinstance(new, str) else new
             apart = self.bridge.start_apart(new)
@@ -275,7 +294,7 @@ class Adding(QObject):
             self.bridge.say("Enter its address")
         elif self.form:
             port = self.form["port"] if address == self.form["address"] else 0
-            self._ask("add", do="add", family=self.form["family"], address=address.strip(), **({"port": port} if port else {}),
+            self._ask("add", do="add", setup=True, family=self.form["family"], address=address.strip(), **({"port": port} if port else {}),
                       **{**more, **{key: int(value) for key, value in numbers.items()}})
             self.form = {**self.form, "address": address.strip(), "port": port}
 
@@ -286,6 +305,61 @@ class Adding(QObject):
     @Slot(str)
     def show(self, id):
         self._ask("test", do="test", id=id)
+
+    # A strip is set up: before it is lit for the first time, or later from the list of what was added
+
+    @Property("QVariantMap", notify=changed)
+    def setup(self):
+        return self.plan.shown(self.busy) if self.plan else {}
+
+    @Slot(str, str)
+    def tell(self, key, text):
+        """One answer about the strip, see Plan.tell()."""
+        if self.plan:
+            self.bridge.say("")
+            try:
+                self.plan.tell(key, text)
+            except ValueError as error:
+                self.bridge.say(str(error))
+            self.changed.emit()
+
+    @Slot()
+    def showColors(self):
+        """Red, green and blue on the strip, in the order that is chosen by now. A new one is lit by the helper for these seconds, and only
+        once it is known what feeds it."""
+        plan = self.plan
+        if problem := plan.missing(tested=True):
+            self.bridge.say(problem)
+            return
+        plan.tested, plan.seen = plan.order, ""
+        self._ask("test", do="test", id=plan.id, **({**plan.said(), "order": plan.order} if plan.new else {"order": plan.order}))
+
+    @Slot()
+    def showLast(self):
+        """Only the last LED, by the number that was entered: nobody can count them, but anyone sees whether that is the end of the strip."""
+        plan = self.plan
+        if problem := plan.missing(tested=True) or (plan.shown("")["unsaved"] and "Save the new number first, then light the last LED"):
+            self.bridge.say(problem)
+        else:
+            self._ask("last", do="test", id=plan.id, last=True, **(plan.said() if plan.new else {}))
+
+    @Slot(str)
+    def change(self, id):
+        """Set up a strip of the network or of Bluetooth again."""
+        self._leave()
+        self.plan = self.Plan(self.bridge, self.bridge.lamps.known[id], False)
+        self.changed.emit()
+
+    @Slot()
+    def finish(self):
+        """All is said. Only this adds a strip."""
+        plan = self.plan
+        if problem := plan.missing():
+            self.bridge.say(problem)
+        elif plan.strip:
+            self._save_strip(plan)
+        else:
+            self._ask("setup", do="setup", id=plan.id, new=plan.new, **plan.said())
 
     @Slot(str)
     def remove(self, id):
@@ -342,12 +416,47 @@ class Adding(QObject):
         return catalog.serial_choose(strip, port, others, self._known)
 
     @Slot(str, str, str, str, str, bool)
-    def lightStrip(self, port, protocol, speed, count, name, greets):
-        """Only this lets the service open the port."""
+    def describeStrip(self, port, protocol, speed, count, name, greets):
+        """The port and what is behind it are chosen: now the rest is asked. Nothing is saved, so nobody opens the port."""
         strip = self._choose({"on": True, "protocol": protocol, "speed": int(speed) if speed.isdecimal() else 0, "count": int(count) if count.strip().isdecimal() else 0,
                               "name": name.strip()[:60] or "LED strip", **({"greets": True} if greets and protocol == "adalight" else {})}, port, self._strips())
         if strip:
-            self.bridge._edit(f"Light {strip['name']}", lambda data: data.setdefault("lights", {}).setdefault("serial", {}).update(strips=[*self._strips(data), strip]))
+            self._leave()
+            self._plan_strip(strip, None)
+
+    def _plan_strip(self, strip, at):
+        name = next((one["name"] for one in (self.ports or {"ports": []})["ports"] if one["id"] == strip.get("port")), "not plugged in")
+        one = {"id": self._id(strip), "name": str(strip.get("name") or "LED strip"), "count": strip.get("count"), "length": strip.get("length") or 1000, "measured": "length" in strip,
+               "supply": power.checked(strip), "chipset": strip.get("chipset"), "order": strip.get("order"), "asks": ["chipset", "supply", "order"],
+               "facts": [["Port", name, "the system"], ["Speaks", str(strip.get("protocol")), "you"], ["LEDs", str(strip.get("count")), "you"]]}
+        self.plan = self.Plan(self.bridge, one, at is None, strip, at)
+        self.changed.emit()
+
+    @Slot(int)
+    def changeStrip(self, at):
+        """Set up a strip on a serial port again."""
+        self._leave()
+        self._plan_strip(dict(self._strips()[at]), at)
+
+    def _save_strip(self, plan):
+        """Only this lets the service open the port of a new one."""
+        strip = {**{key: value for key, value in plan.strip.items() if key not in ("length", "chipset", "order", "plug", *power.ASKS)}, **plan.said()}
+        if plan.new:
+            strip = self._choose({**strip, "name": plan.name}, strip["port"], self._strips())
+            if not strip:
+                return
+            plan.id = strip["id"]
+
+        def change(data):
+            if plan.new:
+                data.setdefault("lights", {}).setdefault("serial", {}).update(strips=[*self._strips(data), strip])
+            else:
+                entry = self._strips(data)[plan.at]
+                entry.clear(), entry.update(strip)
+        if plan.save(change):
+            self.plan = None
+            self.bridge.say("Added." if plan.new else "Saved.", False)
+            self.changed.emit()
 
     @Slot(int, str)
     def chooseStrip(self, at, port):

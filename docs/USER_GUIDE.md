@@ -111,6 +111,21 @@ which are stuck. You can light all keys red, green, blue or white to find a dead
 - **Serial port** (Linux): strips on an Adalight, AWA, Skydimo or BlinkyTape controller. You say the speed and the number of lights. Only
   choose a port that you know has a light controller on it: a 3D printer is also a serial port.
 
+A lamp is added with one click. A strip is set up first, and is not lit before you press **Add it**, but for some seconds if you start a test:
+
+- **What the controller tells** stands there with its source. What it does not tell stays empty until you enter it. All of that stays on this
+  computer: nothing in the controller is changed.
+- **Where it lies**: around the desk, under its edge, around the room, behind a monitor, elsewhere, or later. Choose the corner where it
+  starts and which way it runs. Behind a monitor you also say how far the wall is from the strip, and its color. Both can be changed later on
+  the page of the strip.
+- **The strip**: its length, the LED chip and how many LEDs it has. Behind a monitor the length is worked out from the size of the monitor.
+  **Light the last LED** shows whether the number is right: if an LED before the end lights up, enter more, and if none does, fewer.
+- **What feeds it**: the volts and amperes on the label of the supply. A strip for 5 V on 12 or 24 V is destroyed, so it is not lit while the
+  two do not fit. You also see how far white is dimmed, and why.
+- **The colors**: some strips take red, green and blue in another order. **Show the three colors** and choose what you see.
+
+**Set up** beside a strip that was added shows all of it again.
+
 These pages are new, and were tried with simulated devices.
 
 ## Desk

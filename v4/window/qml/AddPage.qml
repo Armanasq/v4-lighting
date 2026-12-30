@@ -4,6 +4,8 @@ Item {
     id: root
     Component.onCompleted: A.enter()
     readonly property var all: A.waiting
+    readonly property var setup: A.setup
+    readonly property bool described: setup.at === A.at   // a strip is being set up
     readonly property var none: ({id: "", name: "", about: "", why: "", ways: [], outputs: [], told: "", warn: "", keeps: false, after: "", fix: "", called: "", twins: 1, unlit: false})
     readonly property var one: all.find(d => d.id === A.at) || none
     readonly property bool wide: width >= 1300
@@ -30,8 +32,9 @@ Item {
             AddEntry { visible: A.canSerial; width: 288; name: "Strip on a serial port"; line: root.again ? root.again.name + ": choose its port again" : "Arduino, ESP32, Pico, Skydimo"; warn: !!root.again; sign: "usb"; on: A.at === "serial"; onClicked: A.open("serial") }
         }
     }
-    AddNetwork { visible: A.at === "network"; x: 336; y: 128; width: root.width - x - 14; height: root.height - y - 16; wide: root.wide }
-    AddSerial { visible: A.at === "serial"; x: 336; y: 128; width: root.width - x - 14; height: root.height - y - 16; wide: root.wide }
+    AddNetwork { visible: A.at === "network" && !root.described; x: 336; y: 128; width: root.width - x - 14; height: root.height - y - 16; wide: root.wide }
+    AddSerial { visible: A.at === "serial" && !root.described; x: 336; y: 128; width: root.width - x - 14; height: root.height - y - 16; wide: root.wide }
+    SetUp { visible: root.described; x: 336; y: 128; width: root.width - x - 14; height: root.height - y - 16; wide: root.wide; one: root.described ? root.setup : ({}) }
     Scroll {
         visible: root.one.id !== ""
         x: 336; y: 128; width: root.width - x - 14; height: root.height - y - 16; contentHeight: Math.max(left.height, right.y + (right.visible ? right.height : 0)) + 8

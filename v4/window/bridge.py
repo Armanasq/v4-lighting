@@ -578,12 +578,10 @@ class Bridge(QObject):
         return {**{key: f"{said[key]:g}" if key in said else "" for key in power.ASKS}, "plug": {True: "yes", False: "no"}.get(said.get("plug"), ""), "length": length, "doubt": doubt,
                 "strip": bool(strip) or lamp.get("kind") == "strip"}
 
-    @Slot(str, str, str)
-    def setFeed(self, id, key, text):
-        """One answer about what feeds a strip. "" if the user does not know it."""
-        strip, unit = self.serial().get(id), {"volts": "v", "amps": "a", "watts": "w"}.get(key, "")
-        said = dict(power.checked(strip) if strip else (self.lamps.known.get(id) or {}).get("supply") or {})
-        said.pop(key, None)
+    @staticmethod
+    def fed(said, key, text):
+        """The answers about what feeds a strip with this one, "" if the user does not know it. ValueError with what can be entered."""
+        said, unit = {one: value for one, value in said.items() if one != key}, {"volts": "v", "amps": "a", "watts": "w"}.get(key, "")
         try:
             value = {"yes": True, "no": False}[text] if key == "plug" and text else float(text.strip().lower().removesuffix(unit).replace(",", ".")) if text.strip() else None
         except (KeyError, ValueError):
@@ -591,8 +589,21 @@ class Bridge(QObject):
         if value is not None:
             said[key] = value
         if power.checked(said) != said:
-            self.say("Enter " + {"amps": "the amperes from the label of the supply, 0.1 to 100", "watts": "the watts for one metre, 0.5 to 100"}.get(key, "one of the answers"))
-        elif strip:
+            raise ValueError("Enter " + {"amps": "the amperes from the label of the supply, 0.1 to 100", "watts": "the watts for one metre, 0.5 to 100"}.get(key, "one of the answers"))
+        return said
+
+    @Slot(str, str, str)
+    def setFeed(self, id, key, text):
+        """One answer about what feeds a strip, see fed()."""
+        strip, lamp = self.serial().get(id), self.lamps.known.get(id) or {}
+        try:
+            said = self.fed(power.checked(strip) if strip else lamp.get("supply") or {}, key, text)
+            if wrong := power.clash((strip or lamp).get("chipset"), said.get("volts")):
+                raise ValueError(wrong)
+        except ValueError as error:
+            self.say(str(error))
+            return
+        if strip:
             def change(data):
                 entry = self.serial(data)[id]
                 for one in (*power.ASKS, "plug"):

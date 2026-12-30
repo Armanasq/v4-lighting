@@ -47,7 +47,7 @@ network  (a WLED on this computer that takes a second to answer, through the rea
   other     "Add it", "Cancel" and the form of a Hue bridge opened: the answer about the WLED does not close or fill that form
   address   192.168.1.300, a name, 8.8.8.8 and nothing: a sentence what is allowed, the form stays with what was typed
   closed    an address where nothing answers: a sentence, the form stays
-  add       without Cancel: added and lit, and one more Undo does not take back what the user did before that, or says what it does
+  add       without Cancel: its setup is there, and no color goes out before that is done; then added and lit, and one more Undo does not take back what the user did before that, or says what it does
   token     a refused address does not cost the token that was pasted
 rear  (1038:1146, so that its silence in the other sections says something)
   waits     "untried" by hand with its number and its name, and "rear" as a text: nothing is sent
@@ -592,12 +592,16 @@ def network():
     adding.fill("wled", "127.0.0.1", port)
     w.spin(.3)
     w.click("Add it")
+    w.spin(9, lambda: adding.property("setup"))
+    w.spin(1)
+    early = bool(w.bridge.lamps.known or got)  # as it is now: both go on
+    w.describe("50")
     w.spin(9, lambda: w.bridge.lamps.known)
     lit = w.spin(12, lambda: got)
     text = w.bridge.undoText
     p.undo()
     w.spin(1)
-    check("add", lit and (w.bridge.brightness == 90 or "Brightness" in text), f"added {len(w.bridge.lamps.known)}, {len(got)} packets; Undo was {text!r}, brightness {w.bridge.brightness}")
+    check("add", not early and lit and (w.bridge.brightness == 90 or "Brightness" in text), f"early {early}, lit {lit}, added {len(w.bridge.lamps.known)}, {len(got)} packets; Undo was {text!r}, brightness {w.bridge.brightness}")
     free.close()
     desk.judge()
     p.quiet()

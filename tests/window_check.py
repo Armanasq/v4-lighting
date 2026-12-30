@@ -309,7 +309,7 @@ adding
   keyboard  without the laptop's switch in looks.json it is off; Tab and Space switch its keys on: {"keyboard": true}
 network   (no question leaves this computer: the answers are given here, and each question must fit the function in manage.py that it names)
   silent    opening the page asks nobody; "Search now" asks once, {"do": "search"}
-  add       a found WLED shows its hint, and "Add it" asks for exactly wled, 10.0.0.7, port 80. Then it is marked as added
+  add       a found WLED shows its hint, and "Add it" asks for exactly wled, 10.0.0.7, port 80, with "setup" so that a strip is described first. Then it is marked as added
   bridge    a Hue bridge at a typed address: the button on it is mentioned; of its two lights one is chosen, and only its id is sent
   token     a token for Home Assistant is sent once, and is not in the window, status.log or looks.json afterwards; neither shown nor read out while it is typed
   pixels    E1.31 with 120 LEDs in 1 row from universe 7 go out as numbers; "12a" LEDs ask nobody and say why
@@ -320,7 +320,7 @@ ports     (a port made for this check, whose name has a serial number in it. The
   silent    opening the page and choosing the port, what it speaks and its speed changes nothing in looks.json, and no byte comes out of the port
   private   the serial number is not in the window
   wrong     5000 LEDs: at most 4096. 4000 LEDs at 115200 baud take more than .8 s by hand (10 x 12006 / 115200 + .12 = 1.16): refused, nothing saved
-  light     "Light it" writes exactly the strip that was entered, and the port is no longer offered
+  light     "Set it up" writes nothing and opens the questions about the strip. "Add it" there writes exactly the strip that was entered, and the port is no longer offered
   switch    off, on, removed, and undo brings it back
 supply    (a strip of the network and one on a serial port, dimmed by the real rule in devices/power.py; no question leaves this computer)
   tells     the card and the line under the bar say "Dimmed: tell which power supply it has", and one click on either opens the page with the questions in view
@@ -524,6 +524,13 @@ class Window:
             self.focus(control)
             self.key("Space")
             self.spin(.3)
+
+    def describe(self, length="40"):
+        """The least that the setup of a strip asks for: cm, 5 V and no place yet. Then it is added."""
+        self.write("Length of the strip in " + self.view.rootContext().contextProperty("K").property("unit"), length)
+        for button in "Later", "5 V", "Add it":
+            self.focus(button)  # which scrolls the page to it
+            self.click(button)
 
     def reach(self, name, back=False):
         """Tab to a control, which scrolls its page as far as needed. `back`: with Shift, the other way."""
@@ -1165,7 +1172,7 @@ def network():
     sent = last("Add it")
     w.shot("network-added")
     rows = [text for text, *_ in w.controls() if text.startswith("Add ")]
-    check("add", hint and sent == {"do": "add", "family": "wled", "address": "10.0.0.7", "port": 80} and "Add Shelf" not in rows and "Add SP548E" in rows, f"{sent}, still to add {rows}")
+    check("add", hint and sent == {"do": "add", "setup": True, "family": "wled", "address": "10.0.0.7", "port": 80} and "Add Shelf" not in rows and "Add SP548E" in rows, f"{sent}, still to add {rows}")
 
     def kind(name):
         w.click("Kind of light: Choose the kind")
@@ -1177,7 +1184,7 @@ def network():
     w.shot("network-offers")
     w.click("Add Lamp")
     second = last("Add the chosen ones")
-    check("bridge", button and first == {"do": "add", "family": "hue", "address": "10.0.0.9"} and second == {"do": "choose", "family": "hue", "address": "10.0.0.9", "ids": ["hue:2"]}, f"{first}, {second}")
+    check("bridge", button and first == {"do": "add", "setup": True, "family": "hue", "address": "10.0.0.9"} and second == {"do": "choose", "family": "hue", "address": "10.0.0.9", "ids": ["hue:2"]}, f"{first}, {second}")
 
     kind("Home Assistant")
     secret = "eyJhbGciOiJIUzI1NiJ9.TESTTOKEN"
@@ -1202,7 +1209,7 @@ def network():
     w.write("LEDs", "120")
     w.write("First universe", "7")
     sent = last("Add it")
-    check("pixels", refused and sent == {"do": "add", "family": "pixels", "address": "10.0.0.11", "mode": "sacn", "count": 120, "rows": 1, "universe": 7, "zigzag": False}, f"refused {refused}, {sent}")
+    check("pixels", refused and sent == {"do": "add", "setup": True, "family": "pixels", "address": "10.0.0.11", "mode": "sacn", "count": 120, "rows": 1, "universe": 7, "zigzag": False}, f"refused {refused}, {sent}")
 
     page, count, made_up, found = w.view.rootContext().contextProperty("A"), len(asked), "Its own app is logged out while this one lights it.", {}
     catalog.families()["twinkly"]["warn"] = made_up
@@ -1281,16 +1288,18 @@ def ports():
     w.click("115200")
     for count in ("5000", "4000"):
         w.write("LEDs", count)
-        w.click("Light it")
+        w.click("Set it up")
         said.append(w.bridge.message)
     check("wrong", said == ["Enter 1 to 4096 lights", "4000 lights are too many for 115200 baud"] and path.read_bytes() == before, f"{said}")
     w.write("LEDs", "24")
     w.write("Name", "Behind the screen")
-    w.click("Light it")
-    strip = {"on": True, "port": id, "protocol": "adalight", "speed": 115200, "count": 24, "name": "Behind the screen", "id": id, "numbered": True}
+    w.click("Set it up")
+    waits = path.read_bytes() == before
+    w.describe()
+    strip = {"on": True, "port": id, "protocol": "adalight", "speed": 115200, "count": 24, "name": "Behind the screen", "id": id, "numbered": True, "length": {"cm": 400, "mm": 40}.get(w.view.rootContext().contextProperty("K").property("unit")), "volts": 5}
     offered = "Port: Choose the port" in [text for text, *_ in w.controls()]
     w.shot("ports-lit")
-    check("light", strips() == [strip] and not offered, f"{strips()}")
+    check("light", waits and strips() == [strip] and not offered, f"{strips()}")
     w.click("Light Behind the screen")
     off = strips()[0]["on"]
     w.click("Light Behind the screen")
@@ -1392,13 +1401,13 @@ def supply():
     check("tells", said == (2, ["2 devices wait"], [ask, ask]) and len(questions) == 8 and lone and w.bridge.page.get("id") == line, f"{said}, {questions}, then the line {lone} opened {w.bridge.page.get('id')}")
     w.click("5 V")
     w.write("Amperes of the supply in A", "4")
-    w.write("What the strip takes in W per metre", "18 W")
+    counted = "What the strip takes in W per metre" not in words()  # at 5 V its LEDs count, whatever a seller says
     w.write(f"Length of the strip in {unit}", {"mm": "1000", "cm": "100"}[unit])
     w.click("No")
     w.spin(.6)
     done = entry()
     w.click(f"Undo: {w.bridge.undoText}")
-    check("serial", done == {**strip, "volts": 5, "amps": 4, "watts": 18, "length": 1000, "plug": False} and entry() == {key: value for key, value in done.items() if key != "plug"}, f"{done}")
+    check("serial", counted and done == {**strip, "volts": 5, "amps": 4, "length": 1000, "plug": False} and entry() == {key: value for key, value in done.items() if key != "plug"}, f"{done}")
     cut = []
     for size in ((1100, 700), (1440, 900)):
         w.view.resize(*size)
@@ -5043,7 +5052,9 @@ def sizes(page=""):
             if size == WIDE[0]:
                 w.click("Port: Choose the port")
                 w.click(port)
-                w.click("Light it")
+                w.click("Set it up")
+                look(f"ports set up {size[0]}")
+                w.describe()
                 look(f"ports lit {size[0]}")
             w.click("All gear")
         fits("3 sizes, 11 states")

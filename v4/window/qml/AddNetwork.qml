@@ -52,6 +52,7 @@ Scroll {
                         Txt { width: parent.width - acts.width - 12; height: 24; strong: true; text: lamp.one.name }
                         Txt { y: 22; width: parent.width - acts.width - 12; height: 20; size: 13; color: T.muted; text: lamp.one.kind }
                         Row { id: acts; anchors.right: parent.right; y: 4; spacing: 8
+                            Btn { visible: !lamp.sure && lamp.one.strip; text: "Set up"; Accessible.name: "Set up " + lamp.one.name; hint: "Its length, LEDs, supply and place"; enabled: !root.net.busy; onClicked: A.change(lamp.one.id) }
                             Btn { visible: !lamp.sure; text: "Show"; Accessible.name: "Show " + lamp.one.name; hint: "It shows red, green and blue"; enabled: !root.net.busy; onClicked: A.show(lamp.one.id) }
                             Btn { visible: !lamp.sure; sign: "trash-2"; hint: "Remove " + lamp.one.name; enabled: !root.net.busy; onClicked: lamp.sure = true }
                             Btn { visible: lamp.sure; text: "Remove it"; hint: "Remove " + lamp.one.name + " now"; enabled: !root.net.busy; onClicked: { lamp.sure = false; A.remove(lamp.one.id) } }
