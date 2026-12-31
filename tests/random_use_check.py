@@ -87,6 +87,8 @@ KNOWN = {
     # What a button does lay over the button above it, and only leaving the button took it away (WCAG 1.4.13)
     "a tip over something else": {"strips": 0, "actions": [["click", "All profiles, and ready-made ones"], ["keys", "Favorite", 0, []], ["wait", 1], ["says", "Favorites come first", True], ["key", "Escape"], ["wait", 0.5], ["says", "Favorites come first", False], ["says", "Showing now", True], ["held"],
                                                            ["key", "Escape"], ["wait", 0.5], ["says", "Showing now", False]]},
+    # No fault: it has its own light then, as after turning them off, and is sent nothing
+    "a light that comes while the lights are off": {"strips": 0, "actions": [["plug", 1], ["wait", 3], ["click", "Turn the lights off"], ["wait", 2], ["plug", 1], ["wait", 6]]},
     # No fault, but only here it is certain that a sound was heard before it went
     "the sound goes away": {"strips": 0, "actions": [["click", "Open BlackWidow V4"], ["click", "From sound"], ["click", "Flame Tube"], ["sound"], ["wait", 5], ["sound"], ["wait", 3], ["sound"], ["wait", 3], ["key", "Ctrl+Z"]]},
 }
@@ -148,7 +150,7 @@ class User:
         self.goes_on = goes_on  # for a list that is there for its pictures
         self.lights, self.done, self.used, self.audited, self.waits, self.checked = wc.Bytes(), [], Counter(), set(), [], Counter()
         self.strips = [Strip(n) for n in range(strips if strips is not None else self.random.choice((0, 1, 2, 3)))]
-        self.gone, self.by_key, self.typing, self.fixed = set(), False, False, False
+        self.gone, self.came, self.by_key, self.typing, self.fixed = set(), {}, False, False, False
         for number in without:
             self.plug(number)
         os.environ["DBUS_SYSTEM_BUS_ADDRESS"] = "unix:path=/nonexistent"  # no Bluetooth, no logind, no battery of this computer
@@ -402,6 +404,7 @@ class User:
         if there:
             (aside / "gone").unlink(missing_ok=True)
             aside.rename(folder)
+            self.came[folder] = len(smoke.reports(folder))
         else:
             (folder / "gone").touch()
             folder.rename(aside)
@@ -571,7 +574,10 @@ class User:
                 if ("keyboard", "pad").index(told[id]) in self.gone:
                     continue
                 if bridge.off:
-                    last = smoke.reports(self.lights.folders[told[id]])[-1]
+                    folder = self.lights.folders[told[id]]
+                    if self.came.get(folder) == len(smoke.reports(folder)):  # plugged in while the lights are off: it has its own light, and was sent nothing
+                        continue
+                    last = smoke.reports(folder)[-1]
                     if not (last[6:8] == b"\x0f\2" and last[10] == 3) and not w.spin(3, lambda: not bridge.off):
                         last = smoke.reports(self.lights.folders[told[id]])[-1]
                         if not (last[6:8] == b"\x0f\2" and last[10] == 3) and bridge.off:
