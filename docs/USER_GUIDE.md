@@ -71,6 +71,8 @@ Click a device in the picture or in the list.
 - **Roles**: what it shows as its **base**, **when you type**, and **when idle** for 1, 5, 15 or 30 minutes.
 - **This device**: whether it follows the desk, mirrors it or runs on its own, and its brightness. On its own it can have any profile. It gets a copy, so
   what you change there changes nothing on the other devices.
+- **Only this device** or **All 7 devices**, above the effects while others show the same profile: whom the next effect you click is for. An effect made for strips is for this strip
+  only, any other for all, until you choose. **Only this device** puts it on its own. One undo takes that back.
 - **A strip** is shown large, as it lies: along the desk, or behind a monitor seen from the front. Click or drag on it to choose lights, or go through them with the arrow keys.
   Pull its **Start** and **End**. What you set once is in **Place and hardware**, below its name:
   - **Where it lies**: along the desk, behind a monitor or in segments, see [Where a strip runs](#where-a-strip-runs).

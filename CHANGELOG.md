@@ -109,6 +109,8 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 
 ### Changed
 
+- The page of a device asks whom an effect is for: **Only this device** or all that share its profile. An effect made for strips changes only the strip whose page is open, unless you say
+  otherwise. Before, one click changed all lights, and only small text said so. Undo takes it back in one step.
 - Gear, the first page, shows your whole setup in one picture as it is lit now: the desk from above with everything on it, each monitor with its strip from the front, and strips elsewhere in
   the room. Point at a device to find it in the list beside it, and click to open it. The list has the brightness and the switches of all devices close together.
 - Where two sides of a strip meet, its light has no edge any more.

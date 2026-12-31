@@ -9,6 +9,10 @@ Item {
     readonly property bool hard: strip || page.testable === true || I.now.has !== undefined || page.keeps === "unknown" || (page.feeds || {}).plug !== undefined   // there is something to set once
     property bool placing: false                          // the part for that is open: for a strip its place and hardware
     property string shelf: "moving"
+    // Whom an effect is for that is picked here, while the profile is that of others too. What the user said counts. Else one made for strips is for this strip, and any other for all, as the desk shows one picture
+    readonly property bool shared: (page.sharing || []).length > 0
+    function alone(entry) { const said = window.reaches[page.id]; return shared && (said ? said === "one" : strip && entry.group === "Made for strips") }
+    readonly property string everyone: (page.sharing || []).length === 1 ? "Both devices" : "All " + ((page.sharing || []).length + 1) + " devices"
     readonly property var shape: D.shapes[Math.max(0, page.number)] || null
     readonly property var lit: {   // where its lights are, in mm on the device
         const all = D.spotsOfPage
@@ -250,9 +254,18 @@ Item {
             options: root.page.role === "type" ? [{name: "keys", label: "From your typing", icon: "zap"}] : [{name: "moving", label: "By itself"}, {name: "sound", label: "From sound", icon: "music"}, {name: "pointer", label: "From the mouse", icon: "mouse-pointer-2"}]
         }
         Search { id: seek; anchors.right: parent.right; y: 1; width: Math.min(170, parent.width - kinds.width - 12); height: 32; size: 14; say: "Search for an effect" }
-        Txt { anchors.right: seek.left; anchors.rightMargin: 14; height: 34; size: 14; color: T.muted; visible: kinds.width + 12 + width + 14 + seek.width <= parent.width; text: root.shelf === "keys" ? (root.strip ? "They start at the key you press. Far from it a strip stays dark" : "Previews show typing") : root.shelf === "sound" ? "Previews show a test sound" : root.shelf === "pointer" ? "Previews show a made-up pointer" : root.many ? "One click puts it on the selected lights" : "One click puts it on" }
-        EffectShelf { finder: seek; made: root.strip ? "strip" : root.shape !== null && root.shape.keys ? "keys" : ""; lying: root.lying; keyed: root.shape !== null && root.shape.keys; y: 46; width: parent.width + 10; height: parent.height - 46 + 10; shelf: root.shelf; number: Math.max(0, root.page.number); least: 136; tall: 90
-            chosen: D.chosen.pattern || ""; onPicked: name => D.putEffect(name) }
+        Txt { anchors.right: seek.left; anchors.rightMargin: 14; height: 34; size: 14; color: T.muted; visible: !root.shared && kinds.width + 12 + width + 14 + seek.width <= parent.width; text: root.shelf === "keys" ? (root.strip ? "They start at the key you press. Far from it a strip stays dark" : "Previews show typing") : root.shelf === "sound" ? "Previews show a test sound" : root.shelf === "pointer" ? "Previews show a made-up pointer" : root.many ? "One click puts it on the selected lights" : "One click puts it on" }
+        Segment {   // what the next click does: it follows the effect that is pointed at until the user chooses
+            id: reach_
+            readonly property bool beside: kinds.width + 14 + width + 14 + 170 <= parent.width
+            visible: root.shared; x: beside ? kinds.width + 14 : 0; y: beside ? 0 : 40; size: 13; pad: 11
+            value: root.alone(effects.pointed || {group: root.strip && root.shelf === "moving" ? "Made for strips" : ""}) ? "one" : "all"
+            options: [{name: "one", label: "Only this device", say: "Effects only for this device"}, {name: "all", label: root.everyone, say: "Effects for " + root.everyone.toLowerCase()}]
+            onPicked: n => window.reaches = Object.assign({}, window.reaches, {[root.page.id]: n})
+        }
+        EffectShelf { id: effects; readonly property real under: reach_.visible && !reach_.beside ? 82 : 46; tells: root.shared ? e => root.alone(e) ? "Only for this device" : "For " + root.everyone.toLowerCase() : null
+            finder: seek; made: root.strip ? "strip" : root.shape !== null && root.shape.keys ? "keys" : ""; lying: root.lying; keyed: root.shape !== null && root.shape.keys; y: under; width: parent.width + 10; height: parent.height - under + 10; shelf: root.shelf; number: Math.max(0, root.page.number); least: 136; tall: 90
+            chosen: D.chosen.pattern || ""; onPicked: name => D.putEffect(name, root.alone(all.find(e => e.name === name))) }
     }
     Panel { id: side; x: root.width - 300; y: 74; width: 284; readonly property real most: root.height - 74 - 46; height: root.placing && !root.strip && sides.item ? Math.min(most, sides.item.contentHeight + 34) : most }
     Txt {   // where the change is made, not below the page

@@ -93,6 +93,8 @@ Its distance is typed, chosen from four usual ones, or follows from the number o
 - "More settings" of an effect holds what few people use: mixing, signals, timing. Once one of them is used it is open, as it must be seen. In the Studio it always is.
 - Where a mistake can be seen it is said: at the field, and on the first view as well, with one button that puts it right.
 - No text lies on the glow of the lights. Over it words have a dark plate (Plate.qml), so that 4.5 to 1 holds also while everything is white.
+- What an effect changes is said where it is picked: a switch above the tiles, "Only this device" or "All 7 devices", while a device shares its profile. Until the user chooses, it follows the
+  tile that is pointed at: one made for strips is for this strip, any other for all. "Only this device" is "On its own" and the effect in one step.
 - A small picture of an effect shows the device as it lies, also the frame of a strip.
 - It is never black for long. It begins at the first moment that shows something, with a made-up beat and made-up keys on the device that one looks at, what was lit glows on while too little
   is, and what stays too dim is brightened. So it is a picture, not a measurement: the lights themselves stay as dark as the effect says, and a profile is never brightened.

@@ -1068,6 +1068,10 @@ class Bridge(QObject):
         self._settle()
 
     def change_modes(self, ids, mode):
+        self._edit(self.together(ids) + {"flow": " with the desk", "mirror": " mirroring the keyboard", "own": " on its own"}[mode], self._moded(ids, mode))
+
+    def _moded(self, ids, mode):
+        """What does that to the data."""
         shown, kinds = self._shown(), {id: self._described(id)["kind"].lower() for id in ids}
 
         def change(data):
@@ -1078,7 +1082,7 @@ class Bridge(QObject):
                 looks.set_device(data, id, mode=mode, look=entry["look"])
                 if mode != "own":
                     looks.tidy(data, entry["look"])
-        self._edit(self.together(ids) + {"flow": " with the desk", "mirror": " mirroring the keyboard", "own": " on its own"}[mode], change)
+        return change
 
     def start_apart(self, ids):
         """The first strip goes with the desk, as every other device. Another one that would share its profile with a strip starts with a copy: two of them
@@ -1385,14 +1389,23 @@ class Bridge(QObject):
         return ([{"device": device.id, "keys": keys}] if keys else []) + ([{"device": device.id, "cells": cells}] if cells else [])
 
     @Slot(str)
-    def putEffect(self, name):
-        """Give the selected lights this effect, in the part of the profile that is open: always, typing or idle."""
-        still, device, look = name == STILL, self.devices.get(self.device), self._look()
+    @Slot(str, bool)
+    def putEffect(self, name, alone=False):
+        """Give the selected lights this effect, in the part of the profile that is open: always, typing or idle. `alone`: a device that shares its profile
+        goes on its own first, so that the effect is only there. Both are one step for Undo."""
+        still, device = name == STILL, self.devices.get(self.device)
         name = "sync" if still else name
         pattern = native.patterns().get(name)
         if not pattern or not device or not self.selected:
             self.say("Select some lights first.")
             return
+        where = self._where(device, self.selected)
+        text, drag = f"{'One color' if still else pattern.label} on {where if where != 'Its light' else self.name(device.id)}", None
+        if alone and self.page["sharing"]:
+            drag = f"alone {self.count} {time.monotonic()}"
+            if not self._edit(text, self._moded([device.id], "own"), drag):
+                return
+        look = self._look()
         colored = {layer["id"] for layer in look["layers"] if "paint" in layer}
         same = [l for l in self._layers(self.device)
                 if l["role"] == self.role and set(l["covered"]) == self.selected and l["id"] not in colored]
@@ -1415,9 +1428,10 @@ class Bridge(QObject):
             elif role == "idle":
                 layer.update(when="idle", after=300)
             number.append(self.put_layer(stack, layer, role))
-        where = self._where(device, self.selected)
-        if self._edit(f"{'One color' if still else pattern.label} on {where if where != 'Its light' else self.name(device.id)}", change):
+        if self._edit(text, change, drag):
             self.layer = number[0]
+            if drag:
+                self.say(f"{self.name(device.id)} is on its own now, the others stay as they were. Undo puts it back with them", trouble=False)
             self.changed.emit()
 
     def put_layer(self, look, layer, role):

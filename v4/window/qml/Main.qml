@@ -9,6 +9,7 @@ Rectangle {
     property string opener: "profiles"  // where the Studio was opened from
     property bool deep                // the settings of an effect that are used seldom are open
     property string asked              // the device that a notice wants answers about: its page opens at the questions
+    property var reaches: ({})        // {id: "one" or "all"}: whom an effect that is picked on the page of a device is for, where the user said so
     property string tested            // the keyboard whose keys were tested from its page, to which it goes back
     property Item tip                 // the one that shows for the keyboard. It may lie over other things, so Escape takes it away first
     function go(where) {

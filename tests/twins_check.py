@@ -9,6 +9,11 @@ Pass criteria, written before the first run:
           page of each and in what Undo says, whichever connects first. A name that the user gave stays as it is
   tell    the page of a device says at its top whom a change there also changes, by name, and has a button that makes this device blink: only its id is asked for
   own     the second on its own: an effect put on it changes its layers and not one of the first, and the other way round. Before that it shows what it showed
+  whom    (written before the switch was there) on the page of the first strip, which goes with the desk beside the keyboard and the second, there is a switch between "Only this device"
+          and "All 3 devices" above the effects, and each effect says to a screen reader which of the two it will do. At first a click on Moving Line, which is made for strips, changes
+          only this strip: it is on its own with that effect, and no layer of the other two is another one. One Undo takes all of it back, all that is saved but the time since when the profile shows. Cycle changes all three, as
+          before. Once "Only this device" is chosen Cycle does so only here, also after the page was left and opened again, and with "All 3 devices" Moving Line changes all three.
+          On its own there is no switch, as there is nothing to choose, and on the page of the keyboard it stands on all
   shared  the profile "... (strip)" of the first, given to the second as well, is a copy: a change of one leaves the other
   joined  a profile given to both at once is one for both, as before
   whole   with the second on its own, a ready-made profile that is made for all lights ("Beyond the Screen") shows on both and on the keyboard, and the panel beside the
@@ -154,6 +159,8 @@ def window():
     other = layers(FIRST), layers(SECOND)
     check("own", same and alone[0] == before[0] and "fire" in alone[1] and "wave" in other[0] and other[1] == alone[1] and says == ["Changes here stay on this device"], f"{alone}, then {other}; {says}")
 
+    whom_()
+
     bridge.setMode(FIRST, "own")
     copy = data()["devices"][FIRST]["look"]
     bridge.setProfileOf(SECOND, copy)
@@ -195,6 +202,75 @@ def window():
     check("added", first.get("mode", "flow") == "flow" and second.get("mode") == "own" and copied == now and undone == "flow" and again == {"mode": "flow", "look": "", "brightness": 50} and lamp == ({}, {}),
           f"first {first}, second {second} {copied}, undone {undone}, set up before {again}, lamps {lamp}")
     view.setSource(QtCore.QUrl())
+
+
+def pressed(name):
+    """As a screen reader presses it. Returns what it says of it."""
+    waiting = [QtGui.QAccessible.queryAccessibleInterface(view)]
+    while waiting:
+        face = waiting.pop(0)
+        if face.text(QtGui.QAccessible.Name) == name and face.actionInterface() and "Press" in face.actionInterface().actionNames():
+            said = face.text(QtGui.QAccessible.Description)
+            face.actionInterface().doAction("Press")
+            spin(.3)
+            return said
+        waiting += [c for c in map(face.child, range(face.childCount())) if c and c.isValid() and not c.state().invisible]
+    raise LookupError(name)
+
+
+def stands():
+    """Which of the two the switch is on, None without a switch."""
+    waiting = [QtGui.QAccessible.queryAccessibleInterface(view)]
+    while waiting:
+        face = waiting.pop(0)
+        if face.text(QtGui.QAccessible.Name).startswith("Effects ") and face.state().checked:
+            return face.text(QtGui.QAccessible.Name)
+        waiting += [c for c in map(face.child, range(face.childCount())) if c and c.isValid() and not c.state().invisible]
+
+
+def whom_():
+    ids, kept = (scene.BLACKWIDOW_V4.id, FIRST, SECOND), [bridge.store.data["devices"].get(id, {}).get("mode", "flow") for id in (FIRST, SECOND)]
+    bridge.setMode(FIRST, "flow"), bridge.setMode(SECOND, "flow")
+    now, all_ = lambda: [layers(id) for id in ids], lambda: [data()["looks"], {**data()["showing"], "at": 0}, data()["devices"]]  # noqa: E731
+    only, every, wrong = "Effects only for this device", "Effects for all 3 devices", []
+
+    def expect(what, good, got=""):
+        wrong.extend([] if good else [f"{what}: {got}"])
+    bridge.open(FIRST)
+    spin()
+    before, saved = now(), json.dumps(all_(), sort_keys=True)
+    expect("at first", stands() == only, stands())
+    said = pressed("Moving Line")
+    after = now()
+    expect("a line only here", "Only for this device" in said and after[0] == before[0] and after[2] == before[2] and "line" in after[1] and data()["devices"][FIRST]["mode"] == "own", (said, after))
+    expect("no switch on its own", stands() is None, stands())
+    shot("whom")
+    bridge.undo()
+    spin()
+    expect("one Undo", json.dumps(all_(), sort_keys=True) == saved, now())
+    said = pressed("Cycle")
+    expect("a cycle on all", "For all 3 devices" in said and all("cycle" in one for one in now()) and data()["devices"][FIRST]["mode"] == "flow", (said, now()))
+    bridge.undo()
+    pressed(only)
+    bridge.open("")
+    spin(.2)
+    bridge.open(FIRST)
+    spin()
+    expect("remembered", stands() == only, stands())
+    said, was = pressed("Cycle"), now()
+    expect("a cycle only here", "Only for this device" in said and "cycle" in was[1] and was[0] == before[0] and was[2] == before[2], (said, was))
+    bridge.undo()
+    spin()
+    pressed(every)
+    said = pressed("Moving Line")
+    expect("a line on all", "For all 3 devices" in said and all("line" in one for one in now()), (said, now()))
+    bridge.undo()
+    bridge.open(scene.BLACKWIDOW_V4.id)
+    spin()
+    expect("the keyboard", stands() == every, stands())
+    bridge.open("")
+    check("whom", not wrong, wrong or f"{before[0]} on the others through all of it")
+    bridge.setMode(FIRST, kept[0]), bridge.setMode(SECOND, kept[1])
 
 
 def whole(P):

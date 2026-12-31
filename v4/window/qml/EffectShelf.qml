@@ -13,6 +13,8 @@ Scroll {
     property real tall: 96
     property int current: 0          // the stop
     signal picked(string name)
+    property var pointed: null       // the entry of the tile under the pointer or with the keyboard
+    property var tells: null         // a function of an entry: what a screen reader hears after what it does
     property Item finder: search     // where the words are typed: a page with room beside its tabs has its own there, and more of the effects are in sight
     readonly property var wanted: finder.words.toLowerCase().split(" ").filter(w => w)
     onShelfChanged: finder.words = ""
@@ -95,7 +97,8 @@ Scroll {
                 x: spot.x; y: spot.y; width: root.width / root.columns - 10; height: root.tall
                 near: y + height > root.contentY && y < root.contentY + root.height
                 stop: index === root.current; onActiveFocusChanged: if (activeFocus) root.current = index
-                what: entry.what; number: root.number; name: entry.label; note: entry.about; on: root.chosen === entry.name; onPicked: root.picked(entry.name)
+                what: entry.what; number: root.number; name: entry.label; note: entry.about + (root.tells ? " " + root.tells(entry) : ""); on: root.chosen === entry.name; onPicked: root.picked(entry.name)
+                onHotChanged: if (hot) root.pointed = entry; else if (root.pointed && root.pointed.name === entry.name) root.pointed = null
             }
         }
     }
