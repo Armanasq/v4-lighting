@@ -146,7 +146,7 @@ Item {
                 }
                 Amount { visible: root.one.much.low !== undefined; label: root.one.much.label || ""; low: root.one.much.low || 0; high: root.one.much.high || 1; value: root.one.much.value || 0; shown: "" + root.one.much.value; onMoved: (v, drag) => X.setOne("much", v, drag) }
                 Amount { label: "Pace"; low: 40; high: 200; step: 5; value: root.one.pace; shown: root.one.pace + " %"; onMoved: (v, drag) => X.setOne("pace", v, drag) }
-                Item { width: parent.width; height: root.one.usual ? 0 : 46; visible: !root.one.usual; Btn { sign: "rotate-ccw"; text: "As it was"; hint: "The usual colors and settings of " + root.one.label; onClicked: X.usual() } }
+                Btn { visible: !root.one.usual; sign: "rotate-ccw"; text: "As it was"; hint: "The usual colors and settings of " + root.one.label; onClicked: X.usual() }   // itself in the column, not in something that hides: so it hands the keyboard on
             }
             Group {
                 title: "Monitors and lights"
