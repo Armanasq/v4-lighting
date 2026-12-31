@@ -2,17 +2,20 @@ import QtQuick
 // What is connected but not lit. Opening this page or a device on it sends nothing: only the switches do something.
 Item {
     id: root
-    Component.onCompleted: A.enter()
+    Component.onCompleted: { A.enter(); if (window.byKeys) Qt.callLater(start) }
+    function start() { if (described) setUp.start(); else if (next.visible) light.forceActiveFocus(Qt.TabFocusReason); else if (A.at === "network") network.start(); else back.forceActiveFocus(Qt.TabFocusReason) }
     readonly property var all: A.waiting
     readonly property var setup: A.setup
     readonly property bool described: setup.at === A.at   // a strip is being set up
     readonly property var none: ({id: "", name: "", about: "", why: "", ways: [], outputs: [], told: "", warn: "", keeps: false, after: "", fix: "", called: "", twins: 1, unlit: false})
     readonly property var one: all.find(d => d.id === A.at) || none
     readonly property bool wide: width >= 1300
-    property Item held   // what has the keyboard on this page. It may be gone with its part of the page, as Cancel is: then the first button gets the keyboard
+    property Item held   // what has the keyboard on this page. It may be gone with its part of the page, as Cancel is: then the first field of what is there now gets it
     readonly property Item typed: Window.activeFocusItem
-    onTypedChanged: { if (typed && (typed.visualFocus || typed.echoMode !== undefined)) held = typed; else if (held) Qt.callLater(found) }
-    function found() { if (!held || typed && (typed.visualFocus || typed.echoMode !== undefined)) return; const gone = !held.visible; held = null; if (gone) back.forceActiveFocus(Qt.TabFocusReason) }
+    readonly property bool lost: !!held && !held.visible   // Qt leaves the keyboard with it, or gives it to what is beside it
+    onTypedChanged: { if (window.keyed) held = typed; else if (typed && typed.focusReason === Qt.MouseFocusReason) held = null }
+    onLostChanged: if (lost) soon.start()
+    Timer { id: soon; interval: 0; onTriggered: { const gone = root.lost; if (gone) root.held = null; if (gone && !(window.keyed && root.typed.visible)) root.start() } }
     readonly property var again: A.serial.strips.find(s => s.again)   // a strip that waits for its port
     Row {
         x: 24; y: 74; spacing: 14; height: 40
@@ -49,13 +52,13 @@ Item {
             Txt { width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; Accessible.role: Accessible.StaticText; Accessible.name: text
                 text: "With “" + (A.beyond.profile || "") + "” " + (A.beyond.name || "") + " shows on the wall what is at the edge of the picture. The screen is read only while this shows, and never saved or sent. The other lights stay as they are." }
             Row { spacing: 8
-                Btn { primary: true; text: "Switch on " + (A.beyond.profile || ""); onClicked: A.lightWall(true) }
+                Btn { id: light; primary: true; text: "Switch on " + (A.beyond.profile || ""); onClicked: A.lightWall(true) }
                 Btn { text: "Not now"; hint: "It is among the ready-made profiles too"; onClicked: A.lightWall(false) } }
         }
     }
-    AddNetwork { visible: A.at === "network" && !root.described; x: 336; y: root.top_; width: root.width - x - 14; height: root.height - y - 16; wide: root.wide }
+    AddNetwork { id: network; visible: A.at === "network" && !root.described; x: 336; y: root.top_; width: root.width - x - 14; height: root.height - y - 16; wide: root.wide }
     AddSerial { visible: A.at === "serial" && !root.described; x: 336; y: root.top_; width: root.width - x - 14; height: root.height - y - 16; wide: root.wide }
-    SetUp { visible: root.described; x: 336; y: 128; width: root.width - x - 14; height: root.height - y - 16; wide: root.wide; one: root.described ? root.setup : ({}) }
+    SetUp { id: setUp; visible: root.described; x: 336; y: 128; width: root.width - x - 14; height: root.height - y - 16; one: root.described ? root.setup : ({}) }
     Scroll {
         visible: root.one.id !== ""
         x: 336; y: 128; width: root.width - x - 14; height: root.height - y - 16; contentHeight: Math.max(left.height, right.y + (right.visible ? right.height : 0)) + 8

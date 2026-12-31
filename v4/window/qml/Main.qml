@@ -12,7 +12,9 @@ Rectangle {
     property var reaches: ({})        // {id: "one" or "all"}: whom an effect that is picked on the page of a device is for, where the user said so
     property string tested            // the keyboard whose keys were tested from its page, to which it goes back
     property Item tip                 // the one that shows for the keyboard. It may lie over other things, so Escape takes it away before it leaves the page
+    property bool byKeys              // whether this page was opened with the keyboard
     function go(where) {
+        byKeys = keyed
         tested = ""
         if (where === "settings" && place !== where) before = [place, D.page.id || ""]
         if (where === "studio" && ["desk", "room", "profiles"].includes(place)) opener = place
@@ -23,6 +25,7 @@ Rectangle {
     function takeColor(from, then) { taker.from = from; taker.x_ = width / 2; taker.y_ = height / 2; taker.then = then; taker.forceActiveFocus() }   // then(color) gets the one that is clicked anywhere in the window, and `from` the keyboard again
     property Item shown                // what had the keyboard on the page last, if it was reached with it
     readonly property Item typed: Window.activeFocusItem
+    readonly property bool keyed: !!typed && (typed.visualFocus === undefined ? typed.activeFocusOnTab : typed.visualFocus)   // the keyboard is in use: what has it shows that
     onTypedChanged: {   // Qt gives the keyboard back when a list closes, but does not show it: whoever uses the keyboard has to see where they are
         if (!typed || typed.visualFocus === undefined) return
         if (typed === shown && typed.focusReason !== Qt.MouseFocusReason) { typed.focusReason = Qt.TabFocusReason; return }

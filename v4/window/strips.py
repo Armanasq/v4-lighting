@@ -8,7 +8,7 @@ import math
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
-from ..core import desk, places, room, segments
+from ..core import ambient, desk, places, room, segments
 from . import placing
 
 SIDES = {"back": "Behind", "right": "Right", "front": "Front", "left": "Left"}
@@ -65,7 +65,7 @@ class Strips(QObject):
                  "claims": f"In the room it is {claims}, and it is lit there. Choose a place to lay it here instead." if claims else ""}
         where = desk.at_wall(entry) or ("back" if said["edge"] == "desk" or "back" in faces else "")
         mm, color = entry.get("wall", (segments.WALL, segments.WHITE))
-        found["wallLit"] = {"part": where, "away": self.table._text(mm), "unit": self.table.unit, "color": f"#{color:06X}"} if where else {}
+        found["wallLit"] = {"part": where, "away": self.table._text(mm), "unit": self.table.unit, "color": f"#{color:06X}", "same": self._say(ambient.FINEST / ambient.SPOT)} if where else {}
         return {**found, **{"screen": self._screen, "place": self._place, "segments": self._segments}.get(way, lambda *_: {})(device, entry)}
 
     def _say(self, mm):

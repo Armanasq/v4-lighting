@@ -69,7 +69,7 @@ def _shown(entry):
             "near": entry.get("near", False) if module.Light.like is not light.NetworkLight.like else None,
             "runs": module.most(entry["zone"]) if entry.get("pieces") else None,
             "supply": power.checked(entry) if fed else None, "tells": fed.tells() if fed else "", "odd": fed.odd if fed else [], "measured": light.measured(entry),
-            "density": entry.get("density"), "spacing": entry.get("spacing"), "chipset": entry.get("chipset"), "order": entry.get("order"), "asks": _asks(entry),
+            "density": entry.get("density"), "spacing": entry.get("spacing"), "chipset": entry.get("chipset"), "order": entry.get("order"), "guess": entry.get("guess", []), "asks": _asks(entry),
             "leds": round(entry["length"] * entry["density"] / 1000) if "density" in entry else None,
             "chips": round(entry["length"] / entry["spacing"]) if "spacing" in entry else None,
             "rows": entry.get("rows", 1), "kind": "strip" if strip else "other", "facts": facts}
@@ -98,6 +98,7 @@ def lights():
             "lights": [_shown(entry) for entry in store.lights() if entry["family"] in FAMILIES],
             "network": ", ".join(str(network) for *_, network in discovery.networks()),
             "families": {family: {"name": module.NAME, "hint": module.HINT, "needs": list(module.NEEDS), "proof": module.Light.proof,
+                                  "strip": (families().get(family, {}).get("power") or module.Light.feed) == "user",
                                   "warning": getattr(module, "WARNING", ""), "effects": list(getattr(module, "EFFECTS", ()))}
                          for family, module in FAMILIES.items()}}
 
@@ -177,7 +178,7 @@ def add(family, address, port=None, setup=False, **layout):
         entry, = module.lights(net.local(address), port and int(net.number(port, 1, 65535)), **layout)
     old = next((e for e in store.lights() if e["id"] == entry["id"]), None)
     if old:  # added again, for example after a change of its LEDs: what the user entered stays
-        entry.update({key: old[key] for key in ("name", "near", "own", "density", "spacing", "chipset", "order", *power.ANSWERS) if key in old})
+        entry.update({key: old[key] for key in ("name", "near", "own", "density", "spacing", "chipset", "order", "guess", *power.ANSWERS) if key in old})
         length = [fact for fact in old.get("facts", ()) if fact[0] == "Length" and fact[2:] == [SAID]]
         if "zone" in entry:
             entry.update({key: old[key] for key in ("length", "zone", "facts")})
@@ -199,8 +200,8 @@ def setup(id, new=False, **said):
     return {**lights(), "added": entry["id"]}
 
 
-def _described(entry, length=None, density=None, spacing=None, chipset=None, order=None, volts=None, amps=None, watts=None, plug=None, sure=None):
-    """The entry of a strip with these answers and no others. None: its user does not know it, which its length can't be, nor what its colors and its supply
+def _described(entry, length=None, density=None, spacing=None, chipset=None, order=None, volts=None, amps=None, watts=None, plug=None, sure=None, guess=None):
+    """The entry of a strip with these answers and no others. `guess`: what its user says not to know, of power.GUESSED: `spacing` is only taken for it then, and `volts` may be missing. None: its user does not know it, which its length can't be, nor what its colors and its supply
     depend on. The values are those of adjust() and feed(), a chip of power.CHIPS and one of ORDERS. All stays on this computer: none is sent to the light."""
     asks, said = _asks(entry), {key: value for key, value in (("volts", volts), ("amps", amps), ("watts", watts), ("plug", plug), ("sure", sure)) if value is not None}
     if light.place(entry).kind != "strip":
@@ -212,15 +213,17 @@ def _described(entry, length=None, density=None, spacing=None, chipset=None, ord
     for value, known in (chipset, tuple(power.CHIPS)), (order, ORDERS):
         if value is not None and value not in known:
             raise ValueError(f"Choose one of {', '.join(known)}")
-    entry = {key: value for key, value in entry.items() if key not in ("density", "spacing", "chipset", "order")}
+    entry = {key: value for key, value in entry.items() if key not in ("density", "spacing", "chipset", "order", "guess")}
     entry.update({key: value for key, value in (("chipset", chipset), ("order", order)) if value not in (None, ORDERS[0])})
+    if unsure := power.guesses({"guess": guess}):
+        entry["guess"] = list(unsure)
     _size(entry, length, density, spacing)
     lights = max(length / spacing if spacing else 0, 0 if "leds" in asks and volts != 5 else length * density / 1000 if density else 0, 0 if "zone" in entry else entry["count"])
     if power.likely(length, lights):
         raise ValueError(f"{round(lights)} lights can't be on {length / 1000:g} m. Look at both numbers again")
     if asks or said:
         entry = _fed(entry, said)
-        if volts is None:
+        if volts is None and "volts" not in unsure:
             raise ValueError("Enter the volts of the supply")
     return entry
 

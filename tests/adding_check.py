@@ -42,9 +42,9 @@ nonsense  (looks.json written by hand, a case each)
   service   the service goes on, without a traceback in its log
   switch    a click on "Try" lights the mat all the same
 network  (a WLED on this computer that takes a second to answer, through the real helper)
-  cancel    "Add it" and then "Cancel" while it is asked: it is not added, and no color goes to it
+  cancel    "Set it up" and then "Cancel" while it is asked: it is not added, and no color goes to it
   bridge    the same with a bridge: its lights are not offered any more, as nobody could add them then
-  other     "Add it", "Cancel" and the form of a Hue bridge opened: the answer about the WLED does not close or fill that form
+  other     "Set it up", "Cancel" and the form of a Hue bridge opened: the answer about the WLED does not close or fill that form
   address   192.168.1.300, a name, 8.8.8.8 and nothing: a sentence what is allowed, the form stays with what was typed
   closed    an address where nothing answers: a sentence, the form stays
   add       without Cancel: its setup is there, and no color goes out before that is done; then added and lit, and one more Undo does not take back what the user did before that, or says what it does
@@ -509,7 +509,7 @@ def network():
         return [entry["id"] for path in smoke.TMP.rglob("network.json") for entry in json.loads(path.read_text()).get("lights", [])]
     adding.fill("wled", "127.0.0.1", port)  # as the button beside a light that the search has found
     w.spin(.3)
-    w.click("Add it")
+    w.click("Set it up")
     w.spin(3, lambda: asked)
     w.click("Cancel")
     w.shot("network-cancelled")
@@ -523,7 +523,7 @@ def network():
     adding.fill("wled", "127.0.0.1", port)
     w.spin(.3)
     asked.clear()
-    w.click("Add it")
+    w.click("Set it up")
     w.spin(3, lambda: asked)
     w.click("Cancel")
     adding.fill("hue", "", 0)
@@ -565,7 +565,7 @@ def network():
         w.spin(.3)
         w.bridge.say("")
         w.write("Address", text) if text else None
-        w.click("Add it")
+        w.click("Set it up")
         w.spin(5, lambda: w.bridge.message)
         shown = next((face.text(w.gui.QAccessible.Value) for name, _, _, face in w.controls() if name.startswith("Address")), None)
         says[text] = w.bridge.message, adding.property("net")["form"].get("family"), shown
@@ -576,7 +576,7 @@ def network():
     adding.fill("wled", "127.0.0.1", free.getsockname()[1])
     w.spin(.3)
     w.bridge.say("")
-    w.click("Add it")
+    w.click("Set it up")
     w.spin(8, lambda: w.bridge.message)
     check("closed", "reached" in w.bridge.message and adding.property("net")["form"].get("family") == "wled", f"{w.bridge.message!r}")
 
@@ -591,7 +591,7 @@ def network():
 
     adding.fill("wled", "127.0.0.1", port)
     w.spin(.3)
-    w.click("Add it")
+    w.click("Set it up")
     w.spin(9, lambda: adding.property("setup"))
     w.spin(1)
     early = bool(w.bridge.lamps.known or got)  # as it is now: both go on

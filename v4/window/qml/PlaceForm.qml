@@ -3,6 +3,7 @@ import QtQuick
 Column {
     id: root
     property var fields: Y.now.fields || []   // [{key, label, value, options, unit}]
+    property var errors: ({})                // {key: what is wrong with this answer}
     signal answered(string key, string text)
     spacing: 8
     Repeater {
@@ -13,7 +14,8 @@ Column {
             readonly property var one: root.fields[index] || {key: "", label: "", value: "", options: [], unit: ""}
             readonly property bool choice: one.options.length > 0
             readonly property bool long: choice && root.width < 340 && one.options.some(o => o.length > 13)   // its words need all of the line
-            width: root.width; height: long ? 56 : 34
+            width: root.width; height: (long ? 56 : 34) + (wrong.visible ? wrong.height + 4 : 0)
+            Txt { id: wrong; visible: text !== ""; y: (line.long ? 56 : 34) + 2; width: parent.width; wrapMode: Text.WordWrap; size: 13; color: T.warn; text: root.errors[line.one.key] || ""; Accessible.role: Accessible.AlertMessage; Accessible.name: text }
             Txt { width: line.long ? parent.width : 128; height: line.long ? 20 : 34; size: 14; color: T.muted; text: line.one.label; wrapMode: Text.WordWrap; lineHeight: .9; fontSizeMode: Text.Fit; minimumPixelSize: 12; Accessible.ignored: true }
             Loader {
                 x: line.long ? 0 : 134; y: line.long ? 22 : 0; width: parent.width - x; height: 34

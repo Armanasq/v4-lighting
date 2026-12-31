@@ -82,6 +82,13 @@ FIELDS = {
     "id": _text(40), "family": _text(20), "address": _address, "port": _number(0, 65535), "name": _text(60),
     "count": _number(1, MOST), "length": _number(10, 100000),  # LEDs, and the width of them all in millimetres
 }
+def _guess(value):
+    found = power.guesses({"guess": value})
+    if not found:
+        raise ValueError
+    return list(found)
+
+
 EXTRA = {
     "rows": _number(1, MOST), "points": _list(_point),   # a matrix, or the place of every LED
     "parts": _list(_number(0, 1 << 32)),                 # what the light itself calls them
@@ -93,6 +100,7 @@ EXTRA = {
     "near": _flag,                                       # True: an effect of its own that comes near our look. It runs along the strip, wherever that lies
     "density": _number(1, 2000), "spacing": _number(1, 1000, float),  # of a strip: LEDs per metre, millimetres per chip
     "volts": _answer("volts"), "amps": _answer("amps"), "watts": _answer("watts"), "plug": _flag, "sure": _number(.1, 100, float),  # what feeds a strip, see power.py
+    "guess": _guess,                                     # what its user does not know of it, see power.GUESSED
     "order": _one_of(ORDERS), "chipset": _one_of(power.CHIPS),  # of a strip, as its user says. "order" is not there if red shows as red
     "universe": _number(0, 63999), "serial": _text(60), "firmware": _text(40), "sync": _number(1, 65535),
 }

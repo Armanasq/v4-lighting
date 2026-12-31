@@ -309,7 +309,7 @@ adding
   keyboard  without the laptop's switch in looks.json it is off; Tab and Space switch its keys on: {"keyboard": true}
 network   (no question leaves this computer: the answers are given here, and each question must fit the function in manage.py that it names)
   silent    opening the page asks nobody; "Search now" asks once, {"do": "search"}
-  add       a found WLED shows its hint, and "Add it" asks for exactly wled, 10.0.0.7, port 80, with "setup" so that a strip is described first. Then it is marked as added
+  add       a found WLED shows its hint, and "Set it up" asks for exactly wled, 10.0.0.7, port 80, with "setup" so that a strip is described first. Then it is marked as added
   bridge    a Hue bridge at a typed address: the button on it is mentioned; of its two lights one is chosen, and only its id is sent
   token     a token for Home Assistant is sent once, and is not in the window, status.log or looks.json afterwards; neither shown nor read out while it is typed
   pixels    E1.31 with 120 LEDs in 1 row from universe 7 go out as numbers; "12a" LEDs ask nobody and say why
@@ -526,10 +526,10 @@ class Window:
             self.spin(.3)
 
     def describe(self, length="40"):
-        """The least that the setup of a strip asks for: cm, 5 V and no place yet. Then it is added."""
+        """The least that the setup of a strip asks for: no place yet, cm, 5 V and amperes that nobody knows. Then it is added."""
+        self.click("Later"), self.click("Next")
         self.write("Length of the strip in " + self.view.rootContext().contextProperty("K").property("unit"), length)
-        for button in "Later", "5 V", "Add it":
-            self.focus(button)  # which scrolls the page to it
+        for button in "Next", "5 V", "Amperes of the supply: I don't know", "Add it":
             self.click(button)
 
     def reach(self, name, back=False):
@@ -1182,7 +1182,7 @@ def network():
     w.click("Add Shelf")
     w.shot("network-form")
     hint = heard("WLED lights need no pairing")
-    sent = last("Add it")
+    sent = last("Set it up")
     w.shot("network-added")
     rows = [text for text, *_ in w.controls() if text.startswith("Add ")]
     check("add", hint and sent == {"do": "add", "setup": True, "family": "wled", "address": "10.0.0.7", "port": 80} and "Add Shelf" not in rows and "Add SP548E" in rows, f"{sent}, still to add {rows}")
@@ -1216,11 +1216,11 @@ def network():
     w.click("E1.31")
     w.write("LEDs", "12a")
     count = len(asked)
-    last("Add it")
+    last("Set it up")
     refused = len(asked) == count and "whole numbers" in w.bridge.message
     w.write("LEDs", "120")
     w.write("First universe", "7")
-    sent = last("Add it")
+    sent = last("Set it up")
     check("pixels", refused and sent == {"do": "add", "setup": True, "family": "pixels", "address": "10.0.0.11", "mode": "sacn", "count": 120, "rows": 1, "universe": 7, "zigzag": False}, f"refused {refused}, {sent}")
 
     page, count, made_up, found = w.view.rootContext().contextProperty("A"), len(asked), "Its own app is logged out while this one lights it.", {}
@@ -1236,10 +1236,10 @@ def network():
 
     kind("WLED")
     w.write("Address", "10.0.0.99")
-    last("Add it")
+    last("Set it up")
     said = w.bridge.message
     w.write("Address", "10.0.0.12")
-    sent = last("Add it")
+    sent = last("Set it up")
     check("trouble", said == "It cannot be reached at this address" and sent["address"] == "10.0.0.12", f"{said!r}, then {sent}")
 
     count = len(asked)
@@ -1308,7 +1308,7 @@ def ports():
     w.click("Set it up")
     waits = path.read_bytes() == before
     w.describe()
-    strip = {"on": True, "port": id, "protocol": "adalight", "speed": 115200, "count": 24, "name": "Behind the screen", "id": id, "numbered": True, "length": {"cm": 400, "mm": 40}.get(w.view.rootContext().contextProperty("K").property("unit")), "volts": 5}
+    strip = {"on": True, "port": id, "protocol": "adalight", "speed": 115200, "count": 24, "name": "Behind the screen", "id": id, "numbered": True, "length": {"cm": 400, "mm": 40}.get(w.view.rootContext().contextProperty("K").property("unit")), "volts": 5, "guess": ["amps"]}
     offered = "Port: Choose the port" in [text for text, *_ in w.controls()]
     w.shot("ports-lit")
     check("light", waits and strips() == [strip] and not offered, f"{strips()}")
@@ -5084,7 +5084,7 @@ def sizes(page=""):
             w.click("Add SP548E")
             look(f"network SP548E {size[0]}")
             if size == WIDE[0]:
-                w.click("Add it", seconds=.8)
+                w.click("Set it up", seconds=.8)
             else:
                 w.click("Cancel")
             for name in ("Philips Hue bridge", "Home Assistant", "Pixel controller"):

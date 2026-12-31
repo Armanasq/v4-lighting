@@ -12,6 +12,7 @@ Item {
     property bool shuts: false   // Enter and Escape are done with it, for a field that is only there for one value
     signal entered(string text)
     signal shut()
+    signal gone()                    // the keyboard: by the keyboard or a click elsewhere, whatever is in it
     function take() { box.forceActiveFocus() }
     height: 34
     Txt { width: root.labelWidth; height: parent.height; text: root.label; size: 14; color: T.muted }
@@ -24,7 +25,7 @@ Item {
         background: Rectangle { radius: 8; color: T.well; border.width: box.activeFocus ? 2 : 1; border.color: box.activeFocus ? T.lamp : T.line }
         function done() { if (text !== root.value) root.entered(text); text = Qt.binding(() => root.value) }
         function step(by) { const n = parseFloat(text.replace(",", ".")); if (!isNaN(n)) { root.entered("" + Math.round((n + by) * 100) / 100); text = Qt.binding(() => root.value) } }
-        onActiveFocusChanged: if (activeFocus) selectAll(); else done()
+        onActiveFocusChanged: if (activeFocus) selectAll(); else { done(); root.gone() }
         onAccepted: { done(); selectAll(); if (root.shuts) root.shut() }
         Keys.onShortcutOverride: e => e.accepted = e.key === Qt.Key_Escape && (root.shuts || text !== root.value)   // else the page takes it
         Keys.onPressed: e => {

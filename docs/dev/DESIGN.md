@@ -139,6 +139,11 @@ Its distance is typed, chosen from four usual ones, or follows from the number o
 - A strip is set up before it is lit (`plan.py`, `SetUp.qml`). Each question is one that changes something: the LED chip decides which supply would destroy the strip, and fills in how many
   LEDs one chip lights. What the controller tells is shown with its source, and is never filled in as if the user had said it. A draft of a strip of the network is in the runtime folder
   until "Add it"; the only light before that is a test that the user starts, once it is known what feeds the strip.
+- It has three steps, each of which fits the window, and one "Add it" at the last. "Next" goes no farther than the first answer that is missing. What is wrong stands below its field as soon as that is
+  left, and the keyboard goes to the first field of a step.
+- "I don't know" is an answer (`guess` in the entry of a strip). It never gives more current than the numbers would: `power.careful()` takes 5 V where the volts are not known, 144 LEDs a metre or 21 W,
+  each LED as a chip of its own, and the amperes that an unknown supply always had. Where each light is follows from 60 LEDs a metre then, and the page says so.
+- A strip from an earlier version that runs below the desk is asked whether it is upright behind, as light on a wall depends on it. Card and page say why, and only a click changes it.
 - One that may store each color says on its card that it gets one still picture.
 - A device that must not get anything has its reason there and no switch.
 - The network is asked only by "Search now", and a serial port is opened only by "Add it" at the end of the setup of its strip. A strip on a board without a serial number of its own stays dark after a restart until its port is chosen again: that is one step, from Gear, and the strip keeps its place and its profile.

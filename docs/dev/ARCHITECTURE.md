@@ -105,7 +105,7 @@ tests/
   network_lamps_check.py  WiZ, Magic Home, BanlanX SP63xE and ELK-BLEDOM: lamps that get few colors, simulated in a network of their own
   music_check.py     drums, tempo, notes and sides in sounds made by the check, how late and at what cost
   turning_check.py   turning a device by its handle and by keys, with real mouse and key events on the window off screen
-  setup_strip_check.py  a strip is described before it is lit: what the page asks, the tests of its colors and of its last LED, and what is saved
+  setup_strip_check.py  a strip is described before it is lit, in three steps: what each asks and how it goes on by keyboard, what counts for "I don't know", the tests of its colors and of its last LED, and what is saved
   twins_check.py     two strips with the same controller, each with its own name, profile and colors
   strips_check.py    the effects for strips and the way along a device: moments, places and blocks worked out by hand, and at most 13 runs of color
   strips_window_check.py  the same effects in the window, and which of their settings show when

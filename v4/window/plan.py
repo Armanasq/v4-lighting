@@ -1,8 +1,9 @@
 """What the user says about a strip before it is lit, or later from the list of what was added. It is only kept here until all is said: adding.py
-then gives it to the helper of the network lights or writes it to looks.json. The page SetUp.qml shows it.
+then gives it to the helper of the network lights or writes it to looks.json. The page SetUp.qml shows it, in three steps.
 
 What the controller told stands beside it under its own source. Nothing is filled in as if the user had said it, but for what follows from a
-chip that they have named, which they see and can change.
+chip that they have named, which they see and can change. Of the numbers of its LEDs and its supply they can say that they do not know them: then what is usual says
+where each light is, and what such a strip takes at most says how bright it may be, see power.careful().
 """
 import copy
 import math
@@ -10,7 +11,7 @@ import re
 
 from PySide6.QtGui import QGuiApplication
 
-from ..core import desk, looks, places, room, scene, segments
+from ..core import ambient, desk, looks, places, room, scene, segments
 from ..devices import power
 from ..engine import samples
 from . import placing
@@ -19,6 +20,8 @@ from .profiles import layers_of
 
 LIES = {**{key: places.NAMES[key] for key in places.DESK}, "free": "Elsewhere", "": "Later", "keep": "As it lies now"}
 EDGES = {"faces": "under", "under": "under", "desk": "desk"}  # those of desk.EDGES
+STEPS = ("lies", "monitor", "screen", "corner", "wall"), ("length", "chipset", "leds", "count", "chip"), ("volts", "amps", "watts", "plug", "order")  # what is asked in each
+USUAL = 60  # LEDs on each metre where nobody knows how many: the most usual
 BEYOND = "Beyond the Screen"  # the ready-made profile that lights the wall behind a monitor
 INCHES = 10, 100  # across a monitor
 WAYS = "up", "to the right", "down", "to the left"  # from each of segments.CORNERS clockwise, as seen from the front
@@ -83,22 +86,74 @@ class Plan:
         self.wall, self.wall_color = segments.WALL, segments.WHITE
         if screen := (entry or {}).get("screen"):
             self.lies, self.corner, self.clockwise, self.wall, self.wall_color = "screen", screen["corner"], screen["clockwise"], screen["wall"], screen["wall_color"]
-            self.behind, self.length = {"size": screen["size"]}, desk.measured(entry)
+            self.behind, self.length = {"size": screen["size"]}, self.length or desk.measured(entry)
         elif wall := (entry or {}).get("wall"):
             self.wall, self.wall_color = wall
         self.dropped = ""  # what the last said() left out, in words
+        self.unsure = {*power.guesses(one)}  # of power.GUESSED: said not to be known
+        if not new and self.chip and "chip" in self.unsure:
+            self.chip = None  # what was taken for it
         self.before = self.length, self.density()
+        self.step, self.errors, self.look = 0, {}, ["", 0]  # which of STEPS, {key: what is wrong with that answer}, and the field that wants the keyboard, with a count
 
     def density(self):
         """LEDs per metre, or None as long as nobody said so."""
         return self.leds if self.per == "metre" or not self.leds else self.length and 1000 * self.leds / self.length
 
     def spacing(self):
-        """The millimetres that one chip lights, or None."""
-        return self.chip if self.unit == "size" or not self.chip else self.density() and 1000 * self.chip / self.density()
+        """The millimetres that one chip lights, or None. Where its user does not know them, what is usual for such a strip."""
+        if self.chip and self.unit == "size":
+            return self.chip
+        density = self.density() or (USUAL if "leds" in self.unsure else None)
+        if not self.chip and "chip" in self.unsure and density and density >= power.COB:
+            return 50.
+        chip = self.chip or ((power.CHIPS[self.chipset][1] if self.chipset else 3 if self.supply.get("volts") in (12, 24) else 1) if "chip" in self.unsure else None)
+        return chip and density and 1000 * chip / density
 
     def tell(self, key, text):
-        """One answer. ValueError with what can be entered; the old one stays then."""
+        """One answer, "?" for one that its user does not know. What is wrong with it goes to `errors`; the old one stays then."""
+        self.errors.pop(key, None)
+        try:
+            if key in power.GUESSED and text == "?":
+                self.unsure.add(key)
+                if key in ("leds", "chip"):
+                    setattr(self, key, None)
+                else:
+                    self.supply = {one: value for one, value in self.supply.items() if one != key and (one, key) != ("sure", "amps")}
+            else:
+                self._tell(key, text)
+                self.unsure -= {key} if text.strip() else set()
+                self.unsure -= {"leds"} if key == "count" and self.leds else set()
+        except ValueError as error:
+            self.errors[key] = str(error)
+            return
+        for one in {*self.errors}:  # it may be right by this answer
+            if self.gap(one)[0] != one:
+                del self.errors[one]
+        self.unsure -= {"chip"} if self.chip else set()  # a chip that was named says it too
+        found, wrong = self.gap(key)
+        if found == key and self.known(key):  # it does not go with the rest
+            self.errors[key] = wrong
+
+    def known(self, key):
+        return key in self.unsure or bool({"length": self.length, "leds": self.leds, "chip": self.chip, "volts": self.supply.get("volts"), "amps": self.supply.get("amps")}.get(key, True))
+
+    def left(self, key):
+        """The field was left empty."""
+        found, text = self.gap(key)
+        if not self.known(key) and found == key:
+            self.errors[key] = text
+
+    def go(self, step):
+        """To this step, or to the first one before it in which something is missing: that is said beside its field. Returns whether it came there."""
+        found, text = self.gap()
+        at = next((n for n, keys in enumerate(STEPS) if found in keys), len(STEPS))
+        self.step = min(step, at, len(STEPS) - 1)
+        if step > at:
+            self.errors[found], self.look = text, [found, self.look[1] + 1]
+        return step <= at
+
+    def _tell(self, key, text):
         unit = self.bridge.store.data["desk"]["unit"]
         numbers = {"length": (*desk.LENGTHS, unit), "wall": (*segments.WALLS, unit), "count": (1, 40000, ""), "leds": (1, 2000 if self.per == "metre" else 40000, ""), "chip": (1, 1000, unit if self.unit == "size" else ""), "screen": (*INCHES, "")}
         if key in numbers:
@@ -123,6 +178,7 @@ class Plan:
             self.wall_color = int(text[1:], 16)
         elif key in power.ANSWERS:
             self.supply = self.bridge.fed(self.supply, key, text)
+            self.errors.pop("amps" if key == "sure" else key, None)
         elif key == "name":
             self.name = desk.tidy_name(text) or self.one["name"]
         elif key == "chipset":
@@ -194,28 +250,43 @@ class Plan:
         if not probably:
             return None
         said = (f"{lights:.0f} lights on {typed} cannot be." if crowded else f"{typed} is much less than once around that monitor." if around else f"{typed} is very short for a strip.")
-        return f"{said} Is it {probably / 1000:.2f} m?", probably, crowded
+        return f"{said} Is it {measure(probably, unit)} {unit}?", probably, crowded
 
     def missing(self, tested=False):
         """What stops it from being lit, or "". The helper checks all of it again. `tested`: only for the test of its colors."""
+        return self.gap(tested=tested)[1]
+
+    def gap(self, first="", tested=False):
+        """(the first answer that is missing or can't be, why), or ("", ""). `first`: this one before the others."""
         spacing, density, asks = self.spacing(), self.density(), self.one["asks"]
+        found = {}
         if not tested and self.lies is None:
-            return "Choose where it lies, or Later"
-        if not tested and self.lies not in LIES and self.lies not in places.KINDS and self.lies not in self._own():  # deleted since it was chosen
-            return self._gone(self.lies)
-        if not tested and self.lies == "screen" and not self.behind:
-            return "Choose the monitor or enter its size"
+            found["lies"] = "Choose where it lies, or Later"
+        elif not tested and self.lies not in LIES and self.lies not in places.KINDS and self.lies not in self._own():  # deleted since it was chosen
+            found["lies"] = self._gone(self.lies)
+        elif not tested and self.lies == "screen" and not self.behind:
+            found["screen"] = "Choose the monitor or enter its size"
         if not self.length:
-            return "Enter how long the strip is"
-        if {"leds", "chipset"} <= {*asks} and not spacing or self.chip and not spacing:
-            return "Enter how many LEDs it has and how many one chip lights"
-        if (doubt := self.doubt()) and doubt[2]:
-            return doubt[0]
-        if spacing and not 1 <= spacing <= min(1000, self.length) or density and not 1 <= density <= 2000:
-            return "The LEDs do not fit this length. Look at both numbers again"
-        if "supply" in asks and "volts" not in self.supply:
-            return "Choose the volts of the supply. They are on its label"
-        return power.clash(self.chipset, self.supply.get("volts"))
+            found["length"] = "Enter how long the strip is"
+        elif (doubt := self.doubt()) and doubt[2]:
+            found["length"] = doubt[0]
+        if {"leds", "chipset"} <= {*asks}:  # who chose no chip can't know these. The helper wants them where both are asked
+            if not self.known("leds") and not (self.chip and self.unit == "size"):
+                found["leds"] = "Enter how many LEDs it has, or say that you don't know"
+            if not self.known("chip"):
+                found["chip"] = "Enter how many LEDs one chip lights, or say that you don't know"
+        elif self.chip and not spacing:
+            found["leds"] = "Enter how many LEDs it has, or say that you don't know"
+        if self.length and "length" not in found and (spacing and not 1 <= spacing <= min(1000, self.length) or density and not 1 <= density <= 2000):
+            found["leds" if self.leds else "chip"] = "The LEDs do not fit this length. Look at both numbers again"
+        if "supply" in asks and not self.known("volts"):
+            found["volts"] = "Choose the volts of the supply. They are on its label"
+        elif wrong := power.clash(self.chipset, self.supply.get("volts")):
+            found["volts"] = wrong
+        if "supply" in asks and not self.known("amps"):
+            found["amps"] = "Enter the amperes from the label of the supply, or say that you don't know"
+        order = [first, *(key for keys in STEPS for key in keys)]
+        return next(((key, found[key]) for key in order if key in found), ("", ""))
 
     def said(self):
         """For setup() of manage.py: only what is known. At 5 V nobody is asked for watts, so those from before that do not count go, and nothing else changes by that."""
@@ -223,16 +294,29 @@ class Plan:
         watts = self.supply.get("watts") if self.supply.get("volts") == 5 and fed and fed.white is None else None
         self.dropped = f" The {watts:g} W per metre are gone: they did not count, as at 5 V the LEDs are counted." if watts else ""
         said = {"length": round(self.length), "density": density and round(density), "spacing": self.spacing(), "chipset": self.chipset, "order": self.order if self.order != "RGB" else None, **self.supply}
+        if self.unsure:
+            said["guess"] = [key for key in power.GUESSED if key in self.unsure]
         return {key: value for key, value in said.items() if value is not None and not (watts and key == "watts")}
 
     def fed(self):
         """What feeds it as far as it is known, by the same rule that dims the strip, or None as long as something for it is missing."""
         volts, spacing, density = self.supply.get("volts"), self.spacing(), self.density()
         zone = "leds" in self.one["asks"]
-        count = (density and self.length and self.length * density / 1000 if volts == 5 else spacing and self.length and self.length / spacing) if zone else self.one.get("count")
-        if not volts or not count or power.clash(self.chipset, volts):
+        count = (density and self.length and self.length * density / 1000 if volts == 5 and "leds" not in self.unsure else spacing and self.length and self.length / spacing) if zone else self.one.get("count")
+        if not self.known("volts") or not count or power.clash(self.chipset, volts):
             return None
-        return power.Supply({**self.supply, "length": self.length or 0, "density": density if zone else None, "chipset": self.chipset}, round(count), power.STRIP)
+        entry, guessed = {**self.supply, "length": self.length or 0, "density": density if zone else None, "chipset": self.chipset, "guess": [*self.unsure]}, ""
+        if zone and self.unsure:
+            entry, count, guessed = power.careful(entry, min(1000, max(2, round(count))), self.length)
+        return power.Supply(entry, round(count), power.STRIP, guessed=guessed)
+
+    def _taken(self):
+        """What is taken for the numbers of its LEDs that its user does not know, so that each light has a place."""
+        if not self.unsure & {"leds", "chip"} or not self.spacing():
+            return ""
+        chip = max(1, round(self.spacing() * (self.density() or USUAL) / 1000))
+        return f"{USUAL} LEDs per metre" * ("leds" in self.unsure) + " and " * ({"leds", "chip"} <= self.unsure) + f"{chip} for each chip" * ("chip" in self.unsure) + (
+            " are taken to work out where each light is. If only a part of the strip is lit, or the picture on it is cut off, that is wrong: change it here then.")
 
     def laid(self, now):
         """(the strip, its entry on the desk `now`) as it was said to lie, or None if that comes later or not enough is known."""
@@ -251,28 +335,28 @@ class Plan:
             desk.take_place(now, device, entry, self._own()[self.lies])
         elif self.lies in EDGES:
             desk.lay(now, device, entry, {"edge": EDGES[self.lies], "clockwise": self.clockwise, "start": [self.corner, 0], **({"faces": ["back"] if self.lies == "faces" else []} if self.lies != "desk" else {})})
-        if (places.lights_wall(self.place) if self.place else desk.at_wall(entry)) and ("wall" in (old or {}) or (self.wall, self.wall_color) != (segments.WALL, segments.WHITE)):
+        if self.place:  # room.lay() gives it its points
+            entry["place"] = dict(self.place)
+        if old:
+            desk.remember(old, entry)
+        if (places.lights_wall(self.place) if self.place else desk.at_wall(entry)) and ("wall" in entry or (self.wall, self.wall_color) != (segments.WALL, segments.WHITE)):
             entry["wall"] = [self.wall, self.wall_color]
         return device, entry
 
     def _lay_behind(self, now, device, entry, old):
         """The strip closes around the back of the monitor, so how far from the edge it runs follows from its length: the shorter, the farther inside."""
         said = {"corner": self.corner, "clockwise": self.clockwise, "wall": self.wall, "wall_color": self.wall_color}
-        entry.pop("length")
         if screen := old.get("screen"):
-            entry.update(copy.deepcopy(old))
+            entry.update({**copy.deepcopy(old), "length": entry["length"]})
             entry["screen"].update(said)
             if self.behind["size"] == screen["size"] and self.length == desk.measured(old):
                 return
-            entry.pop("length", None)
         inset = max(0, (2 * sum(self.behind["size"]) - self.length) / 8)
-        inset, long = (inset, None) if inset <= INSIDE and old.get("screen", {}).get("sides", 4) == 4 else (20, self.length)
+        inset = inset if inset <= INSIDE and old.get("screen", {}).get("sides", 4) == 4 else 20
         if old.get("screen"):
             entry["screen"].update(size=list(self.behind["size"]), inset=inset)
         else:
             desk.take_way(entry, desk.behind_screen(now, device, inset=inset, **said, **self.behind))
-        if long or abs(desk.measured(entry) - self.length) > 1:  # longer than the way around, or much shorter
-            entry["length"] = round(self.length, 2)
 
     def save(self, more=None):
         """Its name and its place in looks.json, as one step. `more`: another change of that file that belongs to it. Returns whether that worked."""
@@ -318,10 +402,11 @@ class Plan:
         middle = -now["depth"] / 2
         told = next((value for name, value, *_ in one["facts"] if name == "Color order"), "")
         return {"id": self.id, "new": self.new, "at": "serial" if self.strip else "network", "busy": busy, "name": self.name, "called": self.called, "unit": unit,
-                "facts": [{"name": name, "value": value, "source": "".join(source)} for name, value, *source in one["facts"] if name not in ("Name", "Length", "Colors are sent as") and value != "not reported" and source != ["entered by you"]],
+                "step": self.step, "errors": {**self.errors}, "look": self.look[0], "looks": self.look[1], "unsure": [*self.unsure], "same": f"{measure(ambient.FINEST / ambient.SPOT, unit)} {unit}",
+                "taken": self._taken(), "facts": [{"name": name, "value": value, "source": "".join(source)} for name, value, *source in one["facts"] if name not in ("Name", "Length", "Colors are sent as") and value != "not reported" and source != ["entered by you"]],
                 "asks": one["asks"], "length": measure(self.length, unit) if self.length else "",
                 "leds": plain(self.leds, 1) if self.leds else "", "per": self.per, "chip": "" if not self.chip else measure(self.chip, unit) if self.unit == "size" else plain(self.chip, 0), "in": self.unit,
-                "sums": ", ".join(sums), "doubt": {"text": doubt[0], "length": f"{measure(doubt[1], unit)} {unit}", "say": f"{doubt[1] / 1000:.2f} m"} if doubt else {}, "chipset": self.chipset or UNKNOWN, "chipsets": [*power.CHIPS, UNKNOWN],
+                "sums": ", ".join(sums), "doubt": {"text": doubt[0], "length": f"{measure(doubt[1], unit)} {unit}", "say": f"{measure(doubt[1], unit)} {unit}"} if doubt else {}, "chipset": self.chipset or UNKNOWN, "chipsets": [*power.CHIPS, UNKNOWN],
                 "chipSays": "" if not chip else f"Made for {' or '.join(map(str, sorted(chip[0])))} V" + (". More than that destroys it" if len(chip[0]) == 1 else ", so look at the label of the strip"),
                 "clash": power.clash(self.chipset, self.supply.get("volts")), "white": fed.tells() if fed else "",
                 "order": self.order, "seen": self.seen or "Choose what you saw", "orders": list(ORDERS), "tests": not (self.strip and self.new),

@@ -49,6 +49,9 @@ within .11 %. A difference of .02 is about what one just notices; that was the l
 - The number that is set for the distance does little, and nothing at all up to 80 mm. Above that the LEDs look wider, so the light gets softer, not nearer to the aim. Set to 150 mm instead of 70 the
   wall changes by .0006 on the mean of the photographs and by .003 at most in pictures with hard edges; set to 400 mm by .004 and .017. A single LED at a hard edge changes much more, up to
   .18 and .42. What counts is where the strip really is, and the color of the wall: on the beige wall of the check white is .035 off in its color without the correction and right with it.
+- A strip that is upright behind the desk, or on a wall and shines along it, has a wall of its own (`entry["wall"]`, `desk.at_wall()`). It looks at the picture through a bell of a quarter of its
+  distance to it, and a spot of a tenth of the way to the wall is added to that: sqrt(bell² + spot² - 8²) mm, nothing up to 80 mm. With 300 mm the bell of the light in the middle of the check grows
+  from 39.9 to 49.1 mm. Lights that shine into the room or at the floor have no wall, so nobody is asked about one.
 - A strip with an SP548E takes about 13 runs of one color. At 70 mm the steps between them show more than at 150 mm: 6.5 % of the lit wall is off by more than .02, and 4.5 % at 150 mm. The driver
   already puts the borders at the picture's own edges, which halves that (12 % with even runs), and a search through all divisions is not nearer by more than .0004.
 - Dimmed for its power supply, all colors stay as they are to each other, so the pattern on the wall is the same, only darker.

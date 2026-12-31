@@ -68,7 +68,7 @@ Item {
             required property int index
             t: root.screens[index] || t
             width: 1400 * root.s; height: 900 * root.s; x: root.x0 + (t.x || 0) * root.s - width / 2; y: root.back + 30 * root.s - height / 2 - tall / 2
-            readonly property var how: root.lies[t.id] || {frame: [600, 340]}
+            readonly property var how: (root.lies[t.id] || {}).frame ? root.lies[t.id] : {frame: [600, 340]}   // nobody knows yet how one lies that was just taken away
             readonly property real tall: how.frame[1] * 1.13 * root.s
             Portrait { anchors.fill: parent; lying: stands.how.thing ? stands.how : null; number: stands.t.number || 0; most: root.s; aside: 0; glow: root.shines(stands.t) ? .95 : 0; row: root.shines(stands.t) ? root.row : -1 }
         }

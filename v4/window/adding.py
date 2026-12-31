@@ -342,10 +342,21 @@ class Adding(QObject):
         """One answer about the strip, see Plan.tell()."""
         if self.plan:
             self.bridge.say("")
-            try:
-                self.plan.tell(key, text)
-            except ValueError as error:
-                self.bridge.say(str(error))
+            self.plan.tell(key, text)
+            self.changed.emit()
+
+    @Slot(str)
+    def left(self, key):
+        """A field of it was left."""
+        if self.plan:
+            self.plan.left(key)
+            self.changed.emit()
+
+    @Slot(int)
+    def go(self, step):
+        if self.plan:
+            self.bridge.say("")
+            self.plan.go(step)
             self.changed.emit()
 
     @Slot()
@@ -379,8 +390,9 @@ class Adding(QObject):
     def finish(self):
         """All is said. Only this adds a strip."""
         plan = self.plan
-        if problem := plan.missing():
-            self.bridge.say(problem)
+        if not plan.go(len(self.plans.STEPS)):
+            self.bridge.say("")
+            self.changed.emit()
         elif plan.strip:
             self._save_strip(plan)
         else:

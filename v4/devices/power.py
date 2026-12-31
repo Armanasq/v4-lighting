@@ -31,6 +31,7 @@ DENSE = 144         # LEDs on a metre of a 5 V strip if nobody says: the most th
 # data sheet wants the colors, where that is sure. This only fills in answers that the user sees and can change, but for the volts, see clash()
 CHIPS = {"WS2812B": ((5,), 1, "GRB"), "WS2813": ((5,), 1, "GRB"), "SK6812": ((5,), 1, "GRB"), "APA102": ((5,), 1, "BGR"), "WS2815": ((12,), 1, ""), "WS2811": ((12, 24, 5), 3, "RGB")}
 ANSWERS = "volts", "amps", "watts", "plug", "sure"
+GUESSED = "leds", "chip", "volts", "amps"  # what a user can say not to know when a strip is set up: "guess" in its entry has those. The most that such a strip takes counts then, see careful()
 ASKS = {"volts": VOLTS, "amps": (.1, 100), "watts": (.5, 100)}  # what each answer can be: one of these, or from one to the other
 
 
@@ -46,6 +47,27 @@ def checked(entry):
     if found.get("amps") and entry.get("sure") == found["amps"]:
         found["sure"] = found["amps"]
     return found
+
+
+def guesses(entry):
+    """What its user does not know, of GUESSED. Anyone may have edited the file."""
+    raw = entry.get("guess")
+    return tuple(key for key in GUESSED if key in raw) if isinstance(raw, (list, tuple)) else ()
+
+
+def careful(entry, zone, long):
+    """(the entry, its lights that take 20 mA for each color, what is only taken for it, in words) of a strip whose controller does not know its LEDs. `zone`: the
+    chips that get colors, `long`: mm. At 5 V each LED takes its current, however many of them one chip lights, and never fewer than the chips count: the length may be wrong."""
+    volts, density, unsure = entry.get("volts"), entry.get("density"), guesses(entry)
+    if volts == 5 or not volts and "volts" in unsure:
+        count = max(zone, round(long * (density or DENSE) / 1000))
+        words = [f"{DENSE} LEDs on each metre are counted until you say how many there are"] if not density and count > zone else []
+        return entry, count, ", and ".join(([] if volts else ["it counts as a strip for 5 V, which takes the most amperes, until you say its volts"]) + words)
+    if volts and not density and "leds" in unsure:
+        return {**entry, "density": COB}, zone, f"{usual(volts, COB, 0)[1]} W for each metre are counted, as the strongest strips take, until you say how many LEDs there are"
+    if volts and density and density < COB and "chip" in unsure:
+        return entry, max(zone, round(long * density / 1000)), "each LED is counted as a chip of its own until you say how many of them one chip lights"
+    return entry, zone, ""
 
 
 def clash(chipset, volts):
@@ -76,9 +98,9 @@ def usual(volts, density, pieces):
 
 class Supply:
     """What feeds one strip. `count`: its lights that take 20 mA for each color, or groups of them in a row. `usual_`: its amperes if nobody says.
-    `curve`: what the driver makes of a byte before it sends it. `guessed`: so many LEDs a metre are only taken for it, as nobody said how many it has.
+    `curve`: what the driver makes of a byte before it sends it. `guessed`: what is only taken for it, as careful() says it.
     Beside the answers the entry may have "density" and "chipset"."""
-    def __init__(self, entry, count, usual_, curve=PLAIN, guessed=0):
+    def __init__(self, entry, count, usual_, curve=PLAIN, guessed=""):
         self.said, self.curve, self.guessed = checked(entry), curve, guessed
         volts, amps, watts, density = self.said.get("volts"), self.said.get("amps"), self.said.get("watts"), entry.get("density")
         self.dark = count * (1 if (volts or (12 if "zone" in entry else 5)) == 5 else 2)
@@ -105,24 +127,26 @@ class Supply:
             self.odd.insert(0, ("amps", f"{amps:g} A is much for this strip, which takes up to {self.full / 1000:.1f} A. Is that on the label of its supply? Until you say so, it counts as {DOUBTED / 1000:g} A."))
         self.plugged = self.said.get("plug") is not False and self.may > PLUG
         self.may = min(self.may, PLUG) if self.plugged else self.may
-        self.asks = ("tell which power supply it has" if amps is None or watts and not volts else
+        self.unsure, self.usual = guesses(entry), usual_
+        self.asks = ("tell which power supply it has" if amps is None and "amps" not in self.unsure or watts and not volts else
                      "look at its power supply again" if self.odd else
                      "tell whether its current goes through the small plug" if self.plugged and "plug" not in self.said else
                      "tell how long it is" if watts and not long else
-                     "tell how many LEDs each metre has" if self.guessed else "")
+                     "tell how many LEDs each metre has" if guessed and not self.unsure else "")
         self.step, self.at = 255, None  # how bright it was last, of 255, and when that was less than it should be
 
     def tells(self):
-        """What full white comes to, in words, or "" as long as the volts or the amperes are missing."""
+        """What full white comes to, in words, or "" as long as the volts or the amperes are missing and nobody said not to know them."""
         amps = self.said.get("amps")
-        if not amps or "volts" not in self.said:
+        if not amps and "amps" not in self.unsure or "volts" not in self.said and "volts" not in self.unsure:
             return ""
         share, text = self.fits(b"\xff" * 3) / 255, f"Full white takes up to {self.full / 1000:.1f} A"
         if share == 1:
             return f"{text}, less than what you entered for its supply, so white is not dimmed."
         why = (f"{DOUBTED / 1000:g} A count until you have looked at the amperes again" if self.odd and self.odd[0][0] == "amps" else
+               f"{self.usual:g} A are taken for its supply until you say how many it gives" if not amps else
                f"the small plug carries {PLUG / 1000:g} A" if self.plugged else f"you entered {amps:g} A for its supply, of which {self.may / 1000:.3g} A may be used for hours")
-        guess = f" {self.guessed} LEDs on each metre are counted until you say how many there are, so it may be darker than it has to be." if self.guessed else ""
+        guess = f" {self.guessed[0].upper()}{self.guessed[1:]}, so it may be darker than it has to be." if self.guessed else ""
         return f"{text}, {why}, so white is dimmed to {share * 100:.0f} %. Other colors are rarely dimmed.{guess}"
 
     def draws(self, frame, step=255):
@@ -164,4 +188,5 @@ class Supply:
         if self.at is None or not self.asks and time.monotonic() > self.at + HOLD:
             return ""
         return (f"Dimmed: {self.asks}" if self.asks else "Dark: its lights take more than its supply can give" if self.dark >= self.may else
+                "Dimmed, as not all of its numbers are known" if self.unsure else
                 "Dimmed to what its small plug can carry" if self.plugged else "Dimmed to what its supply can give")

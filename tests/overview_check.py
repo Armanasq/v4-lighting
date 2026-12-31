@@ -360,8 +360,8 @@ ROOM = ("# cm | # devices lit | # of # nodes have a light | # × # × # = # node
         "Thickness of the back in cm | This mesh | To see and measure the room | To the right in cm | Together | Together shows | Together shows in | Top | "
         "Toward you in cm | Turn direction | Turn left by # degrees | Turn right by # degrees | Turn the lights off | Turned in degrees | Undo | Width of it in "
         "cm | Width of the arms in cm | Width of the room in cm | Work light in this picture | cm | inch | mm | First along the front | First along the right side")
-# Add lights now says the name that the user gave a light ("Shelf lamp"), before that its model ("ELK-BLEDOM")
-ADDING = ("# devices lit | Add it | Address | All gear | All profiles | Anything can be behind such a port | Brightness of all lights | Cancel | Desk | Gear | "
+# A strip that is added by its address says "Set it up" where it said "Add it", as its three steps come then. Add lights now says the name that the user gave a light ("Shelf lamp"), before that its model ("ELK-BLEDOM")
+ADDING = ("# devices lit | Set it up | Address | All gear | All profiles | Anything can be behind such a port | Brightness of all lights | Cancel | Desk | Gear | "
           "Kind of light | Network and Bluetooth | Next profile | Previous profile | Profile Synced Rainbow | Remove Shelf lamp | Remove SP#E | Room | Search now "
           "| Settings | Show Shelf lamp | Show SP#E | Strip on a serial port | Turn the lights off | Undo")
 PROFILES = ("# devices lit | All | All profiles | Brightness of all lights | Calm | Change its effects | Classic | Copy it | Delete it | Desk | Ember | Favorite | "

@@ -59,6 +59,12 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 - A strip can be placed behind a monitor while it is set up. Its length follows from the size of the monitor, "Light the last LED" shows whether the number of LEDs is right, and the
   distance to the wall and its color can be set there and on the page of the strip. At the end one click switches on "Beyond the Screen" for it.
   All ready-made places and your own can be chosen there too.
+- The setup of a strip has three short steps: where it lies, its length and LEDs, and its power supply. Each says what is wrong right below the field, everything is in the unit of your desk, and
+  by keyboard you land in the first field of the next step. LEDs, chip, volts and amperes have "I don't know": then the most that such a strip can take counts, and the page says what that is.
+- A strip from an earlier version is asked where it lies: the light on the wall has to know which part of it is upright behind the desk. One click on its card or its page puts it there, or says
+  that all of it is below. Nothing moves before that.
+- The distance to the wall and its color can be set for every strip that lights a wall, not only behind a monitor: upright behind the desk, and on a wall. Up to 80 mm the distance changes nothing,
+  and the page says so.
 - Strips that show red as green: a test shows three colors, you choose what you saw, and the app sends them in the right order.
 - Linux: "Its light without this app", on the page of the Razer BlackWidow V4 and Goliathus Extended Chroma. The device keeps an effect with its colors in its own memory and shows it when
   the app is closed or the computer starts. Try it first, which stores nothing. It is stored only when you press the button. Checked against simulated devices, not yet on a real one.
@@ -143,12 +149,12 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 - Desk: the handle that turns a device follows the mouse to 0.1°, shows the angle beside it, and can be used with the keyboard: the arrow keys turn by 1°,
   with Shift by 15°. With Snap on it turns in steps of 15° (before: whole degrees, and it caught only near 90°); hold Alt for any angle, or with Snap off
   hold Shift for the steps.
-- Nobody is asked any more how many watts a strip takes: the app works that out from its LEDs, and says in words what follows, such as "Full white takes up to 6.8 A, your supply gives 5 A, of
+- Nobody is asked any more how many watts a strip takes: the app works that out from its LEDs, and says in words what follows, such as "Full white takes up to 6.8 A, you entered 5 A for its supply, of
   which 4 A may be used for hours, so white is dimmed to 58 %". Watts that you know can still be entered.
 - Numbers about a supply that can't be right no longer switch the protection off. Watts below what such strips take do not count, and amperes of more than 1.5 times what the strip takes count as
   3 A until you confirm them. The page of the strip asks about both. A strip with such numbers gets darker until they are right.
 - A strip for 5 V is dimmed by the number of its LEDs, 60 mA for each in white, also if its seller says less. Of the two the higher one counts. Where the number is not known, 144 for each metre count, so some
-  strips get darker until it is entered.
+  strips get darker until it is entered. The page of the strip says so.
 - The lighting service needs less of the processor: with a moving wave about 14 instead of 20 percent of one core, measured with made-up devices. The pictures are the same.
 - When nothing moves on the lights, the service rests and needs about 1 percent of one core instead of about 3. A key, a changed setting or another window wakes it at once.
   With an LED strip over Bluetooth, a moving wave needs about a fifth less. Measured with made-up devices.
@@ -185,6 +191,10 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 
 ### Fixed
 
+- The question whether a supply really gives as many amperes as you entered has the answer "It is less" too, which leads to the field. After "Yes" the app no longer says that the supply can give that, only that you entered it.
+- "Cancel" with the keyboard, when a light is added by its address and in the setup of a strip, no longer loses the keyboard.
+- A strip that is longer than its way by less than the distance of two LEDs no longer gets a warning.
+- Watts per metre that do not count at 5 V go when the setup of the strip is saved, and it says so. Before, the page went on asking about them.
 - Profiles: in a small window only two of the ready-made ones were whole. Now two rows always are.
 - Many small pictures of effects were black: they came one after the other, and effects that begin dark, or wait for a key, showed nothing. Now each begins where there is something to see, with
   made-up keys on the device that you look at, and all are a little brighter. Your lights themselves are as before.

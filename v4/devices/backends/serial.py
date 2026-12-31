@@ -169,6 +169,8 @@ def checked(strip):
         length = max(10, count * SPACE)
     else:
         fed["length"] = length  # a guess would make the watts for each metre one too
+    if unsure := power.guesses(strip):
+        fed["guess"] = unsure
     if strip.get("chipset") in tuple(power.CHIPS):
         fed["chipset"] = strip["chipset"]
     name = " ".join("".join(c if c.isprintable() else " " for c in name).split())[:60] if isinstance(name, str) else ""

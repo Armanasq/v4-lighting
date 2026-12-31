@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A strip is set up before it is lit: the real window off screen, the real functions of the helper and the real driver with two simulated SP548E.
-No service is started and no device is touched. About a minute. Linux only, as the Bluetooth lights are.
+No service is started and no device is touched. About two minutes. Linux only, as the Bluetooth lights are.
 
     python3 tests/setup_strip_check.py          V4_SHOTS=/some/folder also saves screenshots
 
@@ -8,11 +8,12 @@ Pass criteria, written before the page was. The main case is a strip behind a 27
 around from the bottom right corner, up first. The numbers are worked out by hand:
   nothing  after "Add" the setup is there, and no color was sent, nothing is saved and looks.json is as it was. After "Cancel" too, and the draft is gone
   told     what the controller says has "From" its source, and no answer is filled in: length, LEDs, chip, volts, amperes, plug and place are empty
-  asks     "Add it" with an answer missing: one sentence for each gap in turn, and still nothing is sent or saved
+  asks     "Add it" with an answer missing: it goes to the first gap, one sentence for each in turn: place, monitor, length, LEDs, chip, volts, amperes. Still nothing is sent or saved.
+           (The first form of this and some others read the sentence at the top of the page and let the amperes be empty. Now it stands at its field, and empty amperes are asked for.)
   guess    nobody types a length behind a monitor: 27 inch and 16:9 is 597.7 x 336.2 mm, once around 1868 mm, 112 LEDs at 60 per metre. Corrected to 104 LEDs it is
            1733 mm, so the strip runs (1867.8 - 1733.3) / 8 = 17 mm inside the edge. A connected monitor that tells its size can be chosen instead. Not behind it any more: empty again
   doubt    a real case of 31 December: 100 lights, 5 V, 1.5 A, 12 W per metre, and 50 mm typed for 1.87 m. Behind the 27 inch monitor the page says at once that 100 lights on it
-           cannot be, offers 1.87 m as a button, and neither page nor helper adds it. 100 on 50 mm elsewhere: 1.67 m, as 60 per metre are the most usual; 288 on 20 mm: 100 times as
+           cannot be, offers 1867.8 mm as a button, in the unit of the desk, and neither page nor helper adds it. 100 on 50 mm elsewhere: 1.67 m, as 60 per metre are the most usual; 288 on 20 mm: 100 times as
            much, 2 m with 144 per metre. 60 per metre on 50 mm: asked, but not refused. The desk strip, 720 LEDs but 20 chips per metre, is not asked. A strip saved like that before:
            its page asks the same and one click on the button corrects it, and full white of 6000 mA + 100 is dimmed to the 1200 that 1.5 A may give, as if it had no length
   last     "Light the last LED" with 112: 111 dark ones and one white. With 104: 103 and one. Then it gets back what it showed before. After it the draft is still a draft
@@ -54,6 +55,17 @@ The strips of a user who had them before the app asked, as version 0.1.0 saved t
   keyboard "Cancel" with Return, on "Add by its address" and in the setup: the keyboard is at a control that shows it. With the mouse nothing gets a ring
   longer   1870 mm behind a 27 inch monitor at its very edge, 1867.8 around: 2.2 mm are less than the 16.7 from one LED to the next, so nothing is said. With 1890 mm it is
   dropped  1.58 W per metre on 5 V do not count. After "Save" they are gone, "Saved" says so, nothing is asked any more, and the current that it may take, and does, is the same as before
+The setup in three steps (second user test of 31 December: a form of 2700 px, two "Add it", no "I don't know", errors one at a time after "Add it", m beside cm, and 11 to 17 presses of Tab
+to go on after each step). These parts failed before:
+  steps    "Where it lies", "Its length and LEDs", "Its power supply". Behind a monitor and upright behind the desk each fits the window without scrolling at 1440 x 900 and at 820 x 520, where only
+           the last may be longer. "Add it" is there once: on the last step, and not beside "Search now". "Next" with something missing stays and says what, at the field
+  beside   a number that can't be is said below its field as soon as that is left, with Tab and with a click elsewhere, less than 40 px under it, and goes when it is right. An empty length too
+  unknown  "I don't know" at the LEDs, the chip, the volts and the amperes. The page says what counts then. By hand for 1868 mm: 144 per metre are 269 LEDs x 61 mA = 16.4 A; the amperes of a
+           strip whose supply nobody knows are the 0.85 A x 80 % = 680 mA of before; at 12 V a metre counts 21 W. For each of the 16 ways not to know them, for a strip on 5 V and one on 12 V, the
+           real current of white is never more than with all four known. With all four unknown it is saved, read again the same, and lit. "I don't know" is taken back by an answer
+  unit     with the unit cm and with inches no text of the three steps has another unit of length than that one, but for the inches across a monitor
+  hand     by keyboard only: "Set it up" leads to the name, "Next" to the length, "Next" to the volts, "Add it" to the button for the wall. Each shows that it has the keyboard, and "Add lights"
+           leads to "Search now". A field with an error has it after "Next". With the mouse nothing gets a ring
   order    a strip that takes green first, on a controller that does not know: the test shows green, red, blue. After that answer red goes out as (0, 255, 0) and
            the second test shows red, green, blue. For each of the 6 orders of a strip and each of the 6 that a test can have, one answer leads to the right colors
   later    "Set up" shows all answers again; another length is saved, in the helper's file and on the desk, and its place stays
@@ -216,6 +228,15 @@ def items(item):
         yield from items(child)
 
 
+def typed_in(item):
+    return item.metaObject().indexOfProperty("echoMode") >= 0
+
+
+def table():
+    """What scrolls in the setup."""
+    return next(item for item in items(view.rootObject()) if item.isVisible() and item.property("half") and item.property("contentHeight") is not None)
+
+
 def shot(name):
     if os.environ.get("V4_SHOTS"):
         spin(.6)
@@ -236,6 +257,11 @@ def press(number):
 
 def entries():
     return {entry["id"]: entry for entry in store.lights()}
+
+
+def wrong_():
+    """What the page says is wrong: at the fields, or at the top."""
+    return "; ".join(A.setup.get("errors", {}).values()) or (bridge.message if bridge.messageIsTrouble else "")
 
 
 WORKED = {"lies": "screen", "screen": "27", "chipset": "WS2812B", "leds": "60", "volts": "5", "amps": "5"}
@@ -259,11 +285,11 @@ def first():
 
     press(2)
     said = []
-    for answer in ({}, {"lies": ""}, {"lies": "screen"}, {"screen": "27"}, {"leds": "60"}, {"chip": "1"}):
+    for answer in ({}, {"lies": ""}, {"lies": "screen"}, {"screen": "27"}, {"leds": "60"}, {"chip": "1"}, {"volts": "5"}):
         tell(**answer)
         A.finish()
-        said.append(bridge.message)
-    check("asks", all(said) and len({*said}) == 5 and said[3] == said[4] and not entries() and {*SCREEN.sent} == {2}, f"{said}")
+        said.append((A.setup["look"], A.setup["errors"].get(A.setup["look"]), A.setup["step"]))
+    check("asks", [one[::2] for one in said] == [("lies", 0), ("length", 1), ("screen", 0), ("leds", 1), ("chip", 1), ("volts", 2), ("amps", 2)] and all(one[1] for one in said) and not entries() and {*SCREEN.sent} == {2}, f"{said}")
 
     long = [(A.setup[key], A.setup["guessed"]) for key in ("length", "count")]
     tell(count="104")
@@ -278,11 +304,22 @@ def first():
     check("guess", long == [("1868", True), ("112", True)] and fewer == ("1733.3", False, 16.8) and wide == ("2280", "Wide, 34 inch") and A.setup["length"] == "", f"{long}, 104 LEDs: {fewer}, {wide}, elsewhere {A.setup['length']!r}")
     tell(lies="screen", screen="27", leds="60")
     doubts()
+    kept = A.setup["step"]
+    for name, run in (("steps", three), ("beside", beside), ("unknown", unknown), ("unit", unit)):
+        try:
+            run()
+        except Exception as error:
+            check(name, False, f"{type(error).__name__}: {error}")
+    A.fillNothing()
+    done()
+    press(2)
+    tell(lies="screen", screen="27", leds="60")
+    A.go(kept)
 
     warned = []
     for volts in "12", "24":
         tell(chipset="WS2812B", volts=volts)
-        warned.append((A.setup["clash"], A.finish() or bridge.message, A.showColors() or bridge.message))
+        warned.append((A.setup["clash"], A.finish() or wrong_(), A.showColors() or bridge.message))
     shot("clash")
     id = A.setup["id"]
     answers = {"length": 1868, "density": 60, "spacing": 1000 / 60, "chipset": "WS2812B", "amps": 5}
@@ -307,12 +344,13 @@ def first():
     walls = [A.setup["wall"], A.setup["wallColor"]]
     for text in "0", "5", "far", "":
         A.tell("wall", text)
-        walls.append((A.setup["wall"], bridge.messageIsTrouble and bridge.message))
+        walls.append((A.setup["wall"], A.setup["errors"].get("wall")))
     tell(wall="200", wall_color="#ffeedd")
     walls += [A.setup["wall"], A.setup["wallColor"]]
     tell(wall=str(segments.WALL), wall_color="#FFFFFF")
     spin(.2)
     way, corners = A.setup["way"], A.setup["corners"]
+    A.go(0)
     shot("full")
     arrow()
     page()
@@ -333,10 +371,201 @@ def first():
     after = lying(id)
     bridge.redo()
     (x0, z0), (x1, z1), (x2, z2), (x3, z3), end = path
-    check("place", x0 == x1 > 0 > x2 == x3 and z0 == z3 < z1 == z2 and end == (x0, z0) and abs(x0 - x2 - 597.7) < .5 and abs(z1 - z0 - 336.2) < .5 and "up" in way and "Bottom right" in corners and "length" not in lies and "banlanx" not in said
+    check("place", x0 == x1 > 0 > x2 == x3 and z0 == z3 < z1 == z2 and end == (x0, z0) and abs(x0 - x2 - 597.7) < .5 and abs(z1 - z0 - 336.2) < .5 and "up" in way and "Bottom right" in corners and lies["length"] == 1866.67 and "banlanx" not in said
           and lies["screen"]["wall"] == segments.WALL and lies["screen"]["wall_color"] == 0xFFFFFF and abs(desk.measured(lies) - 112 / .06) < .1 and not after and entries()[id] == entry and lying(id) == lies, f"{way!r}, {path}, undone {after}")
     wall(id, walls)
     return id
+
+
+def fresh(**answers):
+    A.fillNothing()
+    done()
+    press(2)
+    tell(**answers)
+    spin(.3)
+
+
+def holds():
+    """(the name of what has the keyboard, whether it shows that)."""
+    item = view.activeFocusItem()
+    face = QtGui.QAccessible.queryAccessibleInterface(item) if item else None
+    ring = bool(item) and item.isVisible() and (item.property("visualFocus") if item.property("visualFocus") is not None else typed_in(item) or item.property("activeFocusOnTab"))
+    return face.text(QtGui.QAccessible.Name) if face else "", bool(ring)
+
+
+def key(code, text=""):
+    for kind in QtCore.QEvent.KeyPress, QtCore.QEvent.KeyRelease:
+        qt.sendEvent(view, QtGui.QKeyEvent(kind, code, QtCore.Qt.NoModifier, text))
+    spin(.25)
+
+
+def three():
+    fresh()
+    first_, trouble, adds = click("Next") and (A.setup["step"], A.setup["errors"]), [], []
+    for lies in "screen", "faces":
+        fresh(**{**WORKED, "lies": lies}, length="1868")
+        for size, step in ((size, step) for size in ((1440, 900), (820, 520)) for step in range(3)):
+            view.resize(*size)
+            A.go(step)
+            spin(.4)
+            flick = table()
+            over = flick.property("contentHeight") - flick.property("height")
+            shot(f"step-{lies}-{size[0]}-{step + 1}")
+            if over > 0:
+                trouble.append((lies, size[0], step + 1, round(over)))
+            adds.append(len([face for face in faces() if face.text(QtGui.QAccessible.Name) == "Add it"]))
+    view.resize(1440, 900)
+    check("steps", first_ and first_[0] == 0 and [*first_[1]] == ["lies"] and not [one for one in trouble if one[1:3] != (820, 3)] and adds == [0, 0, 1] * 4, f"Next with nothing said {first_}, longer than the window {trouble}, Add it {adds}")
+
+
+def beside():
+    fresh(lies="screen", screen="27", chipset="WS2812B", volts="5")
+    found = {}
+    for step, name, wrongs, right in ((0, "Size of the monitor in inches", ("5",), "27"), (0, "Distance to the wall in mm", ("5",), "70"), (1, "Length of the strip in mm", ("7", ""), "1868"), (1, "LEDs per metre", ("0",), "60"),
+                                      (1, "One chip lights in LEDs", ("5000",), "1"), (2, "Amperes of the supply in A", ("500", ""), "5")):
+        A.go(step)
+        if name.startswith("Length"):
+            A.tell("lies", "")  # behind a monitor an empty one is that around it again
+        spin(.3)
+        for how in "Tab", "click":
+            for text in wrongs:
+                box = next(item for item in items(view.rootObject()) if item.isVisible() and typed_in(item) and QtGui.QAccessible.queryAccessibleInterface(item).text(QtGui.QAccessible.Name) == name)
+                box.forceActiveFocus()
+                box.setProperty("text", text)
+                if how == "Tab":
+                    key(QtCore.Qt.Key_Tab)
+                else:
+                    view.rootObject().forceActiveFocus(QtCore.Qt.MouseFocusReason)
+                    spin(.25)
+                says = [face for face in faces() if face.role() == QtGui.QAccessible.AlertMessage and face.text(QtGui.QAccessible.Name).startswith("Enter ")]
+                foot = box.mapToScene(QtCore.QPointF(0, box.height())).y() + view.y()
+                found[name, how, text] = [round(face.rect().top() - foot) for face in says]
+        tell_ = {"Size": "screen", "Dist": "wall", "Leng": "length", "LEDs": "leds", "One ": "chip", "Ampe": "amps"}[name[:4]]
+        if tell_ == "amps":
+            shot("beside")
+        A.tell(tell_, right)
+        spin(.2)
+        found[name, "right", right] = [0] * (1 + len([face for face in faces() if face.role() == QtGui.QAccessible.AlertMessage]))
+    odd = {one: at for one, at in found.items() if len(at) != 1 or not -2 <= at[0] < 40}
+    check("beside", len(found) == 22 and not odd, f"{len(found)} answers, not right: {odd}")
+
+
+def unknown():
+    fresh(lies="screen", screen="27", chipset="WS2812B", length="1868")
+    counts, buttons = [], []
+    for answers in {"leds": "?", "chip": "?", "volts": "5", "amps": "5"}, {"leds": "60", "chip": "1", "amps": "?"}, {"volts": "?"}, {"volts": "12", "leds": "?", "chip": "?", "amps": "5"}, {"leds": "?", "volts": "?", "amps": "?"}:
+        if answers.get("volts") == "12":
+            tell(chipset=plan.UNKNOWN)
+        tell(**answers)
+        spin(.2)
+        counts.append(A.setup["white"])
+    for step in 1, 2:
+        A.go(step)
+        spin(.3)
+        buttons += [(face.text(QtGui.QAccessible.Name), bool(face.state().checked)) for face in faces() if "I don't know" in face.text(QtGui.QAccessible.Name)]
+        shot(f"unknown-{step + 1}")
+    names = [name for name, _ in buttons]
+    # what really flows: 60 LEDs a metre of 20 mA for each color on 5 V, and chips of 50 mm with 720 LEDs a metre at 10 W on 12 V
+    more, tried = [], 0
+    for volts, real, true in (("5", 112 * 60, {"length": "1868", "leds": "60", "chip": "1", "chipset": "WS2812B", "amps": "5"}), ("12", 4.35 * 10 / 12 * 1000, {"length": "4350", "leds": "720", "chip": "50", "runs_in": "size", "chipset": "", "amps": "5"})):
+        flows = {}
+        for mask in range(16):
+            one = plan.Plan(bridge, {"id": "x", "name": "x", "facts": [], "asks": ["leds", "chipset", "supply", "order"], "count": 1, "length": 1000}, True)
+            for key_, text in {"lies": "", "in": true.get("runs_in", "leds"), "volts": volts, **{key_: text for key_, text in true.items() if key_ != "runs_in"}}.items():
+                one.tell(key_, text)
+            for at, key_ in enumerate(power.GUESSED):
+                if mask >> at & 1:
+                    one.tell(key_, "?")
+            fed = one.fed()
+            flows[mask] = real * fed.fits(b"\xff" * 3) / 255
+            tried += 1
+        more += [(volts, mask, round(flow), round(flows[0])) for mask, flow in flows.items() if flow > flows[0] + 1]
+    tell(amps="5")
+    back = "amps" not in A.setup["unsure"]
+    tell(amps="?", lies="")
+    id = A.setup["id"]
+    A.finish()
+    done()
+    entry = entries().get(id, {})
+    lamp_ = make(entry) if entry else None
+    lit = lamp_ and lamp_.supply.fits(b"\xff" * 3)
+    kept_ = store.clean(json.loads(json.dumps(entry))) == entry if entry else False
+    A.change(id)
+    spin(.2)
+    again = {*A.setup["unsure"]}
+    A.fillNothing()
+    A.remove(id)
+    done()
+    check("unknown", "16.4 A" in counts[0] and "144 LEDs on each metre are counted" in counts[0] and "0.85 A are taken" in counts[1] and "strip for 5 V" in counts[2] and "21 W for each metre" in counts[3] and all(counts)
+          and len({*names}) >= 4 and not more and back and {*entry.get("guess", ())} == {*power.GUESSED} == again and kept_ and lit and lamp_.supply.may == 680 and bridge.lamps.known.get(id) is None,
+          f"{counts}, {buttons}, {tried} ways, more than known: {more}, saved {entry.get('guess')}, white at step {lit}, again {again}")
+
+
+def unit():
+    odd, right = [], 0
+    for name in "cm", "in":
+        with bridge.store.edit("Unit") as change:
+            change["desk"]["unit"] = name
+        for lies in "screen", "faces":
+            fresh(**{**WORKED, "lies": lies}, length="50")
+            for step in range(3):
+                bridge.say("")
+                A.plan.step = step
+                A.changed.emit()
+                spin(.2)
+                for text in {face.text(QtGui.QAccessible.Name) for face in faces()} - {"Size of the monitor in inches"}:
+                    units = {*re.findall(r"\d ?(mm|cm|m|in)\b", text), *re.findall(r" in (mm|cm|m|in|inches)$", text)}
+                    odd += [(name, step, text)] if units - {name} else []
+                    right += name in units
+    with bridge.store.edit("Unit") as change:
+        change["desk"]["unit"] = "mm"
+    check("unit", not odd and right >= 8, f"{right} texts have it, wrong {odd}")
+
+
+def hand():
+    """Without the mouse."""
+    window, went = view.rootObject(), []
+
+    def on(text):
+        """Return on this button."""
+        button = next(item for item in items(window) if item.property("text") == text and item.isVisible())
+        button.forceActiveFocus(QtCore.Qt.TabFocusReason)
+        spin(.1)
+        key(QtCore.Qt.Key_Return, "\r")
+        done()
+        went.append((text, *holds()))
+    window.setProperty("place", "gear")
+    spin(.5)
+    on("Add lights")
+    for reason in QtCore.Qt.TabFocusReason, QtCore.Qt.MouseFocusReason:
+        A.fill("banlanx", banlanx.nearby(0)[1]["address"], 0)
+        spin(.4)
+        if reason == QtCore.Qt.TabFocusReason:
+            on("Set it up")
+            tell(lies="screen", screen="27")
+            on("Next")
+            on("Next")  # the LEDs are missing
+            tell(leds="60", chip="1")
+            on("Next")
+            tell(volts="5", amps="5")
+            on("Add it")
+        else:
+            A.add(A.net["form"]["address"], {})
+            done()
+            tell(lies="screen", screen="27", leds="60", chip="1", volts="5", amps="5")
+            for step in 1, 2:
+                button = next(item for item in items(window) if item.property("text") == "Next" and item.isVisible())
+                button.forceActiveFocus(reason)
+                click("Next")
+                went.append((step, *holds()))
+        A.lightWall(False)
+        A.fillNothing()
+        id = next((one for one in entries()), None)
+        if id:
+            A.remove(id)
+            done()
+    shows = [name for _, name, ring in went if ring]
+    check("hand", [name for _, name, _ in went[:6]] == ["Search now", "Name", "Length of the strip in mm", "LEDs per metre", "5 V", "Switch on Beyond the Screen"] and len(shows) == 6 and not any(ring for *_, ring in went[6:]), f"{went}")
 
 
 def arrow():
@@ -422,11 +651,12 @@ def doubts():
     done()
     press(2)
     tell(lies="screen", screen="27", length="50", per="all", leds="100", chip="1", volts="5", amps="1.5", plug="yes")
+    A.go(1)
     spin()
     one = A.setup["doubt"], [face.text(QtGui.QAccessible.Name) for face in faces() if face.text(QtGui.QAccessible.Name).startswith("Use ")]
     shot("doubt")
     A.finish()
-    no = bridge.message, refused(manage.setup, A.setup["id"], True, length=50, density=2000, spacing=1, volts=5), entries()
+    no = wrong_(), refused(manage.setup, A.setup["id"], True, length=50, density=2000, spacing=1, volts=5), entries()
     A.tell("length", one[0]["length"])
     right = A.setup["length"], A.setup["doubt"], A.plan.missing()
     tell(per="metre", leds="60", length="50")
@@ -443,7 +673,7 @@ def doubts():
     done()
     press(2)
     tell(lies="screen", screen="27", leds="60")
-    check("doubt", one[0]["text"] == "100 lights on 50 mm cannot be. Is it 1.87 m?" and one[1] == ["Use 1.87 m"] and no[0] == one[0]["text"] and "can't be" in no[1] and not no[2] and right == ("1867.8", {}, "") and short == ("1.87 m", "") and desk_strip == ({}, "")
+    check("doubt", one[0]["text"] == "100 lights on 50 mm cannot be. Is it 1867.8 mm?" and one[1] == ["Use 1867.8 mm"] and no[0] == one[0]["text"] and "can't be" in no[1] and not no[2] and right == ("1867.8", {}, "") and short == ("1867.8 mm", "") and desk_strip == ({}, "")
           and numbers[0] == 1867.8 and round(numbers[1]) == 1667 and numbers[2:] == [2000, None] and step == 46 and its.draws(b"\xff" * 3, step) <= 1200 and its_white[0] == 6100 and its_white[1] <= 1200, f"{one}, {no[:2]}, {right}, 60 per metre {short}, {desk_strip}, {numbers}, step {step}, as saved {its_white} mA")
 
 
@@ -480,13 +710,13 @@ def wall(id, walls):
     bridge._edit("As on 31 December", lambda data: plan.lying(data, id).update(length=50.))
     spin(.5)
     wrong_ = bridge._feeds(id)["doubt"]
-    button = next((face for face in faces() if face.text(QtGui.QAccessible.Name) == "Use 1.87 m"), None)
+    button = next((face for face in faces() if face.text(QtGui.QAccessible.Name) == "Use 1867.8 mm"), None)
     shot("device-doubt")
     if button:
         button.actionInterface().doAction(QtGui.QAccessibleActionInterface.pressAction())
     done()
     long = lying(id).get("length"), bridge._feeds(id)["doubt"]
-    check("doubt", wrong_.get("text") == "112 lights on 50 mm cannot be. Is it 1.87 m?" and button and long[0] and abs(long[0] - 1867.8) < 1 and not long[1], f"on its page: {wrong_}, after the button {long}")
+    check("doubt", wrong_.get("text") == "112 lights on 50 mm cannot be. Is it 1867.8 mm?" and button and long[0] and abs(long[0] - 1867.8) < 1 and not long[1], f"on its page: {wrong_}, after the button {long}")
     bridge.undo(), bridge.undo()
     done()
     if entries()[id] != old:
@@ -550,7 +780,7 @@ def ready(id):
     opened = press_("More places") and press_("A line on a wall")
     lies = A.setup["lies"], [one["label"] for one in A.setup["places"]][-1]
     tell(**{"at:from_z": "12000"})
-    high = bridge.message, [one["value"] for one in A.setup["fields"] if one["key"] == "from_z"]
+    high = wrong_(), [one["value"] for one in A.setup["fields"] if one["key"] == "from_z"]
     tell(**{"at:from_x": "-500", "at:from_z": "1200", "at:to_x": "500", "at:to_z": "1800"})
     needs = A.setup["needs"]
     shot("ready")
@@ -579,12 +809,12 @@ def ready(id):
     own = copy.deepcopy(lying(id))
     A.change(id)
     tell(lies="own:Nowhere")
-    said = [(bridge.message, A.setup["lies"])]
+    said = [(wrong_(), A.setup["lies"])]
     tell(lies="own:Mine")
     Y.deletePlace("Mine")
     A.finish()
     done()
-    said.append((bridge.message, lying(id) == own))
+    said.append((wrong_(), lying(id) == own))
     A.open("network")
     bridge.undo()
     for _ in range(3):
@@ -655,6 +885,7 @@ def earlier(id, desk_id):
     asked, in_setup = [saw()], ""
     A.describe(desk_id)
     tell(leds="720", runs_in="size", chip="50")
+    A.go(2)
     spin(.5)
     in_setup = [face.text(QtGui.QAccessible.Name) for face in named("Yes, 15 A") + named("Leave it empty")]
     shot("typed")
@@ -735,27 +966,27 @@ def where(id):
 
 
 def upright(id, desk_id):
-    asks, old, before, found = "light on the wall needs to know where this strip is", copy.deepcopy(lying(desk_id)), json.dumps(data(), sort_keys=True), []
+    asks, old, before, found = "light on the wall needs to know where this strip is", copy.deepcopy(lying(desk_id)), json.dumps(data()["desk"], sort_keys=True), []
     for place, one in (("card", ""), ("page", desk_id), ("page", id)):
         bridge.open(one)
         spin(.5)
         shot(f"before-{place}-{'desk' if one == desk_id else 'monitor'}")
-        found.append((len(said(asks)), bool(named(f"Set up {bridge.name(id)}")), len(named("Under the desk, upright behind") + named("Upright behind the desk")), len(named("All of it is below"))))
-    still, first_, run = json.dumps(data(), sort_keys=True) == before, where(desk_id), old["run"]
+        found.append((len(said(asks)), len([face for face in named("Set up ") if face.text(QtGui.QAccessible.Name) == f"Set up {bridge.name(one or id)}"]), len(named("Under the desk, upright behind") + named("Upright behind the desk")), len(named("All of it is below"))))
+    still, first_, run = json.dumps(data()["desk"], sort_keys=True) == before, where(desk_id), old["run"]
     bridge.open("")
     spin(.4)
     click("Under the desk, upright behind")
     turned, second, gone = lying(desk_id), where(desk_id), not named("Under the desk, upright behind")
     bridge.undo()
     spin(.3)
-    back = json.dumps(data(), sort_keys=True) == before
+    back = json.dumps(data()["desk"], sort_keys=True) == before
     click("All of it is below")
     below, third, quiet = lying(desk_id), where(desk_id), not named("All of it is below") and "upright" not in " ".join(said(asks))
     same = below == {**old, "run": {**run, "faces": []}}
     again = desk.clean(json.loads(json.dumps(data()["desk"]))) == (data()["desk"], [])
     bridge.undo()
     spin(.3)
-    good = found == [(2, True, 1, 1), (1, False, 1, 1), (1, True, 0, 0)] and still and gone and back and quiet and same and again
+    good = found == [(2, 1, 1, 1), (1, 1, 1, 1), (1, 1, 0, 0)] and still and gone and back and quiet and same and again
     check("upright", good and first_ == (0, 87) == third and 26 <= second[0] <= 29 and sum(second) == 87 and turned["run"]["faces"] == ["back"] and (turned["run"]["start"], turned["run"]["clockwise"], turned["length"]) == (run["start"], run["clockwise"], 4350),
           f"{found}, wall and floor {first_}, {second}, all below {third}, untouched {still}, undone {back}, not again {gone, quiet}, all else the same {same}, read again {again}")
 
@@ -767,18 +998,17 @@ def less(id, desk_id):
         if at == "page":
             bridge.open(desk_id)
             spin(.5)
-            click("Look at its power supply") or click("Open its power supply") or click("Place and hardware")
+            click("Place and hardware"), click("Strip and supply")
         else:
             view.rootObject().setProperty("place", "adding")
             A.describe(desk_id)
             tell(leds="720", runs_in="size", chip="50")
+            A.go(2)
         spin(.5)
         kept = json.dumps(entries(), sort_keys=True), json.dumps(A.setup.get("feeds", {}), sort_keys=True)
         shot(f"less-{at}")
         both = bool(named("Yes, 15 A")), click("It is less")
-        item = view.activeFocusItem()
-        field = QtGui.QAccessible.queryAccessibleInterface(item).text(QtGui.QAccessible.Name) if item else ""
-        found.append((*both, field, (json.dumps(entries(), sort_keys=True), json.dumps(A.setup.get("feeds", {}), sort_keys=True)) == kept))
+        found.append((*both, holds()[0], (json.dumps(entries(), sort_keys=True), json.dumps(A.setup.get("feeds", {}), sort_keys=True)) == kept))
         A.fillNothing()
     before = entries()[desk_id]
     store.put({**before, "watts": 10, "sure": 15})
@@ -795,7 +1025,7 @@ def guessed(id, desk_id):
     view.rootObject().setProperty("asked", id)
     page_ = bridge._feeds(id)["tells"]
     words = "144 LEDs on each metre are counted until you say how many there are"
-    check("guessed", "16.4 A" in one.tells() and words in one.tells() and words in page_ and "144" not in two_.tells() and "6.8 A" in two_.tells() and one.may == two_.may == 3000 and "how many LEDs" in one.asks, f"{one.tells()!r}, {two_.tells()!r}, {one.asks!r}")
+    check("guessed", "16.4 A" in one.tells() and words in one.tells() and words in page_ and "144" not in two_.tells() and "6.8 A" in two_.tells() and one.may == two_.may == 3000 and "how many LEDs" in light.supply({**old, "plug": False}).asks, f"{one.tells()!r}, {two_.tells()!r}, {one.asks!r}")
 
 
 def far(id, desk_id):
@@ -879,7 +1109,6 @@ class Monitor:
 
 def keyboard(id, desk_id):
     window, found = view.rootObject(), []
-    view.requestActivate()
     for reason in QtCore.Qt.TabFocusReason, QtCore.Qt.MouseFocusReason:
         for at in "address", "setup":
             window.setProperty("place", "adding")
@@ -989,7 +1218,7 @@ def port():
     shot("serial")
     tell(length="1866", chipset="WS2812B", volts="12", amps="5", lies="desk", corner="Front left")
     A.finish()
-    clash = bridge.message, json.dumps(data(), sort_keys=True) == before
+    clash = wrong_(), json.dumps(data(), sort_keys=True) == before
     tell(volts="5")
     white = A.setup["white"]
     A.finish()
@@ -1008,10 +1237,15 @@ def port():
           and lies.get("run", {}).get("edge") == "desk" and supply.fits(b"\xff" * 3) == 109 and again == {**strip, "length": 1500} and left == ([], {}), f"{described}, {clash[0]!r}, {strip}, on the desk {bool(lies)}, undone {left}")
 
 
+FIRST, SECOND, THIRD = (("Behind a monitor", "Name", "Distance to the wall in mm", "Next"), ("LED chip: WS2812B", "Length of the strip in mm", "Next", "Back"),
+                        ("Add it", "Show the three colors", "Light the last LED", "Amperes of the supply in A", "Back"))
+
+
 def page():
     trouble = []
-    for size in (1440, 900), (820, 520):
+    for size, step in ((size, step) for size in ((1440, 900), (820, 520)) for step in range(3)):
         view.resize(*size)
+        A.go(step)
         spin(.6)
         found = faces()
         roles = QtGui.QAccessible
@@ -1019,15 +1253,14 @@ def page():
         trouble += [f"no name: {face.role()} at {face.rect()}" for face in controls if not face.text(roles.Name).strip()]
         trouble += [f"{face.text(roles.Name)!r} is cut at {size}" for face in found if face.rect().right() > view.x() + size[0] + 1 and face.rect().width()]
         names = {face.text(roles.Name) for face in controls}
-        trouble += [f"{name!r} is missing" for name in ("Add it", "Cancel", "LED chip: WS2812B", "Show the three colors", "Behind a monitor", "Length of the strip in mm", "Light the last LED", "Distance to the wall in mm") if name not in names]
-        shot(f"page-{size[0]}")
-        flick = next(item for item in items(view.rootObject()) if item.property("half") and item.property("places"))
+        trouble += [f"{name!r} is missing" for name in ("Cancel", *(FIRST, SECOND, THIRD)[step]) if name not in names]
+        shot(f"page-{size[0]}-{step + 1}")
+        flick = table()
         flick.setProperty("contentY", max(0, flick.property("contentHeight") - flick.property("height")))
         spin(.3)
-        shot(f"page-{size[0]}-end")
-        end = next(face for face in faces() if face.text(roles.Name) == "Add it").rect()
+        end = next(face for face in faces() if face.text(roles.Name) == ("Next", "Next", "Add it")[step]).rect()
         if not view.y() <= end.top() < end.bottom() <= view.y() + size[1]:
-            trouble.append(f"Add it is out of sight at {size}: {end}")
+            trouble.append(f"The button to go on is out of sight at {size}: {end}")
     view.resize(1440, 900)
     spin(.3)
     check("page", not trouble, f"{len(controls)} controls, {trouble}")
@@ -1035,6 +1268,7 @@ def page():
 
 try:
     view.show()
+    view.requestActivate()
     view.resize(1440, 900)
     view.rootObject().setProperty("place", "adding")
     with bridge.store.edit("Millimetres") as start:
@@ -1042,6 +1276,15 @@ try:
     A.open("network")
     spin(1)
     done()
+    kept = copy.deepcopy(data())
+    try:
+        hand()
+    except Exception as error:
+        check("hand", False, f"{type(error).__name__}: {error}")
+    with bridge.store.edit("As it was") as change:
+        change.update(kept)
+    A.open("network")
+    SCREEN.sent.clear()
     strip = first()
     beyond(strip)
     first_ = two(strip)

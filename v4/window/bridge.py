@@ -627,7 +627,7 @@ class Bridge(QObject):
         probably = power.likely(length, lights, around) if length and type(lights) is int else None
         unit = desk_["unit"]
         doubt = {"text": f"{lights} lights on {round(length / desk.UNITS[unit], 2):g} {unit} cannot be." if 1000 * lights / length > power.CROWD else "That is much less than once around its monitor.",
-                 "length": f"{round(probably / desk.UNITS[unit], 1):g} {unit}", "say": f"{probably / 1000:.2f} m"} if probably else {}
+                 "length": f"{round(probably / desk.UNITS[unit], 1):g} {unit}", "say": f"{round(probably / desk.UNITS[unit], 1):g} {unit}"} if probably else {}
         if doubt:
             doubt["text"] += f" Is it {doubt['say']}?"
         return {**{key: f"{said[key]:g}" if key in said else "" for key in power.ASKS}, "plug": {True: "yes", False: "no"}.get(said.get("plug"), ""), "length": length, "doubt": doubt,
@@ -637,9 +637,9 @@ class Bridge(QObject):
         """Whether its user has never said what this strip is: it was added before the app asked, see plan.py."""
         strip, lamp = self.serial().get(id), self.lamps.known.get(id) or {}
         if strip:
-            return "volts" not in strip
+            return "volts" not in strip and "volts" not in power.guesses(strip)
         asks = lamp.get("asks") or ()  # nothing for a lamp
-        return lamp.get("spacing") is None if "leds" in asks else "supply" in asks and "volts" not in (lamp.get("supply") or {})
+        return lamp.get("spacing") is None if "leds" in asks else "supply" in asks and "volts" not in (lamp.get("supply") or {}) and "volts" not in (lamp.get("guess") or ())
 
     def _unplaced(self, id):
         """"hint": what a strip from before the app asked still has to be told, and "upright": whether that is only if a side of it is upright, see desk.unsaid()."""
@@ -654,7 +654,7 @@ class Bridge(QObject):
         """The supply of a strip on a serial port, as its driver has it."""
         if not strip or type(strip.get("count")) is not int or strip["count"] < 1:
             return None
-        return power.Supply({**power.checked(strip), **{key: strip[key] for key, kind in (("length", (int, float)), ("chipset", str)) if isinstance(strip.get(key), kind)}}, strip["count"], power.USB)
+        return power.Supply({**power.checked(strip), **{key: strip[key] for key, kind in (("length", (int, float)), ("chipset", str), ("guess", list)) if isinstance(strip.get(key), kind)}}, strip["count"], power.USB)
 
     @staticmethod
     def follows(tells, odd, said):

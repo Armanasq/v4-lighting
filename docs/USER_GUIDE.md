@@ -115,21 +115,24 @@ which are stuck. You can light all keys red, green, blue or white to find a dead
 - **Serial port** (Linux): strips on an Adalight, AWA, Skydimo or BlinkyTape controller. You say the speed and the number of lights. Only
   choose a port that you know has a light controller on it: a 3D printer is also a serial port.
 
-A lamp is added with one click. A strip is set up first, and is not lit before you press **Add it**, but for some seconds if you start a test:
+A lamp is added with one click. A strip is set up first, in three short steps, and is not lit before you press **Add it**, but for some seconds if you start a test. All you enter stays on this
+computer: nothing in the controller is changed. What is wrong or missing stands below its field, and **Back** keeps what you entered.
 
-- **What the controller tells** stands there with its source. What it does not tell stays empty until you enter it. All of that stays on this
-  computer: nothing in the controller is changed.
-- **Where it lies**: behind a monitor, under the desk and upright behind, under its edge, around it, elsewhere, or later. **More places** has the ceiling, a wall,
-  a door, a shelf and all others with their pictures, and your own. Choose the corner where it
-  starts and which way it runs. Behind a monitor you also say how far the wall is from the strip, and its color. Both can be changed later on
-  the page of the strip.
-- **The strip**: its length, the LED chip and how many LEDs it has. Behind a monitor the length is worked out from the size of the monitor.
-  **Light the last LED** shows whether the number is right: if an LED before the end lights up, enter more, and if none does, fewer.
-- **What feeds it**: the volts and amperes on the label of the supply. A strip for 5 V on 12 or 24 V is destroyed, so it is not lit while the
-  two do not fit. The app works out the watts from the LEDs, and says how far white is dimmed, and why.
-- **The colors**: some strips take red, green and blue in another order. **Show the three colors** and choose what you see.
+1. **Where it lies**: behind a monitor, under the desk and upright behind, under its edge, around it, elsewhere, or later. **More places** has the ceiling, a wall,
+   a door, a shelf and all others with their pictures, and your own. Choose the corner where it
+   starts and which way it runs. For a strip that lights a wall, behind a monitor, upright behind the desk or on a wall, you also say how far the wall is from the strip, and its color. Up to
+   80 mm the distance changes nothing. Both can be changed later on the page of the strip.
+2. **Its length and LEDs**: the length, the LED chip and how many LEDs it has. Behind a monitor the length is worked out from the size of the monitor. What the controller tells stands there with
+   its source.
+3. **Its power supply**: the volts and amperes on the label of the supply. A strip for 5 V on 12 or 24 V is destroyed, so it is not lit while the
+   two do not fit. The app works out the watts from the LEDs, and says how far white is dimmed, and why. Here you can also try two things. **Show the three colors**: some strips take red, green and
+   blue in another order, so choose what you see. **Light the last LED**: if an LED before the end lights up, enter more LEDs, and if none does, fewer.
 
-**Set up** beside a strip that was added shows all of it again. A strip that you added before the app asked for this has **Set up** on its card and on its page too.
+If you don't know the LEDs, the chip, the volts or the amperes, press **I don't know**. The app then counts the most that such a strip takes, so it may be darker than it has to be, and says what it
+counts. Enter the numbers later with **Set up**.
+
+**Set up** beside a strip that was added shows all of it again. A strip that you added before the app asked for this has **Set up** on its card and on its page too. If it runs below the desk, both ask
+whether a part of it is **upright behind**: the light on the wall needs to know that. One click answers it, and nothing moves before.
 
 Once a strip is set up behind a monitor, the app offers to switch on **Beyond the Screen** for it. Only this strip changes then.
 
@@ -494,7 +497,7 @@ glow in the colors of the nearest part. To begin, take the ready-made profile **
 - *Depth of the edge*: how far into the picture the lights look. *Calm*: small changes come softer; a cut still comes at once. *Time for a sudden change*: more than 0 makes a cut softer too. *Strength of the colors*: 0 is gray, 2 is stronger than on the screen.
 - *Light when the screen is black*: 0 keeps the lights dark, more gives a soft white glow.
 - The nearer the strip is to the wall, the clearer the picture goes on. That is about where it really is: the distance that you type only makes the light a little softer, and only above 80 mm.
-  The color of the wall matters more, as the lights make up for it as far as they can.
+  The color of the wall matters more, as the lights make up for it as far as they can. Both can be set for a strip behind a monitor, upright behind the desk or on a wall.
 - Black bars of a film are left out after a second.
 
 It needs an X11 session or Windows. [Wayland](FAQ.md#wayland) shows no app the screen: the lights stay dark, and the window says why. Your screen is read only while such an effect shows, and never saved or sent: see

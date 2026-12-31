@@ -9,6 +9,7 @@ Scroll {
     readonly property var gear: D.devicesFound     // held: each question for it is answered anew
     readonly property bool open: !!form.family
     readonly property real half: wide ? (width - 10 - 16) / 2 : width - 10
+    function start() { seek.forceActiveFocus(Qt.TabFocusReason) }
     function needs(what) { return open && form.needs.indexOf(what) >= 0 }
     readonly property string asks: (form.number || "") + (net.offers.length ? "" : " open")   // a token stays only until it was taken, and never for another light
     onAsksChanged: token.text = ""
@@ -108,7 +109,7 @@ Scroll {
                         Toggle { id: zigzag; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; say: "Every second row runs backwards" } }
                 }
                 Row { visible: root.open && !root.net.offers.length; spacing: 8
-                    Btn { primary: true; enabled: !root.net.busy; text: root.net.busy === "add" ? "Asking it" : root.needs("button") ? "I have pressed the button" : root.needs("token") || root.needs("button") ? "Show its lights" : "Add it"
+                    Btn { primary: true; enabled: !root.net.busy; text: root.net.busy === "add" ? "Asking it" : root.needs("button") ? "I have pressed the button" : root.needs("token") || root.needs("button") ? "Show its lights" : root.form.strip ? "Set it up" : "Add it"
                         onClicked: {
                             const more = {}
                             if (root.needs("token")) more.token = token.text
