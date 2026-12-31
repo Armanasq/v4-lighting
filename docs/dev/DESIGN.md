@@ -101,6 +101,12 @@ Its distance is typed, chosen from four usual ones, or follows from the number o
   away. The list below the layers says the same in words and works by keyboard.
 - At the left what the profile is made of, at the right how the chosen effect is set, below the picture what can be added. Small pictures have the shape of the device that shows them.
 
+## Desk and Room
+
+- The picture has most of the page. At the left what there is, and what can be added; at the right only what belongs to the choice, or to the desk or room itself while nothing is chosen.
+- For a chosen device the panel begins with what is used often: test, on or off, its effects, brightness, profile. Then its place, and its size last.
+- The list of devices has live small pictures, so that a name and a thing on the desk are found by what they show.
+
 ## Adding lights
 
 - Looking at a device sends it nothing. A driver that nobody has tried on a real device starts only with the switch "Try it", which says so first,

@@ -136,7 +136,7 @@ These pages are new, and were tried with simulated devices.
 
 ![The Desk page: a keyboard, mouse, mat and strips placed on a drawn desk, with the colors of the effect around them.](images/screenshot-desk.jpg)
 
-The desk seen from above. Drag a device to where it is, turn it with its handle, and pull the ends of a strip. **Simulate** shows the effect
+The desk seen from above. The list at the left shows each device as it is lit now; what you choose there or in the picture has its switch, brightness, place and profile at the right. Drag a device to where it is, turn it with its handle, and pull the ends of a strip. **Simulate** shows the effect
 on the whole surface. A click on an empty place starts a wave there.
 
 - **Layout** places the devices.

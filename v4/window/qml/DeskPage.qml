@@ -360,7 +360,7 @@ Item {
         x: root.stage.x + root.stage.width - width - 8; y: root.foot - 92; spacing: 6
         Btn { sign: "zoom-out"; hint: "Smaller"; onClicked: root.zoom(.8, root.px(root.mid.x), root.py(root.mid.y)) }
         Btn { sign: "zoom-in"; hint: "Larger"; onClicked: root.zoom(1.25, root.px(root.mid.x), root.py(root.mid.y)) }
-        Btn { text: "Whole desk"; size: 14; hint: "Show all of the desk"; checked: root.fitted === "desk"; onClicked: root.show("desk") }
+        Btn { text: "Whole desk"; size: 14; hint: "Show all of the desk"; checked: K.space.room && root.fitted === "desk"; onClicked: root.show("desk") }
         Btn { text: "With the walls"; size: 14; hint: "Show everything around the desk too"; visible: K.space.room; checked: root.fitted === "room"; onClicked: root.show("room") }
     }
     NothingHere { visible: root.layout && !K.things.length; x: root.stage.x + (root.stage.width - width) / 2; y: root.stage.y + (root.stage.height - height) / 2; later: "Everything that is found comes to lie here by itself. The size of the desk can be entered already." }
@@ -381,7 +381,7 @@ Item {
             anchors.centerIn: parent; spacing: 10
             Txt { objectName: "help line"; height: 34; size: 14; color: D.message && D.messageIsTrouble ? T.warn : T.muted
                 text: D.message || turner.help || (parent.parent.calm ? "This profile does not answer clicks" : root.preview ? "Click anywhere to start a wave" : root.editing ? root.help() : root.laying ? laid.help : K.ids.length ? "Arrow keys move it by 1 mm, with Shift by 10" : "Click anywhere to start a wave, drag a device to move it") }
-            Btn { visible: parent.parent.calm; anchors.verticalCenter: parent.verticalCenter; height: 26; size: 14; primary: true; text: "Add waves"; hint: "Water over " + K.calm; onClicked: K.addWaves() }
+            Btn { visible: parent.parent.calm; anchors.verticalCenter: parent.verticalCenter; height: 26; size: 14; text: "Add waves"; hint: "Water over " + K.calm; onClicked: K.addWaves() }
         }
     }
     Rectangle { visible: !root.preview; y: 60; width: root.before - 12; height: root.height - 60; color: "#e60b0c0f" }

@@ -21,6 +21,11 @@ Pass criteria, written before each page was rebuilt, at 1440 x 900 and 820 x 520
               only when idle 1, a set of colors 1
             - large: the setup as it is lit takes at least 35 % of the window's height and all of the middle's width (before: tiles of 24 %, each with a device in small), the switch of
               every device is in sight, and at least 18 effects are at 1440 x 900 and 6 at 820 x 520 (before: 12 and 3)
+  desk      with nothing chosen, a keyboard, a strip along the desk, several devices, and the parts Regions, Mesh and Preview:
+            - contrast and apart as above; kept: every control of the page before, see DESK
+            - large: the desk takes at least 40 % of the window's width (the list and the side panel have the rest), and each of the six devices is in the list without scrolling at both sizes
+              (before: 5 at 820 x 520), shown as it is lit
+            - clicks: another device chosen 1, one switched off 1, the brightness of the chosen one 1 (before: below the fold for a strip), a place typed 1
   quiet     Qt and QML report nothing during all of this
 """
 import sys
@@ -255,13 +260,100 @@ def studio():
     check("clicks", wrong, "one for each of seven things, at both sizes")
 
 
+def chooses(name):
+    return view.rootContext().contextProperty(name)
+
+
+def desk_states():
+    G = chooses("G")
+    show()
+    page.opened("desk")
+    go("desk")
+    G.setTab("layout")
+    for state, ids in (("none", []), ("keyboard", [page.KEYBOARD]), ("strip", [STRIP]), ("two", [page.KEYBOARD, page.MOUSE])):
+        K.select(ids, "only")
+        spin(.3)
+        yield f"desk, {state}"
+    K.select([], "only")
+    for tab in ("regions", "mesh", "preview"):
+        G.setTab(tab)
+        spin(.4)
+        yield f"desk, {tab}"
+    G.setTab("layout")
+
+
+# What the pages offered before, as printed by "write" there; # stands for a number.
+DESK = ("# cm | # devices lit | # of # nodes have a light | # × # = # nodes | Add a region | Add waves | All profiles | All with a light | Arrangement | Back "
+        "left corner | Back right corner | Behind | Below | BlackWidow V# | Brightness of all lights | Brightness of the choice | Built-in effect | Choose | "
+        "Choose another place | Choose nodes one by one or with a frame | Choose nodes with a brush | Choose nothing | Copy | Depth of the desk in cm | Depth "
+        "of the device in cm | Desk | Distance between chips in cm | Draw a polygon | Draw a rectangle | Draw an ellipse | Each light | Effect to add | Effects "
+        "| End | End of the strip | Every light shows the effect where it is | Follows the profile | Front | Front left corner | Front right corner | Gear | "
+        "Goliathus Extended Chroma | Height of the device in cm | Hide BlackWidow V# | Hide Goliathus Extended Chroma | Hide SP#E | Hide Shelf lamp | Hide "
+        "SteelSeries KLC | Hide Test mouse | Hide the mesh | How clearly devices are drawn | In segments | In the list | In the scene | It is right there | It "
+        "runs | Its controller lights # pieces | LEDs per metre | Larger | Layout | Left | Length in cm | Lights in the room | Mesh | Mirrors | Most nodes have "
+        "none | Name of the group | Next profile | No node is chosen | Nodes across | Nodes of the mesh | On | On its own | On top | One color for the choice | "
+        "Pictures | Preview | Previous profile | Profile Synced Rainbow | Profile of the choice | Regions | Remove Together | Rename | Rename BlackWidow V# | "
+        "Rename SP#E | Right | Room | SP#E | Save | Save as my own place | Settings | Settings of Together | Shelf lamp | Simulate | Smaller | Snap | Spacing "
+        "of the mesh in cm | Standard size | Start | Start here | Start here in the picture | Start of the strip | Starting corner | SteelSeries KLC | Test | "
+        "Test mouse | They are right there | This mesh | To see and measure the desk | To the right in cm | Together | Together shows | Together shows in | "
+        "Toward you in cm | Turn BlackWidow V# | Turn BlackWidow V# off | Turn Goliathus Extended Chroma off | Turn SP#E off | Turn Shelf lamp off | Turn "
+        "SteelSeries KLC off | Turn Test mouse | Turn Test mouse off | Turn direction | Turn left by # degrees | Turn right by # degrees | Turn the lights off "
+        "| Turned in degrees | Undo | Use its own effects when they come near | Whole desk | Width of the desk in cm | Width of the device in cm | With the "
+        "desk | cm | inch | mm | the front | the right side")
+
+
+def kept(states, before):
+    """What of the names of the page before is gone. With "write" the names are printed, which is how the lists were made."""
+    there_ = {plain(name) for _ in states() for name, _ in controls()}
+    if "write" in parts:
+        print(" | ".join(sorted(there_)))
+    return [f"{name!r} is gone" for name in before.split(" | ") if name and name not in there_]
+
+
+def whole(item):
+    """Whether all of it is in sight."""
+    size = item.mapRectToScene(QtCore.QRectF(0, 0, item.width(), item.height()))
+    return seen(item).width() * seen(item).height() > .97 * size.width() * size.height()
+
+
+def looked(states):
+    was, page.states = page.states, states
+    page.contrast()
+    page.apart()
+    page.states = was
+
+
+def desk():
+    looked(desk_states)
+    view.resize(*SIZES[0])
+    wrong = kept(desk_states, DESK)
+    for size in SIZES:
+        view.resize(*size)
+        next(desk_states())
+        rows = [name for name, item in controls() if name.startswith("In the list: ") and whole(item)]
+        wrong += [] if len(rows) == len(shown) else [f"{len(rows)} of {len(shown)} devices in the list at {size[0]}"]
+        wide = next(item for item in items() if item.property("stage") is not None and item.property("fitted") is not None).property("stage").width() * view.rootObject().childItems()[0].scale()
+        wrong += [] if wide >= .4 * size[0] else [f"the desk has {wide:.0f} of {size[0]}"]
+        click(next(name for name in rows if "Test mouse" in name))
+        wrong += [] if K.ids == [page.MOUSE] else ["a click in the list does not choose"]
+        click("Brightness of the choice", .3)
+        wrong += [] if bridge._entry(page.MOUSE)["brightness"] < 60 else ["one click on its brightness does nothing"]
+        bridge.setDeviceBrightness(page.MOUSE, 100, "x")
+        named("To the right")
+        click("Turn Test mouse off")
+        wrong += [] if not K.one["on"] else ["one click does not switch it off"]
+        K.setOn(True)
+        K.select([STRIP], "only")
+        spin(.3)
+        wrong += [] if whole(named("Brightness of the choice")) else [f"the brightness of a strip is out of sight at {size[0]}"]
+    check("desk", wrong, "large, everything is there, one click each")
 
 
 if __name__ == "__main__":
     view.show()
     spin(20, lambda: bridge.lamps.known and STRIP in {d["id"] for d in bridge.devicesFound})
     bridge.show("Synced Rainbow")
-    for part in (gear, away, studio):
+    for part in (gear, away, studio, desk):
         if not parts or part.__name__ in parts:
             print(part.__name__)
             part()

@@ -3,8 +3,8 @@ import QtQuick
 Item {
     id: root
     property Item picture            // gets the keys that a device in the list has no use for, such as the arrows
-    function icon(t) { return {keyboard: "keyboard", laptop: "keyboard", mouse: "mouse", mousepad: "rectangle-horizontal", strip: "minus"}[t.kind] || "lightbulb" }
     property var keys                // see Zones
+    readonly property bool zoned: G.tab === "regions" || G.tab === "mesh"
     component Part: Item {            // a line of the scene that is no device
         id: part
         property string text
@@ -68,59 +68,71 @@ Item {
             }
         }
     }
-    Txt { id: title; text: "Scene"; size: 25; strong: true; height: 34 }
-    Btn { anchors.right: parent.right; anchors.rightMargin: 6; y: 0; width: 34; height: 34; sign: "plus"; hint: "Add a region"; onClicked: G.add() }
+    Txt { x: 8; text: "Your desk"; size: 21; strong: true; height: 34 }
     Scroll {
         id: area
         y: 46; width: parent.width; height: parent.height - 46; contentHeight: all.height
-        Column {
+        Item {
             id: all
-            width: area.width; spacing: 4
-            Part { sign: "monitor"; text: "The desk, " + K.space.texts.width + " × " + K.space.texts.depth + " " + K.unit; hint: "Its size and the room"; onPicked: { G.setTab("layout"); K.select([], "only") } }
-            Part { sign: "layout-grid"; text: "Mesh of " + G.mesh.text; more: G.mesh.says; eye: true; seen: G.mesh.shown; what: "the mesh"; hint: "How close its nodes are, and the resolution of the effects"; onPicked: G.setTab("mesh"); onLooked: { G.toggle("mesh"); if (G.tab === "layout") G.setTab("regions") } }
-            Txt { x: 8; text: "Regions (" + G.list.length + ")"; size: 14; color: T.muted; height: 24; verticalAlignment: Text.AlignBottom }
-            Zones { keys: root.keys }
-            Txt { visible: !G.list.length; x: 8; width: parent.width - 12; wrapMode: Text.WordWrap; size: 13; color: T.muted; text: "A region is a part of the desk with an effect of its own." }
-            Item { width: parent.width; height: 28
-                Txt { x: 8; text: "Devices (" + K.things.length + ")"; size: 14; color: T.muted; height: 28 }
-                Fader { visible: G.tab === "regions" || G.tab === "mesh" || G.tab === "pictures" || L.on; anchors.right: parent.right; width: 100; from: .1; to: 1; value: G.strength; say: "How clearly devices are drawn"; tip: say; onChanged: v => G.setStrength(v) }
-            }
-            Repeater {
-                model: K.things.length
-                Item {
-                    id: row
-                    required property int index
-                    property var thing: K.things[index] || thing
-                    width: all.width; height: 50
-                    activeFocusOnTab: true
-                    function choose(more) { G.setTab("layout"); K.select([thing.id], more ? "toggle" : "only") }
-                    Keys.forwardTo: root.picture; Keys.onReturnPressed: choose(false); Keys.onSpacePressed: choose(true)
-                    Accessible.role: Accessible.ListItem; Accessible.name: "In the list: " + thing.says; Accessible.focusable: true; Accessible.selected: thing.chosen; Accessible.onPressAction: choose(false)
-                    Rectangle { anchors.fill: parent; anchors.margins: 2; radius: 9; color: row.thing.chosen ? "#26ffdf9e" : over.hovered ? "#14ffffff" : "transparent"; border.width: row.activeFocus ? 2 : row.thing.chosen ? 1 : 0; border.color: row.activeFocus ? T.lamp : "#8cffdf9e" }
-                    HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { acceptedModifiers: Qt.KeyboardModifierMask; onTapped: { row.forceActiveFocus(Qt.MouseFocusReason); row.choose((point.modifiers & (Qt.ShiftModifier | Qt.ControlModifier)) !== 0) } }
-                    Icon { x: 11; anchors.verticalCenter: parent.verticalCenter; name: root.icon(row.thing); size: 20; ink: row.thing.chosen ? T.lamp : T.muted }
-                    Txt { x: 41; y: 6; height: 20; width: parent.width - 41 - 40; text: row.thing.name; strong: true; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 12; opacity: row.thing.on ? 1 : .55 }
-                    Txt { x: 41; y: 26; height: 17; width: parent.width - 41 - 40; size: 13; color: row.thing.placed ? T.muted : T.lamp; text: row.thing.placed ? row.thing.where : "New: place me" }
-                    Solo { kind: "device"; which: row.thing.id; what: row.thing.name; offered: G.tab !== "layout" && (over.hovered || row.activeFocus) }
-                    Eye { visible: G.tab === "regions" || G.tab === "mesh"; readonly property string id: row.thing.id; what: row.thing.name; seen: G.hidden.indexOf(id) < 0; onClicked: G.toggle(id) }
-                    Btn { visible: G.tab === "layout"; anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter; width: 30; height: 30; flat: true; iconSize: 17; sign: "power"; opacity: row.thing.on ? 1 : .5
-                        hint: "Turn " + row.thing.name + (row.thing.on ? " off" : " on"); onClicked: { K.select([row.thing.id], "only"); K.setOn(!row.thing.on) } }
+            width: area.width; height: devices.height + parts.height + 14
+            Column {      // first what the tab is about: the devices, or the regions and the mesh
+                id: devices
+                y: root.zoned ? parts.height + 14 : 0; width: parent.width; spacing: 4
+                Part { sign: "monitor"; text: "The desk, " + K.space.texts.width + " × " + K.space.texts.depth + " " + K.unit; hint: "Its size and the room"; onPicked: { G.setTab("layout"); K.select([], "only") } }
+                Item { width: parent.width; height: 28; visible: G.tab !== "layout" || L.on
+                    Txt { x: 8; text: "Devices"; size: 14; color: T.muted; height: 28 }
+                    Fader { visible: G.tab === "regions" || G.tab === "mesh" || G.tab === "pictures" || L.on; anchors.right: parent.right; width: 100; from: .1; to: 1; value: G.strength; say: "How clearly devices are drawn"; tip: say; onChanged: v => G.setStrength(v) }
                 }
-            }
-            Item { width: 1; height: 8 }
-            Txt { visible: K.groups.length > 0; x: 8; text: "Groups"; size: 14; color: T.muted; height: 22 }
-            Repeater {
-                model: K.groups
-                Item {
-                    id: group
-                    required property var modelData
-                    width: all.width; height: 38
-                    Btn { x: 2; width: parent.width - 44; height: 34; size: 14; text: group.modelData.name; hint: "Choose this group"; checked: group.modelData.on; onClicked: K.select(group.modelData.ids, "only") }
-                    Btn { anchors.right: parent.right; anchors.rightMargin: 6; y: 2; width: 30; height: 30; flat: true; sign: "trash-2"; iconSize: 16; hint: "Delete the group " + group.modelData.name; onClicked: K.deleteGroup(group.modelData.name) }
+                Repeater {
+                    model: K.things.length
+                    Item {
+                        id: row
+                        required property int index
+                        property var thing: K.things[index] || thing
+                        width: all.width; height: Math.max(52, words.height + 14)
+                        activeFocusOnTab: true
+                        function choose(more) { G.setTab("layout"); K.select([thing.id], more ? "toggle" : "only") }
+                        Keys.forwardTo: root.picture; Keys.onReturnPressed: choose(false); Keys.onSpacePressed: choose(true)
+                        Accessible.role: Accessible.ListItem; Accessible.name: "In the list: " + thing.says; Accessible.focusable: true; Accessible.selected: thing.chosen; Accessible.onPressAction: choose(false)
+                        Rectangle { anchors.fill: parent; anchors.margins: 2; radius: 9; color: row.thing.chosen ? "#26ffdf9e" : over.hovered ? "#14ffffff" : "transparent"; border.width: row.activeFocus ? 2 : row.thing.chosen ? 1 : 0; border.color: row.activeFocus ? T.lamp : "#8cffdf9e" }
+                        HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
+                        TapHandler { acceptedModifiers: Qt.KeyboardModifierMask; onTapped: { row.forceActiveFocus(Qt.MouseFocusReason); row.choose((point.modifiers & (Qt.ShiftModifier | Qt.ControlModifier)) !== 0) } }
+                        Rectangle { x: 8; anchors.verticalCenter: parent.verticalCenter; width: 52; height: 36; radius: 6; color: "#07080a"; border.width: 1; border.color: "#24ffffff"; clip: true   // as it is lit now
+                            Portrait { anchors.fill: parent; number: row.thing.number || 0; aside: 6; glow: row.thing.on ? .5 : 0; most: .5
+                                lying: { const now = Y.now, how = row.thing.line.length ? Y.lying(row.thing.id) : {}; return how.thing ? how : null } } }
+                        Column { id: words; x: 70; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 70 - 38
+                            Txt { width: parent.width; text: row.thing.name; size: 15; strong: true; wrapMode: Text.Wrap; opacity: row.thing.on ? 1 : .55 }
+                            Txt { width: parent.width; size: 13; color: row.thing.placed ? T.muted : T.lamp; text: !row.thing.placed ? "New: place me" : row.thing.way === "screen" ? "Behind a monitor" : row.thing.way === "place" ? "At a ready-made place" : row.thing.where } }
+                        Solo { kind: "device"; which: row.thing.id; what: row.thing.name; offered: G.tab !== "layout" && (over.hovered || row.activeFocus) }
+                        Eye { visible: G.tab === "regions" || G.tab === "mesh"; readonly property string id: row.thing.id; what: row.thing.name; seen: G.hidden.indexOf(id) < 0; onClicked: G.toggle(id) }
+                        Btn { visible: G.tab === "layout"; anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter; width: 30; height: 30; flat: true; iconSize: 17; sign: "power"; opacity: row.thing.on ? 1 : .5
+                            hint: "Turn " + row.thing.name + (row.thing.on ? " off" : " on"); onClicked: { K.select([row.thing.id], "only"); K.setOn(!row.thing.on) } }
+                    }
                 }
+                Item { width: 1; height: 8 }
+                Txt { visible: K.groups.length > 0; x: 8; text: "Groups"; size: 14; color: T.muted; height: 22 }
+                Repeater {
+                    model: K.groups
+                    Item {
+                        id: group
+                        required property var modelData
+                        width: all.width; height: 38
+                        Btn { x: 2; width: parent.width - 44; height: 34; size: 14; text: group.modelData.name; hint: "Choose this group"; checked: group.modelData.on; onClicked: K.select(group.modelData.ids, "only") }
+                        Btn { anchors.right: parent.right; anchors.rightMargin: 6; y: 2; width: 30; height: 30; flat: true; sign: "trash-2"; iconSize: 16; hint: "Delete the group " + group.modelData.name; onClicked: K.deleteGroup(group.modelData.name) }
+                    }
+                }
+                Txt { width: parent.width; leftPadding: 8; topPadding: 6; size: 13; color: T.muted; wrapMode: Text.WordWrap; visible: K.things.length > 1; text: "Shift adds more to the choice. Several can be saved as a group." }
             }
-            Txt { width: parent.width; leftPadding: 8; topPadding: 6; size: 13; color: T.muted; wrapMode: Text.WordWrap; visible: K.things.length > 1; text: "Shift adds more to the choice. Several can be saved as a group." }
+            Column {
+                id: parts
+                y: root.zoned ? 0 : devices.height + 14; width: parent.width; spacing: 4
+                Item { width: parent.width; height: 34
+                    Txt { x: 8; height: 34; size: 14; color: T.muted; text: "Regions" + (G.list.length ? " (" + G.list.length + ")" : "") }
+                    Btn { anchors.right: parent.right; anchors.rightMargin: 6; width: 30; height: 30; flat: true; iconSize: 17; sign: "plus"; hint: "Add a region"; onClicked: G.add() } }
+                Zones { keys: root.keys }
+                Txt { visible: !G.list.length; x: 8; width: parent.width - 12; wrapMode: Text.WordWrap; size: 13; color: T.muted; text: "A region is a part of the desk with an effect of its own." }
+                Part { sign: "layout-grid"; text: "Mesh of " + G.mesh.text; more: G.mesh.says; eye: true; seen: G.mesh.shown; what: "the mesh"; hint: "How close its nodes are, and the resolution of the effects"; onPicked: G.setTab("mesh"); onLooked: { G.toggle("mesh"); if (G.tab === "layout") G.setTab("regions") } }
+            }
         }
     }
 }

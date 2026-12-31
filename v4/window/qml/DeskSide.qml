@@ -14,10 +14,10 @@ Item {
             id: chosen
             visible: root.some; width: area.width - 8; spacing: 9
             Item {
-                width: parent.width; height: 46
-                Name { visible: root.single; device: root.one; size: 19; width: parent.width - 36; height: 26 }
+                width: parent.width; height: title.height + 20
+                Name { id: title; visible: root.single; device: root.one; size: 19; wraps: true; width: parent.width - 36; height: Math.max(26, implicitHeight) }
                 Txt { visible: !root.single; text: root.one.title || ""; size: 19; strong: true; width: parent.width - 36; height: 26 }
-                Txt { y: 27; height: 18; size: 14; width: parent.width; color: root.one.state === "Lit" || root.one.state === "Connecting" || !root.single ? T.muted : T.warn; text: root.single ? [root.one.type, root.one.state].filter(v => v).join("  ·  ") : "Changes go to all of them" }
+                Txt { y: title.height + 1; height: 18; size: 14; width: parent.width; color: root.one.state === "Lit" || root.one.state === "Connecting" || !root.single ? T.muted : T.warn; text: root.single ? [root.one.type, root.one.state].filter(v => v).join("  ·  ") : "Changes go to all of them" }
                 Btn { anchors.right: parent.right; width: 30; height: 30; flat: true; sign: "x"; iconSize: 17; hint: "Choose nothing"; onClicked: K.select([], "only") }
             }
             Column {
@@ -30,11 +30,6 @@ Item {
                 Btn { text: root.one.on ? "On" : "Off"; size: 14; sign: "power"; checked: root.one.on === true; hint: "In this arrangement"; onClicked: K.setOn(!root.one.on) }
                 Btn { visible: root.single; text: "Effects"; size: 14; hint: "Open the page of this device"; onClicked: D.open(root.one.id) }
             }
-            Own { visible: root.single && (device.ownEffects || []).length > 0; width: parent.width; device: root.one }
-            StripStart { visible: root.single && root.one.kind === "strip"; width: parent.width }
-            StripWay { visible: root.single && root.one.kind === "strip" && Y.now.way === ""; width: parent.width }
-            Loader { active: Y.now.way === "segments"; visible: active; width: parent.width; sourceComponent: StripParts {} }
-            Head { text: "Light" }
             Row {
                 spacing: 8
                 Icon { name: "sun"; ink: T.muted; size: 17; anchors.verticalCenter: parent.verticalCenter }
@@ -47,6 +42,10 @@ Item {
             Row { spacing: 10
                 Swatch { color: root.one.color || "white"; say: "One color for the choice"; onPicked: (c, drag) => K.setColor(c, drag) }
                 Txt { height: 30; size: 14; color: T.muted; text: "One color over it" } }
+            Own { visible: root.single && (device.ownEffects || []).length > 0; width: parent.width; device: root.one }
+            StripStart { visible: root.single && root.one.kind === "strip"; width: parent.width }
+            StripWay { visible: root.single && root.one.kind === "strip" && Y.now.way === ""; width: parent.width }
+            Loader { active: Y.now.way === "segments"; visible: active; width: parent.width; sourceComponent: StripParts {} }
             Head { text: "Place" }
             Txt { visible: root.edged; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: (Y.now.way === "place" ? "It lies at a ready-made place." : "It lies along the edge.") + " Pull it away from there to lay it freely." }
             Field { visible: !root.edged; width: parent.width; label: "To the right"; value: (root.one.texts || {}).x || ""; unit: K.unit; onEntered: t => K.setNumber("x", t) }
