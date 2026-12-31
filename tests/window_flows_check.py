@@ -1011,7 +1011,7 @@ def measured():
 def shorter():
     w, *_ = wc.strip_window(None, "pieces")
     errors, table = [], part(w, "K")
-    sys.excepthook = lambda kind, error, trace: errors.append(repr(error))
+    sys.excepthook = lambda kind, error, trace: (errors.append(repr(error)), __import__("traceback").print_exception(kind, error, trace))
     w.spin(15, lambda: any("banlanx" in d.id for d in w.bridge.live_devices))
     id = next(d.id for d in w.bridge.live_devices if "banlanx" in d.id)
     many = lambda: len(w.bridge.devices[id].leds) if id in w.bridge.devices else 0
@@ -1044,7 +1044,7 @@ def empty():
     sys.path.insert(0, str(smoke.APP))
     from v4.devices import detect
     detect.search = lambda: []
-    sys.excepthook = lambda kind, error, trace: errors.append(repr(error))
+    sys.excepthook = lambda kind, error, trace: (errors.append(repr(error)), __import__("traceback").print_exception(kind, error, trace))
     w = wc.Window()
     w.spin(8, lambda: w.bridge.frame and w.bridge.scene_now)
     w.spin(2)
@@ -1058,7 +1058,7 @@ def empty():
             cut = [i.property("text") for i in wc.texts(w.view.contentItem()) if i.property("truncated")]
             inside = [text for text, _, rect, _ in w.controls() if text in ("Search again", "Add lights") and rect.y() > 130 and rect.bottom() < size[1]]
             first[page, size[0]] = sorted(inside) == ["Add lights", "Search again"] and not cut or (inside, cut)
-    check("first", set(first.values()) == {True}, f"{first}")
+    check("first", all(one is True for one in first.values()), f"{first}")
     w.view.resize(1440, 900)
     w.click("Room", seconds=1.2)
     in_room = [device.name for device in room.devices]

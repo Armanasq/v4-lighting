@@ -4480,7 +4480,8 @@ def studio():
     w.click("Change its effects", seconds=1)
     w.shot("studio")
     lost = [e["label"] for e in w.bridge.property("effects") if e["group"] == "More"]
-    tile = [face for text, role, _, face in w.controls() if text == "One color" and role == w.gui.QAccessible.Button][-1]
+    labels = [e["label"] for e in w.bridge.property("effects") if not e["reacts"]]
+    tile = [face for text, role, _, face in w.controls() if text == labels[0] and role == w.gui.QAccessible.Button][-1]  # the first, whichever group stands there
     tile.object().forceActiveFocus(w.core.Qt.TabFocusReason)
     seen = []
     for key in ("Right", "End", "Home", "Down", "Up", "S"):
@@ -4489,7 +4490,6 @@ def studio():
     w.key("Home")
     w.key("Tab")
     beyond = next((text for text, _, _, face in w.controls() if face.state().focused), "")
-    labels = [e["label"] for e in w.bridge.property("effects") if not e["reacts"]]
     check("arrows", not lost and seen[0] == labels[1] and seen[1] == labels[-1] and seen[2] == seen[4] == labels[0] and seen[3] not in labels[:2] and seen[5][0] == "S"
           and beyond.split(", ")[0] not in labels, f"{seen}, then Tab leaves for {beyond!r}; in no group: {lost}")
     first = both(True, True)

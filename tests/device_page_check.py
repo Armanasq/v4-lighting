@@ -420,6 +420,14 @@ def kept():
     for kind, names in OLD.items():
         names = set((COMMON + " | " + names).split(" | ")) - (set() if kind in ("keyboard", "laptop") else GONE)
         wrong.extend(f"{name!r} of {kind}" for name in sorted(names) if RENAMED.get(name, name) not in now[kind])
+    supply = bridge.lamps.known[STRIP]["supply"]  # the help for the watts of one metre is there at 12 V and 24 V. At 5 V the app counts the LEDs instead, on purpose
+    for volts in (12, 5):
+        supply["volts"] = volts
+        bridge.lamps.changed.emit()
+        opened("desk")
+        for more in ("Place and hardware", "Strip and supply", "Change"):
+            activate(more)
+        wrong += [] if (volts == 12) == any("the watts for one metre" in name for name, _ in controls()) else [f"the help for the watts at {volts} V"]
     check("kept", wrong, f"{sum(len(names.split(' | ')) for names in OLD.values())} controls in {len(OLD)} kinds")
 
 
@@ -558,7 +566,7 @@ COMMON = (  # of every kind
     "When it changes by itself | When you type | Wipe | With the desk | Zones")
 ANY = (  # of every strip
     "# V | All | Amperes of the supply in A | Any color | Around the desk | Behind a monitor | Blue on the selected lights | Brightness of SP#E | Change | "
-    "Cyan on the selected lights | Done | Follows the profile | Green on the selected lights | I don't know | It is in the shop's description# For # to # | "
+    "Cyan on the selected lights | Done | Follows the profile | Green on the selected lights | I don't know | "
     "Length of the strip in cm | Light off on the selected lights | Magenta on the selected lights | Mirrors | No | Orange on the selected lights | Own effect | "
     "Red on the selected lights | Rename SP#E | Same color | Take a strip off its reel before it is lit# | "
     "The app dims the strip to what you enter# That helps against a supply that is too small | Under it | Under its edge | What is known about SP#E | "

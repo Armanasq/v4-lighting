@@ -792,7 +792,7 @@ class Bridge(QObject):
         if job == "takeover":
             text = f"Another copy of V4 Lighting runs the lights, from {f['folder']}"
         button, about = OWN_JOBS.get(job) or (setup.about(job) if job else ("", ""))
-        short = "Bluetooth is off" if dark and not self.off else "No sound" if silent else "The screen can't be read" if f.get("screen") else ""  # where there is no room for all
+        short = "Bluetooth is off" if dark and not self.off else "No sound" if silent else "The screen can't be read" if f.get("screen") else "No lights found yet" if f["status"].startswith("No lights") else ""  # where there is no room for all
         return {"text": text, "good": bool(f["ready"] or self.off) and job not in OWN_JOBS and (self.off or not dark) and not f.get("screen"), "action": button,
                 "about": about, "brief": setup.BRIEF.get(job, ""), "short": short, "says": f["status"], "offer": job in setup.OFFERS, "busy": False,  # an offer: nothing is wrong, all lights go on
                 "dark": not lit or off}
