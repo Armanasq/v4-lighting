@@ -23,7 +23,7 @@ again     a song that was kept is shown again with the same areas (within 1 of 1
 Somewhere Else
 still     hands at work for 10 minutes, then none: from 1.55 s after the last key every light has the same bytes for a minute. A key now and then, each 5 s: never one other byte. The same for 10 minutes of typing if nobody
           tells how long the hands rest
-slow      no area changes faster than .003 a second in OKLab at the usual speed, and at the fastest setting by less than .005, the slowest hue that people were asked about, see elsewhere.py
+slow      no area changes faster than .003 a second in OKLab at the usual speed, and at the fastest setting by less than .005. Both limits are our own choice, see elsewhere.py: no person was asked
 arrive    after 15 minutes of work (within 5 %) it is the next place, to the byte; after five times that it is the first again
 apart     in no second do more than 60 % of the areas change by more than a third of the most
 caught    three looks up within 90 s: then 4 minutes of typing change nothing. In the next place there is one area more than usual that shines, and in the one after not

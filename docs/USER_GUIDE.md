@@ -396,7 +396,7 @@ as its own negative: from left to right as it went, brightest where it was loude
 - *Duration*: how long the picture stays. *Brightness at rest*: the low light before the music takes it.
 - *Keep the last songs* is off at first. When it is on, the last 24 are kept as rows of eleven colors on this computer, without title or time. Press one to see it again. **Forget them all** deletes them.
 
-**Somewhere Else** is a place: a glacier, a deep forest, a desert at night, the ocean floor or a city from the air. It moves only while you type or use the mouse, more slowly than people notice, and
+**Somewhere Else** is a place: a glacier, a deep forest, a desert at night, the ocean floor or a city from the air. It moves only while you type or use the mouse, so slowly that you should not notice, and
 stands quite still 1.5 seconds after your hands rest. After about 15 minutes of work you are in the next place.
 - Looking up often within a minute and a half makes it careful: it then stands for four minutes, and has a small surprise ready in the next place.
 - The app has no camera and can't know where you look. It only takes your hands as a sign. Somebody who watches the wall while you type could see it move. A desktop that does

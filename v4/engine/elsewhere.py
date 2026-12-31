@@ -1,15 +1,19 @@
-"""Somewhere Else: the room travels from place to place while you work, and nobody ever sees it move. See made.py.
+"""Somewhere Else: the room travels from place to place while you work, so slowly that it should not be seen to move. See made.py.
 
 It goes on only while keys or the pointer say that the eyes are busy on the screen, and stands within a picture once they rest for STILL seconds: then somebody may be looking up.
 Nothing else tells it. Whoever stops again and again to catch it (LOOKS times within HUNT seconds) finds it standing for WARY seconds, however much they type. And the next time
 that they look up someone has lit a small light there, which is gone again later.
 
-How slow is slow enough? SPEED is the most that a light changes in a second, as a distance in OKLab.
-- Of 198 people who were told to watch a large thing whose hue went 1.5 degrees a second, 78 % did not notice it (Frey and Whitney 2026, experiment 2). That is .005 to .018
-  a second for the hues that they used, and the fastest that this can be set to stays below the lowest.
-- Smooth changes of color go unseen all over a picture, abrupt ones do not (Goddard and Clifford 2013). So each area has a time of its own to change, and none ever jumps.
-- Light may fall by a fifth before people at work notice, at all speeds that were tried (Newsham and others, lighting of offices).
-Those people looked. Here the eyes are elsewhere as well. But where they are is a guess: who types blind and watches the wall for minutes can find out that it creeps.
+How slow is slow enough? SPEED is the most that a light changes in a second, as a distance in OKLab. It and the fastest that can be set, 1.5 times as much, are our own choice: nobody has
+tested this room. What is known of others:
+- 198 people were told to pay attention to a couch in a picture whose hue went 1.5 degrees a second, each for a time drawn by chance up to 40 s. 43 of them, 21.7 %, noticed it (Frey and Whitney
+  2026, "Slow change blindness from serial dependence", experiment 2, doi 10.1186/s12915-026-02700-w). By our own sum, from its hue, saturation and value, that is .0029 to .0059 a second,
+  .0044 on average: SPEED is at the lower end of it, 1.5 times SPEED in its middle. Their couch kept its saturation and value. Here light and dark change too.
+- Changes of color all over a still picture are hardest to detect if they are smooth, keep the same brightness and do not come together (Goddard and Clifford 2013, doi 10.1167/13.5.20,
+  only its abstract was read). So each area has a time of its own to change, and none ever jumps.
+- The light on a desk may change by about a fifth before people at office tasks notice, whether that takes no time or 16 s (Shikakura and others 2003, as told by Newsham and others 2006, "The
+  effect of ramps in temperature and electric light level on office occupants"). Nothing here is set by that: from place to place the light changes by much more.
+Here the eyes are on the screen, not on the wall. But where they are is a guess: who types blind and watches the wall for minutes can find out that it creeps.
 """
 import math
 import zlib
