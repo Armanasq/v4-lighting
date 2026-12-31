@@ -42,7 +42,7 @@ Item {
         visible: !root.ambient
         x: 24; y: 126; width: side.x - 58; spacing: 8
         Repeater {
-            model: root.shelf === "mine" ? P.sources.length ? [""].concat(P.sources) : [] : [""].concat(P.categories)
+            model: root.shelf === "mine" ? P.sources.length ? [""].concat(P.sources) : [] : [""].concat(P.categories.filter(c => c !== "Ambient"))   // which has a list of its own
             Btn {
                 required property string modelData
                 height: 32; size: 14; text: modelData || "All"
@@ -58,7 +58,8 @@ Item {
         id: grid
         readonly property int across: Math.max(2, Math.floor(width / 250))
         x: 24; y: ways.visible ? ways.y + ways.height + 14 : kinds.y + kinds.height + 14; width: side.x - 44; height: root.height - y - 20
-        clip: true; boundsBehavior: Flickable.StopAtBounds; cellWidth: Math.floor(width / across); cellHeight: cellWidth * .53 + (root.ambient ? 80 : 34)
+        clip: true; boundsBehavior: Flickable.StopAtBounds; cellWidth: Math.floor(width / across); cellHeight: Math.min(cellWidth * .53, (height - topMargin) / 2 - below) + below   // two whole rows, however many lines the kinds take
+        readonly property int below: root.ambient ? 80 : 34   // for the words
         model: root.shown.length; cacheBuffer: 0; topMargin: 4
         // Each picture of an ambient light takes a tenth of a second to make: one after the other, so that the window answers in between
         property int drawn: 0

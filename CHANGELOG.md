@@ -180,6 +180,7 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 
 ### Fixed
 
+- Profiles: in a small window only two of the ready-made ones were whole. Now two rows always are.
 - Many small pictures of effects were black: they came one after the other, and effects that begin dark, or wait for a key, showed nothing. Now each begins where there is something to see, with
   made-up keys on the device that you look at, and all are a little brighter. Your lights themselves are as before.
 - Desk: the button that removes a corner of a strip did nothing.
