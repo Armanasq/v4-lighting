@@ -14,14 +14,9 @@ Q.AbstractButton {
     implicitHeight: 36; implicitWidth: text ? row.implicitWidth + 28 : 36
     opacity: enabled ? 1 : .42
     focusPolicy: Qt.StrongFocus
-    function leave() {   // the keyboard goes on to the next. From what is hidden Qt first names what is around it, which can't have it
-        let next = root.nextItemInFocusChain()
-        for (let i = 0; i < 9 && next && !next.activeFocusOnTab; i++) next = next.nextItemInFocusChain()
-        if (next) next.forceActiveFocus(Qt.TabFocusReason)
-    }
+    function leave() { const next = root.nextItemInFocusChain(); if (next) next.forceActiveFocus(Qt.TabFocusReason) }   // the keyboard goes on to the next
     onActiveFocusChanged: if (!activeFocus && !enabled) Qt.callLater(leave)   // such as Undo, once nothing is left to undo
-    onVisibleChanged: if (activeFocus && !visible) Qt.callLater(hidden)   // such as Remove, whose place is taken by the question, or Cancel, which goes with its form: Qt leaves the keyboard on what is hidden
-    function hidden() { if (activeFocus && !visible) leave() }
+    onVisibleChanged: if (activeFocus && !visible && parent?.visible) Qt.callLater(leave)   // such as Remove, whose place is taken by the question
     Accessible.name: text || hint; Accessible.description: text ? hint : ""
     readonly property bool on: checked || primary
     readonly property color ink: on ? T.lampInk : T.text
