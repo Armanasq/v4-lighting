@@ -11,7 +11,7 @@ import math
 import numpy as np
 
 from . import made
-from .sea import clip, step
+from .made import clip, step
 
 OPENS, FLIES, ROLLS = 14., 8., 10.6     # seconds: until the day goes its own pace, until the flight reaches the night, and when the first morning begins to roll in
 SET, LOW = .91, .03                     # shares: of the time, when the sun is gone, and of its way, where it stands at the beginning, so that it is seen at once

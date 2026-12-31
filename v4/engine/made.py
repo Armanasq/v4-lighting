@@ -38,6 +38,16 @@ AS_SEEN = AS_SEEN / AS_SEEN.sum(axis=0).max()   # so that the brightest white is
 FEW = .008  # two of the 255 steps of an LED: with fewer it cannot make a color, and the last rest of a warm light would be a green one
 
 
+def clip(v, low, high):
+    return np.minimum(np.maximum(v, low), high)   # np.clip takes three times as long for so few
+
+
+def step(low, high, v):
+    v = min(max((v - low) / (high - low), 0.), 1.) if isinstance(v, float) else clip((v - low) / (high - low), 0, 1)
+    return v * v * (3 - 2 * v)
+
+
+
 def on_wall(light):
     """The amounts of light to send to a strip, 0 to 1, for (lights, 3) as a screen has them. What is too bright for it gets darker and keeps its color."""
     light = np.maximum(light @ AS_SEEN, 0)

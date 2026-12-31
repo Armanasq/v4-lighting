@@ -14,7 +14,7 @@ monitor, each with its light and with its place and hardware open; a controller 
             before, where this same part counted: another pattern 1, a ready set of colors 1, another color in the effect 2, speed 1, brightness 1, one plain color on all of it 1,
             a pattern from sound 2, a color on one piece 2, a profile of its own 1, a pattern for when nobody is there 2
   kept      every control that the page before had is still there by name, the renamed ones by their new name: see OLD and RENAMED
-  length    100 lights on 5 cm are 2000 on each metre, which nobody makes. The page says so where the length is typed and on its first view, names the unit, and offers 1.67 m, as
+  length    100 lights on 5 cm are 2000 on each metre, which nobody makes. The page says so where the length is typed and on its first view, names the unit, and offers 166.7 cm, as
             60 a metre are the most usual. One click takes it. With 187 cm, 53 a metre, nothing is said
   keyboard  Tab reaches every control of the page, in its light and in both halves of its place, and each has a name. In the picture the arrow keys choose one light after the other
   large     what the page is about is large: the frame round the lit strip takes at least a third of the page's middle in width and in height at 1440 x 900, along the desk and
@@ -440,7 +440,7 @@ def length():
     spin()
     first = said()
     shot("length-first")
-    if not first or "100 lights on 5 cm" not in first[0] or "1.67 m" not in first[0]:
+    if not first or "100 lights on 5 cm" not in first[0] or "166.7 cm" not in first[0]:
         wrong.append(f"the first view says {first}")
     try:
         activate("Place and hardware")
@@ -449,7 +449,7 @@ def length():
         shot("length-typed")
         if not any(0 <= note.y() - field.bottom() < 40 and abs(note.x() - field.x()) < 200 for note in notes):
             wrong.append(f"beside the field at {field} there is {notes}")
-        activate("Use 1.67 m")
+        activate("Use 166.7 cm")
         if abs(K.one["length"] - 1667) > 5 or said():
             wrong.append(f"after the click it is {K.one['length']} mm and says {said()}")
         K.setNumber("length", "187")

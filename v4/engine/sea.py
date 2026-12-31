@@ -16,6 +16,7 @@ import numpy as np
 
 from ..core import pictures
 from . import made
+from .made import clip, step
 
 CELL, STEP = 25., 1 / 60       # mm and seconds of the tank
 GAP = 70.                      # mm of it behind the desk, up to the wall
@@ -40,15 +41,6 @@ SKIES = {                      # light at the horizon, half the way up and at th
     "night": ((.012, .028, .075), (.008, .016, .055), (.004, .008, .035), (.80, .90, 1.), .55)}
 NOW, OWN = "As outside", ("rise", "day", "set", "night")
 HOURS = ((0, "night"), (5, "night"), (6.3, "rise"), (8.5, "day"), (16.2, "day"), (18.2, "set"), (19.6, "night"), (24, "night"))  # ponytail: the same all year. The sun of the place needs its latitude
-
-
-def clip(v, low, high):
-    return np.minimum(np.maximum(v, low), high)   # np.clip takes three times as long for so few
-
-
-def step(low, high, v):
-    v = min(max((v - low) / (high - low), 0.), 1.) if isinstance(v, float) else clip((v - low) / (high - low), 0, 1)
-    return v * v * (3 - 2 * v)
 
 
 def sky(which, hour):
