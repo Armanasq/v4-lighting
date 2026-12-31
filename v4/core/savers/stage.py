@@ -80,6 +80,8 @@ def of(data, devices, monitors=(), pictures=True):
     boards = sorted((one for one in lights if one[0].kind in ("keyboard", "keypad")), key=lambda one: -len(one[1]))
     keys = tuple(sorted({(round(x, 2), round(y, 2)) for (x, y, _) in boards[0][1]})) if boards else ()
     there = {NAMES[shines(device.kind, *point, depth)] for device, points in lights for point in points}
+    if not boards:
+        there.discard(NAMES[KEYS])      # a strip that lies on the desk shines there too, but nothing has keys to visit
     stands = ambient.placed(data, tuple(monitors), 0) if monitors else [(stand, n) for n, stand in enumerate(ambient.stands(data))]
     screens = tuple((round(s.x, 2), round(s.y, 2), round(s.z, 2), round(s.width, 2), round(s.height, 2), n) for s, n in stands)
     main = min(range(len(screens)), key=lambda i: (abs(screens[i][0]), i)) if screens else 0
