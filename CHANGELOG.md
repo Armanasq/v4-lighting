@@ -182,6 +182,8 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
   question when a button such as Remove makes place for one.
 - A color typed wrong, such as #12, is answered with how it is written.
 - The words about an effect are shown in full.
+- "Take from the window" ends when its page is left with the keyboard. The next click anywhere was taken for the color.
+- The button "Fewer palettes" has its arrow.
 - With nothing connected: "Add lights" has a button to search again, Calibration no longer says that there is nothing to do, and an empty list looks like one that can't be opened.
 - A strip whose length was typed far too short, such as 5 cm, counted as one that takes almost no current, so it was not dimmed to what its supply can
   give. Such a length no longer counts, and the page asks for it.
