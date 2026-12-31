@@ -3,7 +3,11 @@ import QtQuick
 Item {
     id: root
     clip: true
-    property int drawn: 0           // see SaverPage
+    // The shaders of the chosen one, one after the other, as those of the small pictures: see SaverPage
+    property int drawn: 0
+    readonly property string plays: X.all.saver
+    onPlaysChanged: drawn = 0
+    Timer { running: X.world !== null && root.drawn < 2; repeat: true; interval: 1; onTriggered: root.drawn++ }
     readonly property var desk: X.desk
     readonly property var screens: X.screens
     readonly property real flat: .42                // the desk is seen from its front edge, so it looks shallow

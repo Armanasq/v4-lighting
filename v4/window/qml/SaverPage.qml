@@ -8,7 +8,7 @@ Item {
     readonly property real side: Math.min(380, Math.max(330, width * .27))
     // Each picture has a shader of its own, and making one takes a moment: one after the other, so that the window answers in between
     property int drawn: 0
-    Timer { running: X.world !== null && root.drawn < shelf.count + 3; repeat: true; interval: 1; onTriggered: root.drawn++ }
+    Timer { running: X.world !== null && root.drawn < shelf.count; repeat: true; interval: 1; onTriggered: root.drawn++ }
     Component.onCompleted: X.open()
     Component.onDestruction: X.close()
 
@@ -22,7 +22,6 @@ Item {
 
     SaverRoom {
         id: room
-        drawn: root.drawn
         x: 24; y: 126; width: root.width - 48 - root.side - 20; height: root.height - y - 24 - shelf.height - words.height - 26
         Accessible.role: Accessible.Graphic; Accessible.name: "Preview of " + root.one.label + " in your place"
         Rectangle { anchors.fill: parent; color: "transparent"; border.width: 1; border.color: "#22ffffff" }
@@ -73,7 +72,7 @@ Item {
             background: Item {
                 Rectangle { id: glass; x: 4; y: 4; width: parent.width - 8; height: parent.height - 30; radius: 8; color: "#050608"; clip: true
                     SaverPicture {      // the middle of the picture, as high as there is room for
-                        anchors.fill: parent; visible: card.world !== null; world: root.drawn > card.index + 2 ? card.world : null
+                        anchors.fill: parent; visible: card.world !== null; world: root.drawn > card.index ? card.world : null
                         readonly property var at: X.screens[0] || [0, 0, 16, 9]
                         readonly property real high: Math.min(at[3], at[2] * height / width)
                         rect: Qt.vector4d(at[0], at[1] + (at[3] - high) / 2, at[2], high)
