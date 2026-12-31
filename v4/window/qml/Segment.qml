@@ -18,7 +18,7 @@ Rectangle {
                 id: one
                 required property var modelData
                 readonly property bool on: root.value === modelData.name
-                width: inner.implicitWidth + 2 * root.pad; height: root.height - 6
+                width: Math.max(inner.implicitWidth + 2 * root.pad, 24); height: root.height - 6
                 Accessible.role: Accessible.RadioButton; Accessible.name: modelData.label; Accessible.checked: on; Accessible.focusable: true
                 Accessible.onPressAction: root.picked(modelData.name)
                 activeFocusOnTab: true
