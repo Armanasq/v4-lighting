@@ -123,7 +123,7 @@ def main():
     profiles.take("Light Curtain")
     spin()
     mine = looks.find(bridge.store.data, "Light Curtain")
-    check("ready", not wrong and "Strips" in profiles.categories and mine and mine["layers"][0]["pattern"] == "line" and mine.get("whole_desk") is True, f"{len(ready)} profiles {wrong or ''}")
+    check("ready", not wrong and "Strips" in profiles.categories and mine and mine["layers"][0]["pattern"] == "line" and mine.get("whole_desk") is True and all(s.get("whole_desk") for s in ready), f"{len(ready)} profiles {wrong or ''}")
 
     bridge.show("Light Curtain")
     view.rootObject().setProperty("place", "studio")

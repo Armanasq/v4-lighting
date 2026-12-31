@@ -310,8 +310,8 @@ SAMPLES += [{"name": name, "category": "Strips", "about": about, "look": {"patte
     ("Break in 25 Minutes", "A full ring empties clockwise and turns from green to red. When the time is over it breathes for half a minute. To start it again, choose another profile and come back.",
      "timer", {"minutes": 25}),
 )]
-for sample in SAMPLES:  # a line goes through the whole place, so also over a strip that is on its own
-    if sample["category"] == "Strips" and sample["look"]["pattern"] in ("line", "turning", "level"):
+for sample in SAMPLES:  # made for strips, so also for one that is on its own
+    if sample["category"] == "Strips":
         sample["whole_desk"] = True
 SAMPLES.append({"name": "Word by Word", "category": "Strips", "whole_desk": True,
                 "about": "What you type becomes a wall of light: each key moves a block one notch down both sides, and when the ring is full the whole place glows up.",
