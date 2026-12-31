@@ -78,6 +78,8 @@ KNOWN = {
     "a form given up by keyboard": {"strips": 0, "actions": [["click", "Add lights"], ["click", "TP-Link Kasa"], ["keys", "Cancel", 0, ["Return"]], ["wait", 1], ["held"]]},
     # The same with a button that is only there as long as something is changed
     "a screen saver as it was, by keyboard": {"strips": 0, "size": [1440, 900], "actions": [["click", "Screen saver"], ["wait", 3], ["click", "Colors Emerald"], ["keys", "As it was", 0, ["Return"]], ["wait", 1], ["held"]]},
+    # The card grew, and what had the keyboard in it was pushed out of sight
+    "a profile of its own by keyboard": {"strips": 3, "added": 3, "size": [1440, 900], "actions": [["keys", "Window with the desk", 0, ["Return"]], ["wait", 1], ["held"]]},
     # The words about it were cut off, and nothing said the rest
     "a long description": {"strips": 0, "size": [1000, 1000], "actions": [["click", "Open Goliathus Extended Chroma"], ["click", "From the mouse"], ["click", "Embers"]]},
     # The button had a picture that was not there
