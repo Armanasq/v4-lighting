@@ -108,7 +108,8 @@ Item {
         onClicked: D.paint(shade, "")
         Keys.onReturnPressed: clicked()
         Keys.onEnterPressed: clicked()
-        background: Rectangle { radius: 14; color: dot.shade; border.width: dot.hovered || dot.visualFocus || root.page.paint === dot.shade ? 2 : 1; border.color: dot.hovered || dot.visualFocus || root.page.paint === dot.shade ? T.text : "#66ffffff" }
+        background: Rectangle { radius: 14; color: dot.shade; border.width: dot.hovered || root.page.paint === dot.shade ? 2 : 1; border.color: dot.hovered || root.page.paint === dot.shade ? T.text : "#66ffffff"
+            Rectangle { visible: dot.visualFocus; anchors.fill: parent; anchors.margins: -3; radius: 17; color: "transparent"; border.width: 2; border.color: T.lamp } }   // beside the white one of the chosen color
     }
     Rectangle { visible: !root.strip && !root.placing; x: tools.x - 14; y: tools.y - 8; width: tools.width + 28; height: tools.height + 16; radius: 14; color: "#e60d0f13"; border.width: 1; border.color: "#2bffffff" }
     Column {   // what can be done with the chosen lights
