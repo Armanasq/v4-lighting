@@ -9,7 +9,7 @@ Without an option, the window opens. Only one of these options can be given at a
 | Option | What it does |
 |---|---|
 | `--select NAME` | Show a profile, and start the service if it does not run. `NAME` is described below |
-| `--saver [NAME]` | Start the [screen saver](USER_GUIDE.md#screen-saver), the chosen one or one of `marble`, `fireflies`, `whale`, `train`, `snow`, `river`, `lighthouse`, `seed` and `own` |
+| `--saver [NAME]` | Start the [screen saver](USER_GUIDE.md#screen-saver), the chosen one or one of `marble`, `fireflies`, `whale`, `train`, `snow`, `river`, `lighthouse`, `seed`, `lanterns`, `dominoes` and `own` |
 | `--signal NAME VALUE` | Set a signal that effects can follow, for 10 seconds. See [below](#signals-and-colors-from-your-own-programs) |
 | `--sensors` | Print the temperatures and the speeds of fans and pumps, each with its name as a signal. Linux only. It only reads |
 | `--event NAME` | Say that something happened, for effects that change when a program says so. See [below](#signals-and-colors-from-your-own-programs) |
