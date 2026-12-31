@@ -48,7 +48,12 @@ Scroll {
             Flow { width: parent.width; spacing: 6
                 Repeater { model: root.places.length
                     Btn { required property int index; readonly property var place: root.places[index] || ({name: "", label: ""}); height: 32; size: 14; text: place.label; checked: root.one.lies === place.name
-                        Accessible.role: Accessible.RadioButton; Accessible.checked: checked; onClicked: A.tell("lies", place.name) } } }
+                        Accessible.role: Accessible.RadioButton; Accessible.checked: checked; onClicked: A.tell("lies", place.name) } }
+                Btn { height: 32; size: 14; flat: true; text: "More places"; hint: "Ceiling, wall, door, window, shelf, bed, stairs and more, and your own"; onClicked: choose.active = true } }
+            Loader { id: choose; active: false; visible: false; onLoaded: item.open(); sourceComponent: PlacePick { value: root.one.lies || ""; onPicked: key => A.tell("lies", key); onClosed: Qt.callLater(() => choose.active = false) } }
+            StripFront { visible: !!root.one.needs; placing: false; way: visible ? root.one.front : ({}); width: parent.width; height: 210 }
+            PlaceForm { visible: !!root.one.needs; topPadding: 10; width: parent.width; fields: root.one.fields || []; onAnswered: (key, text) => A.tell("at:" + key, text) }
+            Says { visible: !!root.one.note; size: 14; text: root.one.note || "" }
             Row2 { visible: root.one.behind === true; label: "Monitor"
                 Choice { x: 114; width: parent.width - x; say: "Monitor"; options: root.one.monitors || []; value: root.one.screen ? root.one.monitor : "Choose it, or enter its size"; onPicked: name => A.tell("monitor", name) } }
             Num { visible: root.one.behind === true; label: "Diagonal"; say: "Size of the monitor"; unit: "inches"; value: root.one.screen || ""; onEntered: t => A.tell("screen", t) }
@@ -56,7 +61,7 @@ Scroll {
                 Choice { x: 114; width: parent.width - x; say: "Starts at"; options: root.one.corners || []; value: root.one.corner || ""; onPicked: name => A.tell("corner", name) } }
             Row2 { visible: root.one.edge === true || root.one.behind === true; label: "Runs"
                 Segment { x: 114; pad: 11; value: root.one.clockwise || ""; options: [{name: "yes", label: "Clockwise"}, {name: "no", label: "The other way"}]; onPicked: name => A.tell("clockwise", name) } }
-            Says { size: 14; text: root.one.lies === "" ? "It shows its profile, but has no place yet. It can be put on the desk or in the room later." : root.one.lies === "free" ? "It is put on the desk as a straight line. Bend and move it there." : root.one.lies === "keep" ? "Its place and its shape stay." : root.one.lies === "?" ? "Choose one." : (root.one.behind ? "" : "Seen from above. ") + (root.one.way || "") + " It starts at the end where its controller is." }
+            Says { size: 14; text: root.one.lies === "" ? "It shows its profile, but has no place yet. It can be put on the desk or in the room later." : root.one.lies === "free" ? "It is put on the desk as a straight line. Bend and move it there." : root.one.lies === "keep" ? "Its place and its shape stay." : root.one.lies === "?" ? "Choose one." : root.one.needs ? root.one.needs : root.one.behind !== true && root.one.edge !== true ? "It lies as you saved that place." : (root.one.behind ? "" : "Seen from above. ") + (root.one.way || "") + " It starts at the end where its controller is." }
             Wall { visible: root.one.behind === true; width: parent.width; wall: ({away: root.one.wall, unit: root.one.unit, color: root.one.wallColor}); put: (key, text) => A.tell(key, text) }
             Canvas {   // which way it runs, from its first LED, the dot, along its first side, the arrow
                 id: picture

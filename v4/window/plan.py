@@ -13,11 +13,12 @@ from PySide6.QtGui import QGuiApplication
 from ..core import desk, looks, places, room, scene, segments
 from ..devices import power
 from ..engine import samples
+from . import placing
 from .desk import CORNERS, SIDES, measure, plain, read
 from .profiles import layers_of
 
-LIES = {**{key: places.NAMES[key] for key in ("screen", "faces", "under", "desk")}, "room": places.NAMES["walls"], "free": "Elsewhere", "": "Later", "keep": "As it lies now"}
-EDGES = {"faces": "under", "under": "under", "desk": "desk", "room": "room"}  # those of desk.EDGES
+LIES = {**{key: places.NAMES[key] for key in places.DESK}, "free": "Elsewhere", "": "Later", "keep": "As it lies now"}
+EDGES = {"faces": "under", "under": "under", "desk": "desk"}  # those of desk.EDGES
 BEYOND = "Beyond the Screen"  # the ready-made profile that lights the wall behind a monitor
 INCHES = 10, 100  # across a monitor
 WAYS = "up", "to the right", "down", "to the left"  # from each of segments.CORNERS clockwise, as seen from the front
@@ -77,6 +78,7 @@ class Plan:
         self.chipset, self.order = one.get("chipset"), one.get("order") or "RGB"
         self.tested, self.seen = self.order, ""  # the order of colors that the last test had, and what was seen then
         self.lies, self.corner, self.clockwise = None if new and not entry else "keep" if entry else "", desk.CORNERS[0], True
+        self.place = {}  # a ready-made one, see placing.py: what was said about it
         self.behind, self.guessed = {}, False  # of the monitor, as desk.behind_screen() takes it; and whether the length is only once around that
         self.wall, self.wall_color = segments.WALL, segments.WHITE
         if screen := (entry or {}).get("screen"):
@@ -133,8 +135,17 @@ class Plan:
         elif key == "lies" and text in LIES:
             if (text == "screen") != (self.lies == "screen"):
                 self.corner, self.clockwise = ("bottom right", False) if text == "screen" else (desk.CORNERS[0], True)
-            self.lies = text
+            self.lies, self.place = text, {}
             self._around()
+        elif key == "lies" and text != self.lies and (text in places.KINDS or text in self._own()):
+            self.lies, self.place = text, placing.fresh(self.bridge.store.data, text) if text in places.KINDS else {}
+            self._around()
+        elif key.startswith("at:") and self.place:
+            if not (found := placing.told(self.bridge.store.data, self.place, key.removeprefix("at:"), text, unit)):
+                raise ValueError("Enter a number")
+            self.place = found[0]
+            if found[1]:
+                raise ValueError(found[1])
         elif key == "corner" and text.lower() in self.corners():
             self.corner = self.corners()[text.lower()]
         elif key == "clockwise":
@@ -143,6 +154,10 @@ class Plan:
     def corners(self):
         """{as it is shown, in small letters: as it is saved}."""
         return {corner: corner for corner in segments.CORNERS} if self.lies == "screen" else {label.lower(): name for name, label in CORNERS.items()}
+
+    def _own(self):
+        """{its card: how a strip lies there} of the places that the user made."""
+        return {placing.OWN + name: way for name, way in self.bridge.store.data.get("places", {}).items()}
 
     def _around(self):
         """Nobody has to type a length behind a monitor: it is once around it, until its user corrects that or the number of LEDs."""
@@ -219,7 +234,9 @@ class Plan:
                 desk.set_length(now, device, entry, self.length)
         elif self.lies == "screen":
             self._lay_behind(now, device, entry, old or {})
-        elif self.lies != "free":
+        elif self.lies in self._own():
+            desk.take_place(now, device, entry, self._own()[self.lies])
+        elif self.lies in EDGES:
             desk.lay(now, device, entry, {"edge": EDGES[self.lies], "clockwise": self.clockwise, "start": [self.corner, 0], **({"faces": ["back"]} if self.lies == "faces" else {})})
         return device, entry
 
@@ -255,6 +272,10 @@ class Plan:
             if laid := self.laid(now):
                 at = next((at for at, e in enumerate(now["devices"]) if e["id"] == self.id), len(now["devices"]))
                 now["devices"][at:at + 1] = [laid[1]]
+                if self.lies != "keep":
+                    room.release(data, self.id)
+                if self.place:
+                    room.lay(data, laid[1], self.place)
         tried = copy.deepcopy(self.bridge.store.data)
         change(tried)
         return tried == self.bridge.store.data or self.bridge._edit(f"Set up {self.name}", change)
@@ -270,9 +291,10 @@ class Plan:
         laid, edge, back = self.laid(now), self.lies in EDGES, self.lies == "screen"
         if laid and back:  # from the front
             line = [[x, -z] for x, _, z in segments.behind(laid[1]["screen"])["points"]]
-        elif laid:
+        elif laid and (edge or self.lies in ("free", "keep")):
             tips = desk.ends(now, *laid)
             line = [[at["x"], at["y"]] for at in (tips["start"], *desk.way(now, *laid), tips["end"])]
+        front = placing.seen(data, self.place, unit, self.length, round(self.lights())) if self.place else {}
         side = (segments if back else desk).CORNERS.index(self.corner)
         first = side if self.clockwise else side - 1  # the side along which it runs first
         wide, high = self.behind.get("size", (0, 0))
@@ -290,7 +312,10 @@ class Plan:
                 "orderSays": f"The controller says {told}" + (f", the data sheet of a {self.chipset} {chip[2]}. What you see decides." if chip and chip[2] else ".") if told else "",
                 "feeds": {} if "supply" not in one["asks"] else {**{key: f"{self.supply[key]:g}" if key in self.supply else "" for key in power.ASKS},
                                                                  "plug": {True: "yes", False: "no"}.get(self.supply.get("plug"), ""), "length": self.length or 0, "strip": True, **self.bridge.follows(fed.tells() if fed else "", fed.odd if fed else (), self.supply)},
-                "lies": "?" if self.lies is None else self.lies, "places": [{"name": key, "label": label} for key, label in LIES.items() if key != "keep" or lying(data, self.id)],
+                "lies": "?" if self.lies is None else self.lies, "places": [{"name": key, "label": label} for key, label in LIES.items() if key != "keep" or lying(data, self.id)]
+                + ([{"name": self.lies, "label": places.NAMES.get(self.lies) or self.lies.removeprefix(placing.OWN)}] if self.lies and self.lies not in LIES else []),
+                "front": front, "fields": placing.fields(data, self.place, unit) if self.place else [], "note": placing.unsure(data, self.place) if self.place else "",
+                "needs": f"It needs {measure(front['long'], unit)} {unit} of strip. {placing.trouble(front['off'], lambda mm: f'{measure(mm, unit)} {unit}')}".strip() if front else "",
                 "edge": edge, "behind": back, "screen": plain(math.hypot(wide, high) / 25.4, 1) if wide else "", "guessed": self.guessed,
                 "monitors": [label for label, _ in monitors(data)], "monitor": next((label for label, one in monitors(data) if one == self.behind), "Another one"),
                 "wall": measure(self.wall, unit), "wallColor": f"#{self.wall_color:06X}",
@@ -299,4 +324,4 @@ class Plan:
                 "corner": next(label for label, name in self.corners().items() if name == self.corner).capitalize(), "corners": [label.capitalize() for label in self.corners()], "clockwise": "yes" if self.clockwise else "no",
                 "way": f"It runs along {SIDES[first]} first." if edge else f"Seen from the front it runs {WAYS[side if self.clockwise else (side + 1) % 4]} first." if back else "",
                 "line": line, "desk": [now["width"], now["depth"]],
-                "box": [*desk.walls_of(now)] if self.lies == "room" else [-wide / 2, -up - high, wide / 2, -up] if back else [-now["width"] / 2, middle, now["width"] / 2, -middle]}
+                "box": [-wide / 2, -up - high, wide / 2, -up] if back else [-now["width"] / 2, middle, now["width"] / 2, -middle]}

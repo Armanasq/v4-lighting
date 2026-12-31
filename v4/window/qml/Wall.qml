@@ -7,7 +7,7 @@ Column {
     spacing: 8
     Field { width: parent.width; labelWidth: 114; label: "To the wall"; say: "Distance to the wall"; unit: root.wall.unit || ""; value: root.wall.away || ""; typed: true; onEntered: t => root.put("wall", t, "") }
     Txt { width: parent.width; wrapMode: Text.WordWrap; size: 13; color: T.muted; Accessible.role: Accessible.StaticText; Accessible.name: text
-        text: "Measured from the strip to the wall. The effect of the screen needs this and the color of the wall to look right on it." }
+        text: "Measured from the strip to the wall. Up to 80 mm it changes nothing; farther away the light gets a little softer. The color of the wall matters more: the lights make up for it as far as they can." }
     Item { width: parent.width; height: 34
         Txt { height: 34; size: 14; color: T.muted; text: "Wall color" }
         Swatch { x: 114; y: 2; width: 48; say: "Wall color"; color: root.wall.color || "white"; onPicked: (c, drag) => root.put("wall_color", c, drag) } }

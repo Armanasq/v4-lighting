@@ -30,6 +30,9 @@ around from the bottom right corner, up first. The numbers are worked out by han
            One Undo takes it off the desk, and what the helper has saved stays
   arrow    the picture of the way has an arrow in the middle of its first side: behind the monitor, from the bottom right and up first, that is on the right side, wider at its foot
            than at its tip, which points up. The other three sides have none
+  ready    any ready-made place can be chosen from its picture: a line on a wall from 500 mm left of the middle, 1200 high, to 500 right, 1800 high, is
+           sqrt(1000^2 + 600^2) = 1166.2 mm, so of 4350 mm 3183.8 are left. A height of 12000 becomes 10000 and is said. It is saved as that place, drawn, and one undo takes it back.
+           A place that its user saved can be chosen too, and lays the strip the same way
   beyond   once it is set up behind a monitor, a button puts "Beyond the Screen" on this strip and on no other light, as one step. Before the click nothing changed. After "Not now", for
            a strip elsewhere and for one that shows an effect of the screen already, nothing is offered
   under    "Under the desk, upright behind", the way of a real desk strip: the side behind is on the upright edge, its middle 5 mm outside of it, the other three sides below the desk, 35 mm
@@ -45,6 +48,7 @@ around from the bottom right corner, up first. The numbers are worked out by han
   serial   a strip on a serial port: described first, with nothing in looks.json; then its entry has the answers, and it lies where it was said to
   page     each control has a name for a screen reader, at 1440x900 and 820x520 nothing is wider than its place, and the last button can be reached
 """
+import copy
 import json
 import math
 import os
@@ -514,6 +518,54 @@ def order(id):
           f"seen {sees}, red goes out as {sent}, wrong {wrong}, {trouble!r}, messages {sorted(map(hex, {*SCREEN.sent}))}")
 
 
+def ready(id):
+    def press_(name):
+        face = next((face for face in faces() if face.text(QtGui.QAccessible.Name) == name), None)
+        if face:
+            face.actionInterface().doAction(QtGui.QAccessibleActionInterface.pressAction())
+            spin(.6)
+        return bool(face)
+    K, Y = (view.rootContext().contextProperty(name) for name in "KY")
+    before = copy.deepcopy(lying(id))
+    A.change(id)
+    spin(.5)
+    opened = press_("More places") and press_("A line on a wall")
+    lies = A.setup["lies"], [one["label"] for one in A.setup["places"]][-1]
+    tell(**{"at:from_z": "12000"})
+    high = bridge.message, [one["value"] for one in A.setup["fields"] if one["key"] == "from_z"]
+    tell(**{"at:from_x": "-500", "at:from_z": "1200", "at:to_x": "500", "at:to_z": "1800"})
+    needs = A.setup["needs"]
+    shot("ready")
+    view.resize(820, 520)
+    shot("ready-820")
+    view.resize(1440, 900)
+    names = [face.text(QtGui.QAccessible.Name) for face in faces()]
+    A.finish()
+    done()
+    laid = copy.deepcopy(lying(id))
+    A.change(id)
+    again = A.setup["lies"], len(A.setup["line"])
+    A.open("network")
+    K.select([id], "only")
+    kept = Y.keepPlace("Mine")
+    bridge.undo(), bridge.undo()
+    back = lying(id) == before
+    bridge.redo(), bridge.redo()
+    A.change(id)
+    tell(lies="desk")
+    tell(lies="own:Mine")
+    A.finish()
+    done()
+    own = lying(id)
+    for _ in range(3):
+        if lying(id) != before or data().get("places"):
+            bridge.undo()
+    way = desk.fits(laid)["way"]
+    check("ready", opened and lies == ("line", "A line on a wall") and "0 to 10000 mm" in high[0] and high[1] == ["10000"] and "1166.2 mm" in needs and "3183.8 mm longer" in needs and any("A line on a wall, 1166.2 mm" in name for name in names)
+          and laid["place"] == {"kind": "line", "from_x": -500, "from_z": 1200, "to_x": 500, "to_z": 1800} and laid["length"] == 4350 and abs(way - 1166.2) < .1 and again[0] == "keep" and kept and back and own == laid and lying(id) == before,
+          f"{opened}, {lies}, {high}, {needs!r}, {laid.get('place')}, way {way:.1f}, opened again {again}, undone {back}, own {own == laid}, at the end {lying(id) == before}")
+
+
 def two(id):
     """The strip around the desk on the first controller, with a supply of its own."""
     press(1)
@@ -529,7 +581,7 @@ def two(id):
     behind_, front = parts.get("back", [[0, 0]] * 2), max((point for points in parts.values() for point in points), key=lambda point: point[1])
     labels = {one["name"]: one["label"] for one in A.Plan(bridge, bridge.lamps.known[desk_id], False).shown("")["places"]}
     check("under", [*lies["run"]["faces"]] == ["back"] and {*parts} <= {"back", "under"} and all(abs(-point[1] - now()["depth"] / 2 - 5) < .1 for point in behind_) and abs(now()["depth"] / 2 - front[1] - 35) < .1 and not offered
-          and {key: labels[key] for key in ("screen", "faces", "under", "desk", "room")} == {**{key: places.NAMES[key] for key in ("screen", "faces", "under", "desk")}, "room": places.NAMES["walls"]}, f"{lies['run']}, {parts}, {labels}")
+          and {key: labels[key] for key in places.DESK} == {key: places.NAMES[key] for key in places.DESK}, f"{lies['run']}, {parts}, {labels}")
     A.change(id)
     tell(amps="2", plug="no")
     A.finish()
@@ -698,6 +750,7 @@ try:
     strip = first()
     beyond(strip)
     first_ = two(strip)
+    ready(first_)
     later(strip)
     earlier(strip, first_)
     wrong(strip)

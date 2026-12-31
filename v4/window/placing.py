@@ -119,6 +119,12 @@ def seen(data, place, unit, length=None, lights=0, tape=10.):
             "view": {"runs": runs, "first": -1, "seen": lights, "tape": tape}, "says": f"{kind.label}, {measure(long, unit)} {unit} in {len(parts)} {'part' if len(parts) == 1 else 'parts'}"}
 
 
+def unsure(data, place):
+    """What to say as long as nobody has said how large the room is, and the place is in it."""
+    return "" if room.now(data) or places.KINDS[place["kind"]].frame == "desk" else (
+        "Nobody has said yet how large your room is, so this is for a usual one. Type its size on the page Room, and the strip follows.")
+
+
 def trouble(off, say):
     """What to say if a strip is `off` mm shorter than its way, or longer if that is negative."""
     return "" if abs(off) < 1 else f"The strip is {say(off)} shorter than the way, so it ends that far before the end of it." if off > 0 else f"The strip is {say(-off)} longer than the way. The rest is at its end."

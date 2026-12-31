@@ -98,7 +98,7 @@ class Strips(QObject):
         found = placing.seen(self.table.data, place, self.table.unit, typed, len(device.leds), device.height)
         return {**found, "view": {**found["view"], "first": self.bridge.first[device.id]}, "fields": self.fields(place), "wayText": self._say(found["long"]),
                 "trouble": placing.trouble(found["off"], self._say) + ("" if found["long"] - desk.fits(entry)["way"] < 1 else " A part of this place is outside the room. The strip lies along the wall there."),
-                "note": "" if room.now(self.table.data) or "in" not in entry else "Nobody has said yet how large your room is, so this is for a usual one. Type its size on the page Room, and the strip follows."}
+                "note": placing.unsure(self.table.data, place)}
 
     def _lay(self, text, place):
         self._edit(text, lambda now, device, e: None, then=lambda data, entries: (room.release(data, self.which), room.lay(data, entries[0], place)))

@@ -116,7 +116,8 @@ A lamp is added with one click. A strip is set up first, and is not lit before y
 
 - **What the controller tells** stands there with its source. What it does not tell stays empty until you enter it. All of that stays on this
   computer: nothing in the controller is changed.
-- **Where it lies**: behind a monitor, under the desk and upright behind, under its edge, around it, around the room, elsewhere, or later. Choose the corner where it
+- **Where it lies**: behind a monitor, under the desk and upright behind, under its edge, around it, elsewhere, or later. **More places** has the ceiling, a wall,
+  a door, a shelf and all others with their pictures, and your own. Choose the corner where it
   starts and which way it runs. Behind a monitor you also say how far the wall is from the strip, and its color. Both can be changed later on
   the page of the strip.
 - **The strip**: its length, the LED chip and how many LEDs it has. Behind a monitor the length is worked out from the size of the monitor.
