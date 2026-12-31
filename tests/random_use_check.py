@@ -74,6 +74,10 @@ KNOWN = {
     "nothing connected": {"strips": 0, "without": [0, 1], "actions": [["click", "Add lights"], ["click", "Search again"], ["click", "All gear"], ["click", "Calibration"], ["says", "Nothing is due", False], ["says", "light looks late", False], ["says", "Copy all as text", False]]},
     # The button hid itself for the question, and Tab began at the top of the window again
     "a light removed by keyboard": {"strips": 2, "added": 2, "actions": [["click", "Add lights"], ["keys", "Remove Shelf", 0, ["Return"]], ["keys", "Keep it", 0, ["Return"]], ["keys", "Remove Shelf", 0, ["Return"]], ["keys", "Remove it", 0, ["Return"]], ["wait", 3], ["held"]]},
+    # Cancel went away together with what it stood in, and kept the keyboard unseen
+    "a form given up by keyboard": {"strips": 0, "actions": [["click", "Add lights"], ["click", "TP-Link Kasa"], ["keys", "Cancel", 0, ["Return"]], ["wait", 1], ["held"]]},
+    # The same with a button that is only there as long as something is changed
+    "a screen saver as it was, by keyboard": {"strips": 0, "size": [1440, 900], "actions": [["click", "Screen saver"], ["wait", 3], ["click", "Colors Emerald"], ["keys", "As it was", 0, ["Return"]], ["wait", 1], ["held"]]},
     # The words about it were cut off, and nothing said the rest
     "a long description": {"strips": 0, "size": [1000, 1000], "actions": [["click", "Open Goliathus Extended Chroma"], ["click", "From the mouse"], ["click", "Embers"]]},
     # The button had a picture that was not there
@@ -667,7 +671,8 @@ class User:
                 bad.append(("whole", f"{text!r} is cut off"))
             if self.shut(item):
                 continue
-            if any(not p.isAncestorOf(item) and p.mapRectToScene(p.boundingRect()).toRect().intersects(rect) for p in self.popups(True)):  # a tip lies over it, and goes with Escape
+            over_ = [*self.popups(True), *(t.parentItem() for t in texts if t.property("text").startswith("Click the color to take."))]
+            if any(not p.isAncestorOf(item) and p.mapRectToScene(p.boundingRect()).toRect().intersects(rect) for p in over_):  # a tip or what says how to take a color lies over it, and goes with Escape
                 continue
             ratio = self.contrast(seen, item, rect)
             if ratio and ratio < 4.4:  # what fades, moves or was not drawn yet is looked at again
@@ -684,16 +689,19 @@ class User:
             w.view.rootObject().forceActiveFocus()  # one that was clicked has the keyboard already, without a sign of it
             if not face.object() or not face.object().isVisible():  # a name that is being typed: it is done then
                 continue
-            face.object().forceActiveFocus(w.core.Qt.TabFocusReason)
-            w.spin(.12)
-            with_, rect = self.picture(), next((self.left(face.object(), now) for *_, now, other in w.controls() if other.object() == face.object()), left)
-            w.view.rootObject().forceActiveFocus()
-            w.spin(.12)
-            without = self.picture()
-            if not face.object() or not face.object().isVisible():  # it went meanwhile
-                continue
-            x, y, right, bottom = max(0, rect.x() - 12), max(0, rect.y() - 12), rect.right() + 13, rect.bottom() + 13  # the ring may be around all of its row
-            if with_.shape == without.shape and (abs(with_[y:bottom, x:right].astype(int) - without[y:bottom, x:right]).max(2) > 40).sum() < 2 * min(24, rect.width()):
+            for pause in (.12, .6):  # where the picture moves and is drawn slowly, it is looked at again
+                if not face.object() or not face.object().isVisible():  # it went meanwhile
+                    break
+                face.object().forceActiveFocus(w.core.Qt.TabFocusReason)
+                w.spin(pause)
+                with_, rect = self.picture(), next((self.left(face.object(), now) for *_, now, other in w.controls() if other.object() == face.object()), left)
+                w.view.rootObject().forceActiveFocus()
+                w.spin(pause)
+                without = self.picture()
+                x, y, right, bottom = max(0, rect.x() - 12), max(0, rect.y() - 12), rect.right() + 13, rect.bottom() + 13  # the ring may be around all of its row
+                if with_.shape != without.shape or (abs(with_[y:bottom, x:right].astype(int) - without[y:bottom, x:right]).max(2) > 40).sum() >= 2 * min(24, rect.width()):
+                    break
+            else:
                 bad.append(("seen", f"{name!r} looks the same with the keyboard on it"))
             if held:
                 held.forceActiveFocus(w.core.Qt.TabFocusReason if ring else w.core.Qt.OtherFocusReason)
