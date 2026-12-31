@@ -6,6 +6,7 @@ presses. Everything that lights a device happens in the service.
 import copy
 import json
 import logging
+import re
 import sys
 import threading
 import time
@@ -28,9 +29,11 @@ OWN_JOBS = {  # what the window does itself, as (button, what will happen)
     "gg": ("Start SteelSeries GG", "Windows may ask for your permission."),
     "takeover": ("Use this one", "The other copy stops running the lights, and this one takes over."),
 }
+NUMBER = re.compile("[0-9a-f]{4}:[0-9a-f]{4}")  # of a USB or Bluetooth product, as the system lists them
 STARTING = 120  # seconds that the first start of a service may take, as it may have to build the engine
 ROWS = 160          # pictures that can be in view at once, the live one included
 AWAY = 10    # seconds until a device that is gone leaves the desk
+GONE = 2     # the same if it is one with a plug, and the system does not list it any more either
 SILENT = 5   # seconds without sound until the window says that this is why a light is dark
 PREVIEWS = .008  # seconds that all previews together may take for a picture
 VISIBLE, SHARE = .45, .11  # a small picture shows something if this share of its lights is at least this bright, see Arranged.show()
@@ -161,6 +164,7 @@ class Bridge(QObject):
             self.say("The saved settings were damaged, so the newest backup is used. The damaged file is kept as looks.broken.json."
                      if "restored from a copy" in self.store.problems else
                      "Some saved settings were invalid and were left out. The old file is looks.broken.json.")
+        self.lights, self.gone, self.told_gone = {}, set(), ("", {})  # {id: [name, backend, when it was last there]}, what was pulled, and what was said of it: {id: name}
         self.scene_now, self.live_devices = None, [scene.BLACKWIDOW_V4, scene.GOLIATHUS]  # until the service says
         self._scene()
         self.search()
@@ -179,8 +183,11 @@ class Bridge(QObject):
         self._finish_search()
         self._watch(now)
         self.lamps.poll()
+        self._pulled(now)
         message = self.rooms.read()
-        if message and message["devices"] != self.scene_now and not self._blinks(message["devices"], now):
+        if message and message["devices"] == self.scene_now:
+            self.away = 0  # all are back, and the next time counts from its own start
+        elif message and not self._blinks(message["devices"], now):
             self.scene_now, self.live_devices = message["devices"], [scene.device_from(d) for d in message["devices"]]
             self.lamps.ask(do="lights")
             self._scene()
@@ -219,9 +226,41 @@ class Bridge(QObject):
 
     def _blinks(self, devices, now):
         """Whether a device is only away for a moment, as while a light starts again with new settings. It stays chosen then."""
-        away = self.scene_now is not None and {d.id for d in self.there} - {d["id"] for d in devices}
+        away = {d.id for d in self.live_devices} & self.lights.keys() - {d["id"] for d in devices} - self.gone
         self.away = (self.away or now) if away else 0
         return away and now - self.away < AWAY
+
+    def _pulled(self, now):
+        """Say which devices were unplugged, wherever the user is, and close the page of one: it would show a dark device that nothing reaches.
+        It cannot be told from the scene: with the last device gone the service sends the two usual ones, and one of them may be the one that was pulled."""
+        if not self.frame or self.off or self.frame["asleep"]:  # then the service may hold none of them, whatever is plugged in
+            self.lights = {id: [*light[:2], now] for id, light in self.lights.items()}
+            return
+        there = self.frame["lights"]
+        for id, light in there.items():
+            self.lights[id] = [self.name(id), light.get("by"), now]
+        shown = self.told_gone[1] if self.note == self.told_gone[0] else {}
+        self.gone -= there.keys()
+        pulled = {}
+        for id, (name, by, seen) in list(self.lights.items()):
+            number = adding.number_of(id)
+            listed = sum(c.id == number for c in self.known) > sum(adding.number_of(one) == number for one in there)  # still plugged in, or not looked for yet
+            if id in there or now - seen < (GONE if NUMBER.fullmatch(number) and not listed else AWAY):
+                continue
+            del self.lights[id]
+            if by != "network" and not listed:  # a network light only goes when the user removes it
+                pulled[id] = name
+        self.gone |= pulled.keys()
+        told = {id: name for id, name in shown.items() if id in self.gone} | pulled  # those of one hub go one after the other, and come back so
+        if told == shown:
+            return
+        *others, last = told.values() or [""]
+        self.say(f"{', '.join(others)} and {last} are not connected any more" if others else f"{last} is not connected any more" if last else "")
+        self.told_gone = self.note, told
+        if self.device in self.gone:
+            self.open("")
+        self.gear.emit()
+        self.changed.emit()
 
     def _wake_service(self, now):
         # A service that fails every time is not started every few seconds for ever
@@ -310,7 +349,7 @@ class Bridge(QObject):
         if self.device not in known and not self._kept(self.device):
             self.device = ""
         if gone:  # its page closes, which must not come without a word
-            self.say(f"{gone} is not connected any more")
+            self.say(f"{gone} is not lit any more")  # it was not unplugged, or _pulled() would have closed the page
         self.gear.emit()
         self.changed.emit()
 
