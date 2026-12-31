@@ -26,9 +26,9 @@ HEARD = .013              # seconds from a drum to its count as measured by test
 LEARNS, FORGETS = .45, .6  # how much of a strike counts at once, and what is left of it after a bar without
 EXPECTED = .55            # this well known, a strike is foreseen
 APART = {"kick": .42, "snare": .42, "hat": .62}   # seconds at least from one light of a drum to the next: under 2.4 a second
-AHEAD = .03               # seconds that a strip is told earlier: on average half a picture of it passes until the next one, and a light that rises is noticed on the way up
+AHEAD = .042              # seconds that a strip is told earlier: on average half a picture of it passes until the next one, and a light that rises is noticed only when it is half up
 TOGETHER = .34            # and from one to the next of two drums that are at the same place
-RISES, FALLS = .035, {"kick": .24, "snare": .17, "hat": .13}
+RISES, FALLS = .035, {"kick": .20, "snare": .15, "hat": .13}
 OPENS = .10               # and until its body is as wide as it gets
 WIDE = {"kick": 190., "snare": 105.}   # mm to each side of its middle until half of the light is gone, at its largest
 SPARK, SPARKS = 26., .09  # the same of a spark of the hat, and the part of the keys that spark at once
@@ -107,7 +107,7 @@ class Pattern:
 
 def swells(after, falls):
     """How far a drum is out so many seconds after it was struck: at once, and back like a skin that is struck."""
-    return np.where(after < 0, 0., np.minimum(1, after / RISES) * np.exp(-np.maximum(after - RISES, 0) / falls))
+    return np.where(after < 0, 0., np.maximum(0, np.minimum(1, after / RISES) * np.exp(-np.maximum(after - RISES, 0) / falls) * 1.004 - .004))   # less than that is over
 
 
 class Show(made.Base):
@@ -143,8 +143,7 @@ class Show(made.Base):
                     self.late[d] = [*self.late[d][-3:], now]
             note = float(np.clip(np.nan_to_num(np.array(self.fresh.key[:BASS])).max(), 0, 1)) if self.fresh.level >= .01 else 0.
             self.held += (note - self.held) * (1 - math.exp(-passed / (COMES if note > self.held else GOES)))
-            if self.held < .003:
-                self.held = 0.
+            self.held = max(0., self.held - .12 * passed * (note < self.held))   # so that it really ends
         light, size = np.zeros((len(self.x), 3)), self.values["scale"] / 100
         sure = float(np.clip((self.pattern.trust - .35) / .2, 0, 1))
         beats, pace = self.pattern.beats, self.pattern.tempo / 60
@@ -179,7 +178,7 @@ class Show(made.Base):
         on = np.concatenate([wall, ring]) if d == "kick" else wall
         if level > .004:
             body = level * np.exp(-(np.hypot(self.x[on] - x, np.maximum(self.z[on], 0)) / wide) ** 2 * math.log(2))
-            hot = (level * body) ** 3
+            hot = (level * body) ** 2
             light[on] += color * body[:, None] + hot[:, None] * (1 - color) * .5   # struck hard its middle is nearly white
         if d == "snare" and len(ring):       # up its side of the ring and over the corner
             mine = ring[self.x[ring] * side > .3 * self.side]
