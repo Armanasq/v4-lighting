@@ -14,7 +14,7 @@ from base64 import b64decode
 import numpy as np
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
-from ..core import desk, furniture, looks, room
+from ..core import desk, furniture, looks, room, segments
 from ..engine.room_light import RoomLight
 from . import mesh, wishes
 from .bridge import hexed
@@ -594,7 +594,8 @@ class Room(QObject):
         if kind == "desk" and axis < 2:
             return (desk.WIDTHS, desk.DEPTHS)[axis]
         usual = furniture.KINDS[kind].size[axis]
-        return usual / 10, max(usual, min(10 * usual, self.now["height"] if axis == 2 else max(self.now["width"], self.now["depth"])))
+        least = max(usual / 10, segments.SCREENS[0]) if kind in room.SCREENS and axis != 1 else usual / 10  # what a strip on its back needs
+        return least, max(usual, min(10 * usual, self.now["height"] if axis == 2 else max(self.now["width"], self.now["depth"])))
 
     def _resize(self, axis, long, drag=None, start=None, was=None):
         limits = self._limits(axis)
