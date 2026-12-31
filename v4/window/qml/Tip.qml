@@ -15,6 +15,8 @@ Item {
     onPressedChanged: if (pressed) spent = true
     onHoveredChanged: if (!hovered) spent = false
     onFocusedChanged: if (!focused) spent = false
+    readonly property bool held: bubble.active && focused && !hovered
+    onHeldChanged: if (held) window.tip = root; else if (window.tip === root) window.tip = null
     onWantedChanged: if (!wanted) { if (bubble.item) bubble.item.close(); bubble.active = false }   // closed first, or Qt gives the keyboard back to this control when the next list closes
     Timer { running: root.wanted && !bubble.active; interval: 500; onTriggered: bubble.active = true }
     Loader {
