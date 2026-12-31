@@ -250,8 +250,9 @@ Item {
         function room(at, by, low, high) { return by > .001 ? (high - at) / by : by < -.001 ? (low - at) / by : 1e6 }   // from here to the edge of the picture
         function free(to) { return thing ? Math.min(room(root.px(thing.x), to * across, within.x, within.x + within.width), room(root.py(thing.y), to * down, within.y, within.y + within.height)) : 0 }
         property int taken: 0   // where it was when it was taken: it must not change under the mouse
-        readonly property int facing: taken || (free(1) >= Math.min(far, 30) || free(1) >= free(-1) ? 1 : -1)   // above the device, or below it where there is no room
-        readonly property real up: Math.max(20, Math.min(far, free(facing)))
+        readonly property bool hollow: thing !== null && thing.line.length > 2   // a strip with corners: its lights lie around its middle, and the handle must not lie on them
+        readonly property int facing: taken || (free(1) >= (hollow ? far : Math.min(far, 30)) || free(1) >= free(-1) ? 1 : -1)   // above the device, or below it where there is no room
+        readonly property real up: Math.max(20, Math.min(far, hollow && free(facing) < far ? 40 : 1e6, free(facing)))
         readonly property alias pulling: grip.pressed
         readonly property string degrees: thing ? +thing.angle.toFixed(1) + "" : ""
         readonly property string help: !visible ? "" : grip.pressed || grip.containsMouse ? (K.snap ? "Turns in steps of 15°. Hold Alt for any angle" : "Turns by any angle. Hold Shift for steps of 15°") : activeFocus ? "Arrow keys turn it by 1°, with Shift by 15°" : ""
@@ -303,11 +304,14 @@ Item {
             id: tag
             required property int index
             property var thing: K.things[index] || thing
-            readonly property bool named: thing.chosen && K.ids.length === 1 && !marks.active || root.pointed === thing.id || root.held === thing.id
-            visible: (named || root.next === thing.id && !marks.active || !thing.on) && root.layout && hand.what !== "view"
+            readonly property string asked: root.pointed || root.held       // one name at a time, as they cover each other. That of a strip with marks would cover its corners
+            readonly property bool named: asked ? asked === thing.id && !(marks.active && thing.chosen) : thing.chosen && K.ids.length === 1 && !marks.active
+            visible: (named || root.next === thing.id && !asked && K.ids.length !== 1 || !thing.on) && root.layout && hand.what !== "view"
             width: inner.implicitWidth + 20; height: 28
             x: Math.max(root.stage.x + 6, Math.min(root.px(thing.x) - width / 2, root.stage.x + root.stage.width - width - 6))
-            y: Math.max(root.stage.y + 60, Math.min(root.py(thing.y + thing.down) + (turner.thing && turner.thing.id === thing.id && turner.down * turner.facing > .5 ? 46 : 9), root.height - 90)); z: named ? 1 : 0
+            readonly property real plain: Math.max(root.stage.y + 60, Math.min(root.py(thing.y + thing.down) + (turner.thing && turner.thing.id === thing.id && turner.down * turner.facing > .5 ? 46 : 9), root.height - 126))
+            readonly property bool hides: turner.thing !== null && turner.visible && turner.thing.id === thing.id && turner.x < x + width && turner.x + 26 > x && turner.y < plain + 28 && turner.y + 26 > plain   // the handle of what is out of the picture
+            y: !hides ? plain : turner.y + 60 < root.height - 98 ? turner.y + 34 : turner.y - 36; z: named ? 1 : 0
             Rectangle { anchors.fill: parent; radius: 8; color: "#f0101217"; border.width: 1; border.color: tag.thing.placed ? "#40ffffff" : T.lamp }
             Row {
                 id: inner
