@@ -59,7 +59,7 @@ class Savers(QObject):
     def __init__(self, bridge):
         super().__init__(bridge)
         self.bridge, self.row, self.picture, self.back, self.small, self.key, self.sleeps, self.asked = bridge, 0, None, None, {}, None, None, 0
-        self.scenery = []
+        self.scenery, self.gone = [], []
         bridge.changed.connect(self._look), bridge.gear.connect(self._look), bridge.ticked.connect(self._tick)
 
     data = property(lambda self: self.bridge.store.data)
@@ -174,7 +174,8 @@ class Savers(QObject):
         key = (name, repr(set_.get(name)), repr(self.data["desk"]), tuple(device.id for device in devices), self.bridge.version, repr(screens))
         if key == self.key:
             return
-        same, self.key = self.key and self.key[0] == name and self.key[2:] == key[2:], key
+        there = self.key and self.key[2:] == key[2:]
+        same, self.key = there and self.key[0] == name, key
         self.stage, self.devices = stages.of(self.data, devices, screens), devices
         self.points = [(device, points) for device, points in stages.points(self.data, devices)]
         kinds, spots = [d.kind for d, p in self.points for _ in p], [spot for _, p in self.points for spot in p]
@@ -184,7 +185,7 @@ class Savers(QObject):
         since = time.monotonic() - self.picture.began if same and self.picture else max(0., savers.SAVERS[shown["name"]].seen - 6)    # a color that is changed does not begin the world anew
         gone, self.picture = [self.picture, self.back], Showing({**shown, **savers.today(shown["name"])}, self.stage, time.monotonic() - since)
         self.back = Wall(self.lamps, self.stage)
-        if not same:
+        if not there:   # the small ones do not depend on which is chosen
             gone, self.small = [*gone, *self.small.values()], {}
         self.scenery = [{"number": n, "x": x, "y": y, "angle": place.angle} for n, (id, device) in enumerate(self.bridge.devices.items()) for d, place, x, y in self._flat() if d == id]
         self._show(gone)
@@ -230,11 +231,14 @@ class Savers(QObject):
         """One of the small pictures: a moment of it, that goes on while it is pointed at."""
         if not self.picture:
             return None
-        if name not in self.small:
-            shown = savers.show(name, self.data, SEED)
-            found = self.small[name] = Showing({**shown, **savers.today(name)}, self.stage, time.monotonic() - savers.SAVERS[name].seen)
+        set_ = repr(self.said["sets"].get(name))
+        found = self.small.get(name)
+        if not found or found.set != set_:
+            self.gone.append(found)     # until all pictures have taken the new one, see _show()
+            found = self.small[name] = Showing({**savers.show(name, self.data, SEED), **savers.today(name)}, self.stage, time.monotonic() - savers.SAVERS[name].seen)
+            found.set = set_
             found.tick()
-        return self.small[name]
+        return found
 
 
 def _time(seconds):
