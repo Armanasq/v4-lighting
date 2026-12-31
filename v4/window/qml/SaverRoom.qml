@@ -3,6 +3,7 @@ import QtQuick
 Item {
     id: root
     clip: true
+    property int drawn: 0           // see SaverPage
     readonly property var desk: X.desk
     readonly property var screens: X.screens
     readonly property real flat: .42                // the desk is seen from its front edge, so it looks shallow
@@ -11,7 +12,7 @@ Item {
     readonly property real mm: Math.min(width / (screens.reduce((most, s) => Math.max(most, 2 * Math.abs(s[0]), 2 * Math.abs(s[0] + s[2])), desk[0]) + 90), height / (above + below))
     readonly property real base: above * mm + (height - (above + below) * mm) / 2      // where the desk begins
     Rectangle { anchors.fill: parent; color: "#050608" }
-    SaverPicture { visible: X.wall !== null; anchors.fill: parent; world: X.wall; rect: Qt.vector4d(-root.width / 2 / root.mm, -(root.height - root.base) / root.mm, root.width / root.mm, root.height / root.mm) }
+    SaverPicture { visible: X.wall !== null; anchors.fill: parent; world: root.drawn > 1 ? X.wall : null; rect: Qt.vector4d(-root.width / 2 / root.mm, -(root.height - root.base) / root.mm, root.width / root.mm, root.height / root.mm) }
     Repeater {
         model: X.world ? root.screens.length : 0
         Item {
@@ -22,7 +23,7 @@ Item {
             Rectangle { x: parent.width / 2 - width / 2; y: parent.height; width: 26 * root.mm; height: monitor.at[1] * root.mm + 8; color: "#0b0c0f" }
             Rectangle { x: parent.width / 2 - width / 2; y: parent.height + monitor.at[1] * root.mm + 2; width: 210 * root.mm; height: 60 * root.mm * root.flat; radius: height / 2; color: "#0b0c0f" }
             Rectangle { anchors.fill: parent; anchors.margins: -Math.max(3, 8 * root.mm); radius: 4; color: "#0b0c0f"; border.width: 1; border.color: "#22ffffff" }
-            SaverPicture { anchors.fill: parent; visible: monitor.index === 0 || X.all.screens === "all"; world: X.world; rect: Qt.vector4d(...monitor.at) }
+            SaverPicture { anchors.fill: parent; visible: monitor.index === 0 || X.all.screens === "all"; world: root.drawn > 0 ? X.world : null; rect: Qt.vector4d(...monitor.at) }
         }
     }
     Repeater {
