@@ -764,7 +764,7 @@ class Desk(QObject):
 
     @Slot(int)
     def removeCorner(self, number):
-        self._reshape("Corner", lambda e: e["bends"].pop(number))
+        self._reshape("Corner", lambda e: e["bends"].__delitem__(number))  # nothing is given back: that would be a new start
 
     @Slot(int)
     def grabCorner(self, number):
