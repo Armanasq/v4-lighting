@@ -28,6 +28,7 @@ from .profiles import Profiles
 from .regions import Regions
 from .volumes import Volumes
 from .room import Room
+from .savers import Savers
 from .settings import Settings
 from .simulate import Simulation
 from .strips import Strips
@@ -90,6 +91,7 @@ def window(store=None, code=None):
     context.setContextProperty("J", Laying(bridge, desk, view))
     context.setContextProperty("Y", Strips(bridge, desk))
     context.setContextProperty("Q", Wonders(bridge))
+    context.setContextProperty("X", Savers(bridge))
     context.setContextProperty("family", FAMILY)
     view.setResizeMode(QQuickView.SizeRootObjectToView)
     view.setTitle("V4 Lighting")

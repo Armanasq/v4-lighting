@@ -3,7 +3,7 @@ Rectangle {
     id: window
     color: T.ground
     focus: true
-    property string place: "gear"      // where Escape leads from a device: gear, desk, room, calibration, cooling, profiles, studio, settings or adding
+    property string place: "gear"      // where Escape leads from a device: gear, desk, room, saver, calibration, cooling, profiles, studio, settings or adding
     property var before: ["gear", ""]  // where the settings were opened from: the page, and the device on it
     property string last              // the card that the keyboard opened a device from: it gets the keyboard back
     property string opener: "profiles"  // where the Studio was opened from
@@ -34,7 +34,7 @@ Rectangle {
         scale: Math.min(1, window.width / 1100, window.height / 700)
         transformOrigin: Item.TopLeft; width: window.width / scale; height: window.height / scale
     Textures { id: textures; around: !!D.page.id || window.place !== "room" }
-    Loader { anchors.fill: parent; anchors.topMargin: bar.notice; sourceComponent: D.page.id ? D.page.unlit ? kept : E.on ? keytest : device : place === "room" ? room : place === "desk" ? desk : place === "calibration" ? calibration : place === "profiles" ? profiles : place === "studio" ? studio : place === "settings" ? settings : place === "adding" ? adding : place === "cooling" ? cooling : gear }
+    Loader { anchors.fill: parent; anchors.topMargin: bar.notice; sourceComponent: D.page.id ? D.page.unlit ? kept : E.on ? keytest : device : place === "room" ? room : place === "desk" ? desk : place === "calibration" ? calibration : place === "profiles" ? profiles : place === "studio" ? studio : place === "settings" ? settings : place === "adding" ? adding : place === "cooling" ? cooling : place === "saver" ? saver : gear }
     Component { id: gear; GearPage {} }
     Component { id: desk; DeskPage {} }
     Component { id: calibration; CalibrationPage {} }
@@ -43,6 +43,7 @@ Rectangle {
     Component { id: settings; SettingsPage {} }
     Component { id: adding; AddPage {} }
     Component { id: cooling; CoolingPage {} }
+    Component { id: saver; SaverPage {} }
     Component { id: room; Loader { source: "RoomPage.qml" } }   // by name, as Qt Quick 3D may not be there
     Component { id: device; DevicePage {} }
     Component { id: keytest; KeyTestPage {} }
@@ -82,5 +83,5 @@ Rectangle {
         Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 66; width: words.implicitWidth + 28; height: 34; radius: 17; color: "#f0101217"; border.width: 1; border.color: T.lamp
             Txt { id: words; anchors.centerIn: parent; size: 14; text: "Click the color to take. By keyboard: arrows, then Enter. Escape stops" } }
     }
-    Shortcut { sequence: "Escape"; onActivated: if (taker.then) taker.then = null; else if (K.cancel() || J.cancel()); else if (E.on) E.close(); else if (tip && !M.session.id) tip.spent = true; else if (!D.page.id && window.place === "room") { if (!V.cancel() && !R.cancel()) R.select("") } else if (!D.page.id && window.place === "desk" && (G.cancel() || K.ids.length)) K.select([], "only"); else if (!D.page.id && window.place === "calibration") { if (M.session.id) M.stop(); else window.go("gear") } else if (!D.page.id && window.place === "settings") window.back(); else if (!D.page.id && (window.place === "profiles" || window.place === "adding" || window.place === "cooling")) window.go("gear"); else if (!D.page.id && window.place === "studio") window.go(window.opener); else D.open("") }
+    Shortcut { sequence: "Escape"; onActivated: if (taker.then) taker.then = null; else if (K.cancel() || J.cancel()); else if (E.on) E.close(); else if (tip && !M.session.id) tip.spent = true; else if (!D.page.id && window.place === "room") { if (!V.cancel() && !R.cancel()) R.select("") } else if (!D.page.id && window.place === "desk" && (G.cancel() || K.ids.length)) K.select([], "only"); else if (!D.page.id && window.place === "calibration") { if (M.session.id) M.stop(); else window.go("gear") } else if (!D.page.id && window.place === "settings") window.back(); else if (!D.page.id && (window.place === "profiles" || window.place === "adding" || window.place === "cooling" || window.place === "saver")) window.go("gear"); else if (!D.page.id && window.place === "studio") window.go(window.opener); else D.open("") }
 }

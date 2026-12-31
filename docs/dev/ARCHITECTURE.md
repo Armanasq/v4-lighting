@@ -11,6 +11,8 @@ v4/
                      keepsakes.py: the one private file of what the wonders remember
                      pictures.py: a picture on the desk, its file and what each light sees of it
                      kept.py: what two patterns remember of the days, off until chosen. sun.py: when and where the sun rises, without the network
+    savers/          the screen savers: one world in mm over keys, picture, wall and floor, a function of its seed and the time, so that the service and the picture need send each other nothing.
+                     stage.py: where everything is, and what a light sees. One module for each. __init__.py says how to add one
   engine/            settings + time + keys + sound -> colors for every light. inputs.py: keys and what the computer plays.
                      made.py: patterns that Python works out for the whole place: sea.py, drummer.py, unsent.py,
                      silence.py, elsewhere.py, sealed.py, being.py: the small being of light, dream.py: the desk dreams of the day
@@ -28,7 +30,9 @@ v4/
     network/         lights on the local network and over Bluetooth: one module per family
   service/           the background process. loop.py: what it does all the time, see Resting. sleep.py: the lights are given back before the computer sleeps
                      programs.py: the interface for other programs. diary.py: a row of 13 colors a minute, if the user chose that
+                     saving.py: when a screen saver comes, and that the lights show it. system/awake.py says what speaks against it
   window/            app.py: opens the window. bridge.py: the only part that knows the data, `D` in QML
+                     saver.py: the picture of a screen saver, a process of its own. showing.py: what its shader is told. savers.py: the page Screen saver, `X` in QML
                      testing.py: the key test, from the presses that this window gets
                      laying.py: the pictures on the desk, `W` in QML. decoding.py: reads a file that the user chose, in a process of its own
                      strips.py: where the chosen strip runs, `Y` in QML. placing.py: the ready-made places as cards and fields, also for a strip that is not there yet:
@@ -72,6 +76,7 @@ tests/
   being_check.py     the small being: leaps and ways by hand, what it notices, who it belongs to, and that it remembers only what it may
   dream_check.py     what is kept of a day and what the lights make of it at night: files, times, the sun, brightness and waking
   screen_check.py    light from the screen: from the pixels to a light, with colors worked out by hand, delay and cost. SCREEN.md says what was compared
+  saver_check.py     the screen savers: that a thing is at the key, the pixel and the piece of wall where it must be when it is seen there, when they come and what ends them, load, flashes, and the page
   focus_check.py     the profile Ambient Focus: where its sun is, how slowly it changes, the wave of a key by true distances, and that a film that fills the screen covers it
   kinds_check.py     the kinds of ambient light: how fast, how strong, how colorful, in which places, and how far one is from the next. KINDS.md says why
   kinds_window_check.py  their list on the page Profiles, from the first press to one of the user's own

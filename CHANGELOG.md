@@ -36,6 +36,13 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 - The profile "Ambient Focus" and the effect One Day: your working time is one day over the whole place. The sun rises at the left end of the desk, goes over the monitor, glitters on the keys, and
   turns green just before it sets at the right end. When the stars are out, the time is over. A film or game that fills the screen lights the wall and the room instead, and your keys send a soft wave
   up the wall.
+- Screen savers that play in the whole place at once, on a page of their own: what goes over your keys comes into the picture where it left them, and past the edge of the monitor its light goes on
+  over the wall, below the desk and back to the keys. A marble run, fireflies, a whale longer than your monitor, a night train that lives by the true hour, snow that slides off the monitor, a river
+  that runs upward, a lighthouse, a plant that comes back bigger each day, paper lanterns that leave the picture and stay on your wall until the room is full of them, dominoes that begin at the key you
+  pressed last, and one that you put together yourself. They come after a time without use that you set, from the page, the icon in the
+  notification area or Ctrl+Alt+Shift+9, and not over films, calls, games or anything that fills the screen. Any key or a move of the mouse ends them. They are not a lock. Off at first. They need X11 or
+  Windows, where they have not been tried on a real computer yet.
+- Ten ready-made profiles in which the lights play these alone, also while the monitor is off.
 - Effects and profiles can follow whether a window fills the screen, on X11 and Windows, where it has not been tried on a real computer yet.
 - Twelve effects made for light strips and light on a wall, in the group "Made for strips", and sixteen ready-made profiles in the group "Strips". A line moves through the room, upright,
   level or tilted, and all that it touches lights up at the same moment: both sides of a strip behind a monitor, the front and the back of the desk, and the keys between them. A line

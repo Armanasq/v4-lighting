@@ -13,6 +13,7 @@ The pictures show a made-up desk of six devices, lit by the app's own engine.
 - [Add lights](#add-lights)
 - [Desk](#desk)
 - [Room](#room)
+- [Screen saver](#screen-saver)
 - [Profiles](#profiles)
 - [Studio](#studio)
 - [Calibration](#calibration)
@@ -42,7 +43,7 @@ playing.
 
 It stays on every page:
 
-- **Gear**, **Desk** and **Room**, and a lamp that says whether the lights are on.
+- **Gear**, **Desk**, **Room** and **Screen saver** (**Saver** in a small window), and a lamp that says whether the lights are on.
 - The profile that shows now, with the previous and next one beside it, and a button for [all profiles](#profiles).
 - Undo and redo, the brightness of all lights, [Settings](#settings), and the switch for all lights.
 
@@ -223,6 +224,44 @@ on the desk opens the Desk page.
 | Delete, Ctrl+D | Remove, copy |
 
 Drag the empty room to look around; the right button shifts the view. The page needs Qt Quick 3D, and is left out where that is missing.
+
+## Screen saver
+
+One world lies over all your devices at their true places. Something moves in it: over the keys, through the picture on your monitor with every detail, and past its edge as a glow on the wall. Then it drops
+behind the desk, runs along the light on the floor and comes back up through the keys. Where nothing can show it, it goes on unseen for as long as the way is.
+
+The large picture shows the chosen one in your place, with your devices. **Try it now** plays it for real, until you press a key, click or move the mouse.
+
+| | |
+|---|---|
+| **The marble** | Rolls over the keys, runs through a machine on the monitor, is shot out over its edge and comes down on the wall |
+| **Fireflies** | Come out of a moonlit wood into your room, now and then fall into step, and one walks over your keys from where your hand lay last |
+| **The whale** | Is longer than your monitor. The rest of her glows on the wall, and she comes back under your keys |
+| **The night train** | Runs over your keys and through a city whose sky, moon, clock and windows are those of now. Below the desk the underground runs |
+| **Snow** | Heaps up on the lower edge of the monitor, slides off, melts on the wall and drips through your keys |
+| **The river that runs upward** | Falls up through the monitor. Its mist drifts over the wall, now and then with a rainbow |
+| **The lighthouse** | Its beam leaves the picture and goes round: over your wall, below the desk and through your keys |
+| **The seed** | Sprouts at the key that you pressed last, spreads its roots over the keys and blossoms on the wall. Each day on which it plays it comes back a little bigger, for 14 days |
+| **The lanterns** | Rise from a lake, float out over the edge and stay on your wall, one after the other, until the room is full. You set in how many minutes. The lake and your keys mirror them |
+| **Dominoes** | Your last key tips the first one. The fall runs over the keys, through the monitor and over the wall, and the last one is your key again |
+| **Your own** | You choose what moves, its way, its colors, its pace and how many there are |
+
+**Surprise me** takes another one each time. For each you can choose the colors, the pace and how much there is.
+
+- **Comes by itself** is off at first. Then it comes after so many minutes without a key or the mouse. It does not come while a program asks the system to stay awake, as films and calls do, while a window fills
+  the screen, or while a program uses the microphone. **Also on battery** is off at first, too.
+- If your system puts the screen off earlier than that, the page says so.
+- Any key, a click or a move of the mouse ends it at once. A mouse that only trembles does not. The key goes nowhere else, so it does not land in what you were writing. **Wake me softly** sends a wave of
+  light through the place first.
+- **It is not a lock.** Your system's own lock, screen off and sleep stay as they are and come first. **Lights go on when the screen goes off** lets the lights play alone then.
+- The lights are told each color as much earlier as they need to show it, so the picture and the wall move together. If your eye says otherwise, set **Lights early or late**.
+- With several monitors each is a window into the same world, or only the main one shows it.
+- With fewer devices less happens where nothing can show it. A laptop alone is enough.
+- The same as profiles, for the lights alone: **Profiles → Ready-made → Screen savers**.
+- A weak graphics chip draws the picture coarser on a large monitor, so that it still moves smoothly.
+
+It needs an X11 session or Windows. It has not been tried on [Wayland](FAQ.md#wayland), where the app knows how long nobody used the computer only on GNOME, and never that a window fills the screen.
+Your keys are never saved: The seed and Fireflies only know where the last one was, while an effect on your keyboard follows your keys, and forget it when the app ends.
 
 ## Profiles
 
@@ -563,7 +602,7 @@ exported file.
 ## The icon in the notification area
 
 While the service runs, it shows an icon, also with no window open. A click opens the window. Its menu opens the window, chooses a profile
-(favorites first), turns the lights off and on, and quits. It shows no messages. Switch it off in **Settings → General**.
+(favorites first), turns the lights off and on, starts the [screen saver](#screen-saver), and quits. It shows no messages. Switch it off in **Settings → General**.
 
 On Linux it needs a desktop that shows such icons: KDE does, and GNOME with the AppIndicator extension, which Ubuntu has switched on. The
 icon has not been tried on a real Linux desktop yet.
@@ -577,6 +616,7 @@ In every app (on Windows, or on GNOME after `--install`):
 | Ctrl+Alt+Shift+1 to 7 | Synced Rainbow, Per-Key Aurora, Ember, Ice Blue, Traveling Wave, Water Drop, Music Spectrum |
 | Ctrl+Alt+Shift+8 | MSI Aurora, where it is there (Windows) |
 | Ctrl+Menu | The next profile |
+| Ctrl+Alt+Shift+9 | The [screen saver](#screen-saver) |
 | Ctrl+Alt+Shift+0 | Lights off |
 
 In the window: Ctrl+Z and Ctrl+Y (or your system's keys) undo and redo, Ctrl+Up and Ctrl+Down change the brightness, Ctrl+comma opens the

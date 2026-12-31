@@ -13,7 +13,7 @@ Item {
     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: "#2effffff" }
     Row {
         x: 24; height: parent.height; spacing: 10
-        Segment { anchors.verticalCenter: parent.verticalCenter; height: 38; size: 15; value: D.page.id ? "" : window.place; options: [{name: "gear", label: "Gear"}, {name: "desk", label: "Desk"}].concat(R.able ? [{name: "room", label: "Room"}] : []); onPicked: n => window.go(n) }
+        Segment { anchors.verticalCenter: parent.verticalCenter; height: 38; size: 15; value: D.page.id ? "" : window.place; pad: root.width < 1300 ? 9 : 14; options: [{name: "gear", label: "Gear"}, {name: "desk", label: "Desk"}].concat(R.able ? [{name: "room", label: "Room"}] : [], [{name: "saver", label: root.width < 1300 ? "Saver" : "Screen saver"}]); onPicked: n => window.go(n) }
         Rectangle { id: lamp; Accessible.role: Accessible.StaticText; Accessible.name: D.status.text; width: 9; height: 9; radius: 5; anchors.verticalCenter: parent.verticalCenter; color: D.status.good ? D.status.busy || D.status.dark === true ? T.muted : T.lamp : T.warn
             HoverHandler { id: lampOver; margin: 10 }
             Tip { text: words.visible && !words.truncated && words.text === D.status.text ? "" : D.status.text; hovered: lampOver.hovered || wordsOver.hovered }
