@@ -71,7 +71,7 @@ KNOWN = {
     # The list of its profile said "Off", which is no profile, and one could not see which one it has
     "a profile of its own while the lights are off": {"strips": 0, "actions": [["click", "BlackWidow V4 with the desk"], ["click", "Turn the lights off"], ["click", "Open BlackWidow V4"], ["says", "Synced Rainbow (keyboard)", True]]},
     # "Search again", said the page, and had no such button. "Nothing to do", said a high empty panel beside an empty list
-    "nothing connected": {"strips": 0, "without": [0, 1], "actions": [["click", "Add lights"], ["click", "Search again"], ["click", "All gear"], ["click", "Calibration"], ["says", "Nothing is due", False], ["says", "light looks late", False]]},
+    "nothing connected": {"strips": 0, "without": [0, 1], "actions": [["click", "Add lights"], ["click", "Search again"], ["click", "All gear"], ["click", "Calibration"], ["says", "Nothing is due", False], ["says", "light looks late", False], ["says", "Copy all as text", False]]},
     # The button hid itself for the question, and Tab began at the top of the window again
     "a light removed by keyboard": {"strips": 2, "added": 2, "actions": [["click", "Add lights"], ["keys", "Remove Shelf", 0, ["Return"]], ["keys", "Keep it", 0, ["Return"]], ["keys", "Remove Shelf", 0, ["Return"]], ["keys", "Remove it", 0, ["Return"]], ["wait", 3], ["held"]]},
     # The words about it were cut off, and nothing said the rest

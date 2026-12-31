@@ -14,7 +14,7 @@ Item {
     Row {
         y: 76; anchors.right: parent.right; anchors.rightMargin: 24; spacing: 8
         Btn { visible: M.undoText !== "" && !M.session.id; sign: "undo-2"; text: "Take it back"; hint: M.undoText; onClicked: M.undo() }
-        Btn { sign: "copy"; text: "Copy all as text"; hint: "The names and what was measured, without serial numbers"; onClicked: M.copy() }
+        Btn { visible: M.groups.length > 0; sign: "copy"; text: "Copy all as text"; hint: "The names and what was measured, without serial numbers"; onClicked: M.copy() }
     }
     Scroll {
         x: 24; y: 128; width: root.width - (test.visible ? 64 + root.side : 48); height: root.height - y - 24; contentHeight: list.height
