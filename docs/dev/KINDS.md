@@ -17,7 +17,7 @@ Ambient Focus, in the list after Office, is made in `scenes.session()` and held 
 
 ## Measured
 
-Nearest to each other: Ambient Focus, in its first minutes, and Coding at Night .23, Relax and Party .28, Coding at Night and Cinema .28, Relax and Music and Picture .29. Light and speed behind the monitor, 1 for all a light can give:
+Nearest to each other: Relax and Party .28, Coding at Night and Cinema .28, Relax and Music and Picture .29, Reading and Office .32. Light and speed behind the monitor, 1 for all a light can give:
 
 | | Light for white | for black | A cut to black falls to a tenth in | A white flash of .1 s reaches | Moves with a pan (OKLab) |
 | --- | --- | --- | --- | --- | --- |
