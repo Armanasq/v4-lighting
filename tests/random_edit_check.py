@@ -14,12 +14,11 @@ What must always hold, written before the first run. Lengths, angles and places 
   quiet     nothing in the log, no complaint of QML, no exception
   saved     every number in looks.json is a number and within its limits, and what is there is shown within 1 m around the desk or the walls; an angle from 0 to below 360, a strip of 50 to 20000 mm, a device of 20 to
             3000, a monitor of 50 to 5000, corners in order and inside the strip. Reading the file again changes nothing in it and finds nothing wrong.
-            What a smaller room has left outside its walls is compared as it is shown, inside
   line      the lights of a strip lie on its line, as many as it has, in equal steps of length / number. The line is walked here from its corners: right for a positive number, left for a
             negative one, with the middle of the box around the tape at its place. Along an edge every point is 5 mm outside the desk, 35 inside or 5 inside the walls. Segments add up to the length, or
             the page says by how much they do not
   drawn     what the page draws of a strip is that line, and what it draws of a device is where it is saved, all within .1 mm
-  mouse     a drag moves only what was taken, by as much as the mouse in mm within half a pixel, or up to a wall; with Snap at most 7 pixels aside. The same for a corner and for an end: what was
+  mouse     a drag moves only what was taken, by as much as the mouse in mm within half a pixel, or up to a wall (along one that stands aslant it slides, and that is not measured); with Snap at most 7 pixels aside. The same for a corner and for an end: what was
             under the mouse stays under it. What nobody has placed yet ("New: place me") may get out of the way. A turn is the way that the mouse went around the middle, within .1 degrees or in steps of 15
   let go    after an action nothing is held: the mouse moves without its button and nothing changes. No other button and no key can leave something behind
   escape    Escape during a drag leaves all as it was before, whatever the mouse does afterwards
@@ -316,11 +315,6 @@ def saved():
         return ["the window has other data than the file"]
     wrong = [f"{where} is {value}" for where, value in numbers({"desk": file["desk"], "rooms": file["rooms"], "places": file.get("places", {})}) if not math.isfinite(value) or abs(value) > 2 ** 24]
     clean, problems = looks.clean(json.loads(json.dumps(file)), None)
-    for of in (file, clean):  # what a smaller room has left outside its walls is shown inside, and the file may still have the old place
-        for now in of["desk"]["arrangements"].values():
-            for e in now["devices"]:
-                if one := next((d for d in everything if d.id == e["id"]), None):
-                    e.update(desk.settle(now, desk.shaped(one, e), e["x"], e["y"], e["angle"]))
     if problems or state(clean) != state(file):
         wrong.append(f"read again it is something else: {problems or differs(state(file), state(clean))[:4]}")
     for name, one in file["desk"]["arrangements"].items():
@@ -621,7 +615,7 @@ class User:
         if page() is None:
             go("desk")
         if between in ("escape", "undo") and state() != before:
-            raise Breach("escape", f"after {between} the mouse still changed something: {last_step()}")
+            raise Breach("escape", f"after {between} the mouse still changed something: {last_step()}, {differs(before, state())[:4]}")
         done = steps()[0] - count[0]
         if between != "twice" and done != (state() != before):
             raise Breach("steps", f"one drag is {done} steps: {[json.loads(one)['text'] for one in bridge.store.steps['done'][-3:]]}")
@@ -640,15 +634,21 @@ class User:
         old, new = entries[id], entry(id)
         left, back, right, front = board().get("room") or [side * (board()[key] / 2 + 1000) for side in (-1, 1) for key in ("width", "depth")]
         if text.startswith("Move "):
-            at_wall = [False, False]
+            at_wall, turn = [False, False], board().get("turn", 0)
             for one in chosen:
                 x, y = self.reach(one)
                 e = entry(one)
+                if turn:  # along walls that stand aslant one direction becomes both, so only that it is there is asked
+                    a, b = turned(e["x"], e["y"], -turn)
+                    aside = max(x, y) * 1.42 + 1
+                    if a - aside < left or a + aside > right or b - aside < back or b + aside > front:
+                        at_wall = [True, True]
+                    continue
                 at_wall = [at_wall[0] or e["x"] - x < left + .1 or e["x"] + x > right - .1, at_wall[1] or e["y"] - y < back + .1 or e["y"] + y > front - .1]
             for one in chosen:
                 for axis, want, wall in (("x", dx, at_wall[0]), ("y", dy, at_wall[1])):
                     moved = entry(one)[axis] - entries[one][axis]
-                    if abs(moved - want) > slack + snap and not (wall and abs(moved) <= abs(want) + slack + snap):
+                    if abs(moved - want) > slack + snap and not (wall and (turn or abs(moved) <= abs(want) + slack + snap)):
                         raise Breach("mouse", f"{device(one).name} moved by {moved:.1f} mm in {axis} and the mouse by {want:.1f}")
         elif text.startswith(("Corner of", "Start of", "End of")) and "segments" not in old and (text.startswith("Corner") or "run" not in old):
             points = [p[:2] for p in lines(device(id), old)[0][0]]
@@ -657,7 +657,8 @@ class User:
             free = text.startswith("Corner") or len(points) == 2 or text.startswith("Start") and "laid" not in old
             wide = device(id).height * .71 + 1  # half of the strip itself, turned by any angle, all of which stays inside
             stopped = [any(p[i] < low + wide or p[i] > high - wide for p in now) for i, (low, high) in enumerate(((left, right), (back, front)))]
-            off = [0 if stopped[i] and abs(now[k][i] - points[k][i]) <= abs((dx, dy)[i]) + slack + snap else abs(now[k][i] - points[k][i] - (dx, dy)[i]) for i in (0, 1)]
+            aslant = board().get("turn", 0) and any(not (left + wide < a < right - wide and back + wide < b < front - wide) for a, b in (turned(*p, -board()["turn"]) for p in now))
+            off = [0 if aslant or stopped[i] and abs(now[k][i] - points[k][i]) <= abs((dx, dy)[i]) + slack + snap else abs(now[k][i] - points[k][i] - (dx, dy)[i]) for i in (0, 1)]
             if free and len(points) == len(now) and max(off) > slack + snap and max(math.dist(p, q) for p, q in zip(points, now)) > 0 and min(math.dist(p, q) for p, q in zip(now, now[1:])) > 2:
                 raise Breach("mouse", f"{text}, {[[round(at) for at in p] for p in now]}: it moved by {[round(now[k][i] - points[k][i], 1) for i in (0, 1)]} mm and the mouse by {dx:.1f}, {dy:.1f}")
 
@@ -674,9 +675,9 @@ class User:
     def do_frame(self, rng):
         a, b = self.anywhere(rng), self.anywhere(rng)
         self.say("pull a frame")
-        before = state()
         empty = not K.at(*mm(a), 8 / scale()) and not any(math.dist((a.x(), a.y()), (g.x(), g.y())) < 30 for _, g in self.grips())
         mouse(Event.MouseButtonPress, a)
+        before = state()  # the press ends typing, and the field that had the keyboard saves its text
         for i in range(1, 4):
             mouse(Event.MouseMove, a + (b - a) * i / 3)
             step()
@@ -941,7 +942,7 @@ class User:
             if view.rootObject().property("place") != "room":
                 go("room")
             if between == "escape" and state() != before:
-                raise Breach("escape", "after Escape the mouse still changed something in the room")
+                raise Breach("escape", f"after Escape the mouse still changed something in the room: {differs(before, state())[:4]}")
             if not between and steps()[0] - count[0] != (state() != before):
                 raise Breach("steps", f"one drag in the room is {steps()[0] - count[0]} steps: {[json.loads(one)['text'] for one in bridge.store.steps['done'][-3:]]}")
         elif what == "key":
@@ -1354,7 +1355,7 @@ def segments_and_length():
 def start_of_segments():
     """Three segments, 800 to the right, 800 toward the user and back, whose last corner is then brought 43 pixels to the left of where the first one starts: just where the word Start is 16 pixels
     beside its corner, half of 54 wide. It read "S#rt" there, with the last corner on it. Below there is room for it."""
-    lay(LONG.id, x=-400., y=-200., bends=[800., 1600.])
+    lay(LONG.id, x=400., y=-200., bends=[800., 1600.])
     K.select([LONG.id], "only")
     Y.toSegments()
     step()
@@ -1374,6 +1375,23 @@ def start_of_segments():
             plates.append(item.parentItem().mapRectToScene(QtCore.QRectF(0, 0, item.parentItem().width(), 26)))
     expect("the words Start in the picture", len(plates), 1)
     expect("that the last corner, 14 pixels wide, is free of it", plates[0].intersects(QtCore.QRectF(last.x() - 7, last.y() - 7, 14, 14)), False)
+
+
+def tab_while_pulling():
+    """A segment from (0, -600) to (800, -600) pulled by 100, 50, with Tab pressed on the way: it is from (100, -550) to (900, -550), in one step. Tab went on to its first corner, and that took over
+    what the mouse was pulling: it jumped to (100, 50), as if the way of the mouse was a place."""
+    lay(LONG.id, x=400., y=-200., bends=[800., 1600.])
+    K.select([LONG.id], "only")
+    Y.toSegments()
+    step()
+    ends = lambda: [(point["x"], point["y"]) for point in Y.property("now")["list"][0]["points"]]  # noqa: E731
+    (a, b), (c, d) = ends()
+    count = steps()[0]
+    pull(spot((a + c) / 2, (b + d) / 2), 100, 50, between=lambda: key(Qt.Key_Tab))
+    for (x, y), (was_x, was_y) in zip(ends(), ((a, b), (c, d))):
+        expect("a corner, across", x, was_x + 100.)
+        expect("a corner, toward the user", y, was_y + 50.)
+    expect("steps", steps()[0] - count, 1)
 
 
 def gone_in_the_room():
@@ -1482,6 +1500,22 @@ def low_monitor():
     expect("the monitor and the strip", (R.property("one")["size"][2], entry(SHORT.id)["screen"]["size"][1]), (50, 50))
 
 
+def smaller_room():
+    """A strip at the right wall, the room made 2.5 m wide, the keyboard moved, and all undone. The strip was left outside, 65 cm behind the wall. The next change put it at the wall without saying so,
+    and then Undo found another place than it knew: "There is nothing to go back to", and all steps were lost."""
+    K.setRoom(True)
+    lay(SHORT.id, x=1900., angle=90.)
+    before, count = state(), steps()[0]
+    go("room")
+    R.setNumber("width", "250")
+    lay(scene.BLACKWIDOW_V4.id, y=150.)
+    expect("the strip, at the wall", round(entry(SHORT.id, data())["x"]), 1250)
+    while steps()[0] > count and not bridge.message.startswith("There is nothing"):
+        bridge.undo()
+    expect("what is said", bridge.message.split(":")[0], "Undone")
+    expect("that all is as before", state() == before, True)
+
+
 def more_lights():
     """A strip that is made longer gets more lights, and the last frame of the service is still one with fewer: an error, and nothing in the window went on until the next frame."""
     live.publish({**live.read(), "stamp": time.monotonic(), "colors": {SHORT.id: b64encode(bytes(10 * 3)).decode()}})
@@ -1490,7 +1524,7 @@ def more_lights():
 
 
 KNOWN = (second_button, other_page, unplugged, keys_between, undo_between, escape_forgets, corner_beside, corner_too_far, corner_both_ways, corner_of_an_edge, slip, end_in_scale, corner_by_keys, corner_on_its_page, segments_and_length,
-         start_of_segments, gone_in_the_room, handle_in_the_room, handle_by_keys, dropped_beside, words_for_a_place, numbers_at_once, low_monitor, more_lights)
+         start_of_segments, tab_while_pulling, gone_in_the_room, handle_in_the_room, handle_by_keys, dropped_beside, words_for_a_place, numbers_at_once, low_monitor, smaller_room, more_lights)
 
 
 def known():
