@@ -200,7 +200,7 @@ if sys.platform == "win32":
         return found
     top, inside = lines(menu), lines(user.GetSubMenu(menu, 2))
     check("windows", [text for text, _ in top] == ["Open V4 Lighting", "", "Profile", "Turn the lights off", "Start the screen saver", "", "Quit V4 Lighting"]
-          and inside == [("Tom's_B\\W && co", False), ("", False), ("Red", True)] and sorted(commands.values()) == sorted(["open", "off", "quit", "show:Red", f"show:{ODD}"]),
+          and inside == [("Tom's_B\\W && co", False), ("", False), ("Red", True)] and sorted(commands.values()) == sorted(["open", "off", "saver", "quit", "show:Red", f"show:{ODD}"]),
           f"{inside}")
     user.DestroyMenu(menu)
 

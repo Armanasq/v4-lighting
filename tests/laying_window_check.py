@@ -95,6 +95,9 @@ def check(name, wrong, said=""):
     bad.extend([name] if wrong else [])
 
 
+FOCUS = QtGui.QAccessibleActionInterface.setFocusAction()     # "SetFocus" up to Qt 6.11, "Set Focus" after it
+
+
 def spin(seconds=.3):
     end = time.monotonic() + seconds
     while time.monotonic() < end:
@@ -174,7 +177,7 @@ def K_now():
 
 
 def write(field, text):
-    named(field).actionInterface().doAction("SetFocus")
+    named(field).actionInterface().doAction(FOCUS)
     for letter in text:
         test.keyClick(view, letter)
     key(Qt.Key_Return)
@@ -312,7 +315,7 @@ def facts():
         spin()
 
     def press(name):
-        named(name).actionInterface().doAction("SetFocus")
+        named(name).actionInterface().doAction(FOCUS)
         key(Qt.Key_Space)
         spin()
     bridge._edit("test", lambda data: data.update(places={}))
@@ -423,7 +426,7 @@ def window():
     calls += pages("segments")
     turn_to(DESK)
     first = [(p["on"], p["long"]) for p in parts()]
-    click("Segment 1, below", "SetFocus")
+    click("Segment 1, below", FOCUS)
     key(Qt.Key_Down)
     wrong += [] if [(p["on"], p["long"]) for p in parts()][:2] == [first[1], first[0]] and Y.property("now")["row"] == 1 else ["Down", parts()[:2]]
     key(Qt.Key_Up)

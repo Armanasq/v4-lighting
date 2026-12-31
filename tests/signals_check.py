@@ -190,7 +190,7 @@ def files():
     comes from no file, and damaged files give nothing instead of an error. Asked for 3 s the thread reads at most 7 times, and not once more when nobody wants it."""
     proc, system = linux()
     sensors.battery.SUPPLIES = system / "class/power_supply"
-    empty = sensors.read(sensors.Linux(), sensors.NAMES)
+    empty = {name: value for name, value in sensors.read(sensors.Linux(), sensors.NAMES).items() if name != "fullscreen"}     # that comes from the windows on the screen, where there is one
     put(proc / "meminfo", "MemTotal:       16000000 kB\nMemFree:         1000000 kB\nMemAvailable:    4000000 kB\n")
     chip = system / "class/hwmon/hwmon3"
     zone, supplies = system / "class/thermal/thermal_zone0", system / "class/power_supply"

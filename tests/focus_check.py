@@ -401,6 +401,9 @@ def cost():
 PARTS = {f.__name__: f for f in (sun, opening, light, calm, film, again, service, keys, window, cost)}
 if __name__ == "__main__":
     for part in sys.argv[1:] or PARTS:
-        PARTS[part]()
+        if part == "service" and sys.platform == "win32":
+            print("SKIP service: service_check.py is for Linux only")
+        else:
+            PARTS[part]()
     print("result:", "PASS" if results and all(results) else "FAIL")
     sys.exit(not (results and all(results)))

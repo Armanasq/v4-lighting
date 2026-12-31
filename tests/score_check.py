@@ -205,7 +205,7 @@ def run(name):
 
 if __name__ == "__main__":
     wanted = sys.argv[1:] or list(PARTS)
-    with multiprocessing.get_context("fork").Pool(4) as pool:
+    with multiprocessing.get_context("spawn").Pool(4) as pool:
         failed = sum(pool.map(run, [name for name in wanted if name != "cost"], chunksize=1), [])
     failed += run("cost") if "cost" in wanted else []   # alone, or the others count
     print("FAILED: " + ", ".join(failed) if failed else "all passed")

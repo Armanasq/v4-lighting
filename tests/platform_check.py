@@ -62,16 +62,26 @@ def layout():
 
 
 def sound():
-    playing, opened, closed = ["speakers"], [], []
+    playing, opened, closed, within, together, ended = ["speakers"], [], [], [], [], []
+
+    def slowly(act=lambda: None):
+        """One call into PortAudio. It ends the program if two threads are in there at once: so it did on Windows when one music profile followed another."""
+        within.append(1)
+        time.sleep(.02)
+        together.append(len(within))
+        within.pop()
+        return act()
 
     class Audio:
+        __init__ = lambda self: slowly()
         __enter__ = lambda self: self
-        __exit__ = lambda self, *_: None
+        __exit__ = lambda self, *_: self.terminate()
+        terminate = lambda self: slowly(lambda: ended.append(1))
         get_default_wasapi_loopback = lambda self: {"defaultSampleRate": 48000, "maxInputChannels": 2, "index": 1}
 
         def open(self, **_):
-            opened.append(playing[0])
-            return types.SimpleNamespace(is_active=lambda: True, close=lambda: closed.append(opened[-1]))
+            slowly(lambda: opened.append(playing[0]))
+            return types.SimpleNamespace(is_active=lambda: True, close=lambda: slowly(lambda: closed.append(opened[-1])))
 
     kept = inputs._default_output, sys.modules.get("pyaudiowpatch")
     inputs._default_output = lambda: playing[0]
@@ -91,6 +101,20 @@ def sound():
             if not still or thread.is_alive():
                 break
         check("sound", (turn, opened, closed) == (1, ["speakers", "headphones"], ["speakers", "headphones"]), f"opened on {opened}")
+        together.clear(), ended.clear()
+        stops, threads = [], []
+        for _ in range(8):      # as many music profiles, one after the other: each closes while the next one opens
+            one = inputs.Sound.__new__(inputs.Sound)
+            one.stop, one.fresh, one.chunks, one.gain, one.release = threading.Event(), threading.Event(), [], 0, .14
+            for stop in stops:
+                stop.set()
+            stops.append(one.stop), threads.append(threading.Thread(target=one._windows, daemon=True))
+            threads[-1].start()
+            time.sleep(.05)
+        stops[-1].set()
+        for thread in threads:
+            thread.join(5)
+        check("one by one", max(together) == 1 and len(ended) == 8, f"at most {max(together)} threads in PortAudio at once, ended {len(ended)} of 8 times")
     finally:
         inputs._default_output = kept[0]
         sys.modules.pop("pyaudiowpatch") if kept[1] is None else sys.modules.update(pyaudiowpatch=kept[1])

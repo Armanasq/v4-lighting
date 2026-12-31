@@ -7,8 +7,8 @@ segments (v4/core/desk.py, segments.py, room.py). No window, no device. About 10
 Pass criteria, written before the first run. Expected values are worked out by hand, never by the app. Within .02 mm where nothing else is said.
 The desk is 1200 x 600 with a top of 25 mm, 740 high in the room. The strip is 10 mm wide and 4350 long with 87 lights, so light i is 25 + 50 i mm
 from its start. z is measured from the top of the desk.
-  same      500 strips in one piece, with bends, set ends and what hangs, and 1000 along an edge, come out as before there were surfaces, to the last digit
-            (a digest that the code of commit 8afb2db gave)
+  same      500 strips in one piece, with bends, set ends and what hangs, and 1000 along an edge, come out as before there were surfaces, to a millionth
+            of a mm (a digest that the code of commit 8afb2db gave, rounded since 31 December 2026, as Windows has other last digits)
   desk      the user's desk: on the upright edge behind, below the desk on the other three sides. The line runs at y = -305 behind (5 outside), and 35 inside
             the others, x = 565, y = 265 and x = -565, so its sides are 1130, 570, 1130 and 570, 3400 around. Behind it is in the middle of the
             edge, z = -12.5, and shines back; below it hangs 20 under the top, z = -45, and shines down. Clockwise from the back left corner:
@@ -56,6 +56,7 @@ from its start. z is measured from the top of the desk.
             file with such a strip has version 2, which version 0.1.0 shows and refuses to save, and version 1 again without it
 """
 import copy
+import dataclasses
 import hashlib
 import json
 import math
@@ -70,7 +71,7 @@ from v4.core import convert, desk, looks, places, room, scene, segments, setting
 from v4.core.scene import Device, Led  # noqa: E402
 
 ONLY, bad = sys.argv[1:], []
-SAME = "eeb54a221e90e415"
+SAME = "93434b2aff6b4b28"
 
 
 def check(name, wrong, said=""):
@@ -109,6 +110,17 @@ def off(found, hand, by=.02):
     return {i: (tuple(round(v, 2) for v in found[i]), at) for i, at in hand.items() if any(abs(p - q) > by for p, q in zip(found[i], at))}
 
 
+def tidy(thing):
+    """Each number to a millionth of a mm: what comes after that is not the same in the C libraries of Linux and Windows."""
+    if isinstance(thing, float):
+        return round(thing, 6) + 0.
+    if dataclasses.is_dataclass(thing):
+        thing = dataclasses.asdict(thing)
+    if isinstance(thing, dict):
+        return {key: tidy(value) for key, value in thing.items()}
+    return type(thing)(map(tidy, thing)) if type(thing) in (list, tuple) else thing
+
+
 def same():
     dice, said = random.Random(5), hashlib.sha256()
     for _ in range(500):
@@ -120,7 +132,7 @@ def same():
         if dice.random() < .3:
             entry.update(laid=round(dice.uniform(100, 8000), 2), hangs=dice.random() < .5)
         device = Device("t:strip", "Strip", "strip", width, 10., 1, count, leds)
-        said.update(repr(desk.strip(device, entry)).encode())
+        said.update(repr(tidy(desk.strip(device, entry))).encode())
         now = {"width": round(dice.uniform(300, 5000), 2), "depth": round(dice.uniform(200, 3000), 2), "devices": []}
         for what in ("desk", "under"):
             laid = {"id": "t:strip", "on": True, "length": entry["length"], **desk.along(now, device, entry["length"], what)}
@@ -129,7 +141,7 @@ def same():
                 desk.set_end(now, device, laid, [dice.choice(desk.CORNERS), round(dice.uniform(-900, 900), 2)])
             if dice.random() < .5:
                 desk.turn_round(now, device, laid)
-            said.update(repr((laid, {k: v for k, v in desk.ends(now, device, laid).items() if k != "faces"}, desk.way(now, device, laid))).encode())
+            said.update(repr(tidy((laid, {k: v for k, v in desk.ends(now, device, laid).items() if k != "faces"}, desk.way(now, device, laid)))).encode())
     found = said.hexdigest()[:16]
     check("same", found if found != SAME else "", "1500 strips, " + found)
 

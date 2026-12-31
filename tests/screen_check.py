@@ -707,7 +707,9 @@ NEEDS = dict.fromkeys(("read", "gone", "delay", "cost"), ("Xvfb", "xrandr"))
 if __name__ == "__main__":
     for name in sys.argv[1:] or PARTS:
         missing = [tool for tool in NEEDS.get(name, ()) if not shutil.which(tool)]
-        if missing:
+        if name == "reads" and sys.platform == "win32":
+            print(f"SKIP  {name:<8} service_check.py is for Linux only", flush=True)
+        elif missing:
             print(f"SKIP  {name:<8} needs {', '.join(missing)}", flush=True)
         else:
             PARTS[name]()

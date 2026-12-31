@@ -202,6 +202,7 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 
 ### Fixed
 
+- Windows: changing from one profile that listens to music to another could close the app without a word.
 - Drums in the music around the monitor have the colors of the profile and are no longer pale. Sound Halo and Music in the Room look the same at 30 and at 60 pictures a second.
 - Light from the screen no longer goes out in dark scenes when *Brightness* is over 50 %: lights that were too dark for an LED were put out before they were made brighter. It also follows the picture closer,
   above all at a Speed of 100 %: by our measurements on three films the lights are off by about half as much as before, without the delay of the strip itself.

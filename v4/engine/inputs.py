@@ -172,6 +172,9 @@ def _default_output():
             ole.CoUninitialize()
 
 
+_portaudio = threading.Lock()     # for starting, opening, closing and ending: it must not be asked by two threads at once, and one Sound may still close while the next one opens
+
+
 class Sound:
     """Analyzes system playback. It never opens a microphone and never stores audio."""
     def __init__(self):
@@ -231,22 +234,28 @@ class Sound:
     def _windows(self):
         import pyaudiowpatch as pa
         playing = _default_output()  # before PortAudio looks, so that a change in between is not missed
-        with pa.PyAudio() as audio:
-            device = audio.get_default_wasapi_loopback()
-            rate, channels = int(device["defaultSampleRate"]), device["maxInputChannels"]
+        audio = stream = None
 
-            def callback(data, count, info, flags):
-                if data:
-                    self.chunks.append(data)
-                    self.fresh.set()
-                return None, pa.paContinue
-            stream = audio.open(format=pa.paFloat32, channels=channels, rate=rate, input=True,
-                                input_device_index=device["index"], frames_per_buffer=256,
-                                stream_callback=callback)
-            try:
-                self._analyze(rate, channels, stream.is_active, lambda: _default_output() != playing)
-            finally:
-                stream.close()
+        def callback(data, count, info, flags):
+            if data:
+                self.chunks.append(data)
+                self.fresh.set()
+            return None, pa.paContinue
+        try:
+            with _portaudio:
+                audio = pa.PyAudio()
+                device = audio.get_default_wasapi_loopback()
+                rate, channels = int(device["defaultSampleRate"]), device["maxInputChannels"]
+                stream = audio.open(format=pa.paFloat32, channels=channels, rate=rate, input=True,
+                                    input_device_index=device["index"], frames_per_buffer=256,
+                                    stream_callback=callback)
+            self._analyze(rate, channels, stream.is_active, lambda: _default_output() != playing)
+        finally:
+            with _portaudio:
+                if stream:
+                    stream.close()
+                if audio:
+                    audio.terminate()
 
     def _analyze(self, rate, channels, alive, moved=None):
         """Until the stream ends, or moved() says that the sound goes to another device now. It is asked once a second."""
