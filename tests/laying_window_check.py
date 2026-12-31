@@ -333,7 +333,7 @@ def window():
         (a, p), (b, q) = max(((one, two) for one in spots for two in spots), key=lambda pair: math.dist(pair[0][1], pair[1][1]))
         return math.dist((a.x(), a.y()), (b.x(), b.y())) / math.dist(p, q)
     a, scale = middle(name), pixels()
-    held = QPointF(a) - exact(name)  # the mouse is not on the very middle: the corner goes where the mouse is
+    held = QtCore.QPointF(a) - exact(name)  # the mouse is not on the very middle: the corner goes where the mouse is
     drag(a, a + QtCore.QPoint(-60, -40))
     after = parts()[1]["points"][1]
     wrong = [] if math.dist((after["x"], after["y"]), (corner["x"] + (held.x() - 60) / scale, corner["y"] + (held.y() - 40) / scale)) < .5 / scale and undone() == steps + 1 else [corner, after, scale, undone() - steps]
