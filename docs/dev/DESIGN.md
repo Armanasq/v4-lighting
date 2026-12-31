@@ -95,6 +95,12 @@ Its distance is typed, chosen from four usual ones, or follows from the number o
 - No text lies on the glow of the lights. Over it words have a dark plate (Plate.qml), so that 4.5 to 1 holds also while everything is white.
 - A small picture of an effect shows the device as it lies, also the frame of a strip.
 
+## Studio
+
+- The middle is the same picture of the setup as on the first page, as it is lit now. What the chosen effect is not on stands back, and a click on a device puts it there or takes it
+  away. The list below the layers says the same in words and works by keyboard.
+- At the left what the profile is made of, at the right how the chosen effect is set, below the picture what can be added. Small pictures have the shape of the device that shows them.
+
 ## Adding lights
 
 - Looking at a device sends it nothing. A driver that nobody has tried on a real device starts only with the switch "Try it", which says so first,

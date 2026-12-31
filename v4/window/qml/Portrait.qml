@@ -4,7 +4,7 @@ Item {
     id: root
     property int number: 0          // in D.shapes
     property var lying: null        // of a strip, see Y.lying(), or null for a plain bar
-    property int row: 0
+    property int row: glow > 0 ? 0 : -1
     property real glow: .95
     property real most: 2.4         // pixels per millimetre, so that a small thing stays small
     property real aside: 46         // free on each side, for its light

@@ -40,7 +40,7 @@ Item {
         width: root.close ? root.room : root.width; height: root.close ? root.clear + 8 : root.height
         DeviceView {   // the light of the device reaches the whole window, unless the page is close to its keys
             id: view
-            number: Math.max(0, root.page.number); glow: root.strip ? 0 : 1.5; mm: root.mm
+            number: Math.max(0, root.page.number); row: root.page.away ? -1 : 0; glow: root.strip || root.page.away ? 0 : 1.5; mm: root.mm
             x: root.close ? stage.width / 2 - (root.lit.x + root.lit.width / 2) * mm : root.mid - width / 2
             y: root.close ? stage.height / 2 - (root.lit.y + root.lit.height / 2) * mm : 122 + (root.clear - height) / 2
             Loader { active: !root.strip; anchors.fill: parent; sourceComponent: KeyArea {
@@ -94,7 +94,7 @@ Item {
         onActiveFocusChanged: if (activeFocus) last = root.page.whole ? -1 : (root.page.selection || [-1])[0]
     }
     Loader { id: map; active: root.strip; x: root.before + 1; y: 122; width: root.room - 2; height: (root.placing ? root.height - 58 : tools.y - 6) - y
-        sourceComponent: StripMap { which: root.page.id || ""; placing: root.placing; covered: root.page.whole ? [] : root.page.selection || [] } }
+        sourceComponent: StripMap { away: root.page.away === true; which: root.page.id || ""; placing: root.placing; covered: root.page.whole ? [] : root.page.selection || [] } }
     Rectangle { id: frame; visible: box.framing; color: "#26ffdf9e"; border.width: 1; border.color: T.lamp; parent: box }
     Shortcut { sequences: [StandardKey.SelectAll]; enabled: root.many && !root.placing; onActivated: D.selectGroup("all") }
     component Dot: C.AbstractButton {   // one ready color for the selected lights
@@ -183,10 +183,11 @@ Item {
         Item {   // before all else, as the strip stays dim or its picture is wrong until it is answered
             id: heed
             readonly property var doubt: (root.page.feeds || {}).doubt || ({})
-            readonly property string away: root.page.lit === true && !root.page.dark && !root.page.own && !["", "Lit", "Connecting"].includes(root.page.state) ? root.page.state : ""
+            readonly property string away: root.page.away ? root.page.state : ""
+            readonly property string power: away ? "" : root.page.power || ""
             readonly property string still: root.page.slow && root.page.state === "Lit" ? "One still picture, as " + root.page.because : ""
             readonly property string waits: root.page.state === "Lit" && root.page.waits || ""   // for sound
-            visible: !!away || !!still || !!waits || !!root.page.power || root.strip && !!doubt.text; width: 260; height: wrong.height + 24
+            visible: !!away || !!still || !!waits || !!power || root.strip && !!doubt.text; width: 260; height: wrong.height + 24
             Panel { anchors.fill: parent }
             Column {
                 id: wrong
@@ -195,8 +196,8 @@ Item {
                 Txt { visible: !!heed.waits; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: heed.waits; Accessible.role: Accessible.StaticText; Accessible.name: text }
                 Txt { visible: !!heed.still; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.warn; text: heed.still; Accessible.role: Accessible.StaticText; Accessible.name: text }
                 Btn { visible: !!heed.still && root.page.keeps === "unknown"; height: 32; size: 14; text: "Choose what it gets"; onClicked: root.placing = true }
-                Txt { visible: !!root.page.power; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.warn; text: root.page.power || ""; Accessible.role: Accessible.StaticText; Accessible.name: text }
-                Btn { visible: !!root.page.power; height: 32; size: 14; text: "Open its power supply"; onClicked: { root.facing = "strip"; root.placing = true } }
+                Txt { visible: !!heed.power; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.warn; text: heed.power; Accessible.role: Accessible.StaticText; Accessible.name: text }
+                Btn { visible: !!heed.power; height: 32; size: 14; text: "Open its power supply"; onClicked: { root.facing = "strip"; root.placing = true } }
                 Doubt { width: parent.width; doubt: heed.doubt; onUse: length => { K.select([root.page.id], "only"); K.setNumber("length", length) } }
             }
         }

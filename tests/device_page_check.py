@@ -20,8 +20,7 @@ monitor, each with its light and with its place and hardware open; a controller 
   large     what the page is about is large: the frame round the lit strip takes at least a third of the page's middle in width and in height at 1440 x 900, along the desk and
             behind a monitor. A laptop opened straight from the page of a strip is as large as one opened from the list of all devices
   sight     the parts "Base", "When you type" and "When idle", and the switch to what is set once, are in the window at both sizes for every kind of device without scrolling;
-            at 1440 x 900 speed and strength of the effect are too. (Before the page of a keyboard had a part for what is set once, "When idle" and
-            "Test the keys" of a laptop lay below the window at 820 x 520)
+            at 1440 x 900 speed and strength of the effect are too
   quick     a length typed while the page is open is in the picture within a second, half of the time (the median of 5; .14 s on a busy computer. Before the small pictures
             of the effects shared one answer of the desk it was 3.5 s)
   quiet     Qt and QML report nothing during all of this
@@ -340,7 +339,7 @@ def apart():
                 if part.width() < whole.width() - 1.5:
                     wrong.append(f"runs out at the side: {item.property('text')[:60]!r} {where}")
                 wrong.extend(f"{item.property('text')[:40]!r} over {other.property('text')[:40]!r} {where}" for other, there in words[i + 1:] if crossing(part, there))
-            buttons = [(name, item, seen(item)) for name, item in controls() if not name.startswith(("Light ", "Choose lights", "Start", "End", "Corner", "Drag")) and item.isVisible()]
+            buttons = [(name, item, seen(item)) for name, item in controls() if not name.startswith(("Light ", "Choose lights", "Start", "End", "Corner", "Drag")) and not any(part in name for part in ("from the top", "the middle, turned", "Nodes of the mesh")) and item.isVisible()]  # a layer is a button behind its own small ones, a keyboard lies on its mat, and the nodes are the whole picture
             wrong.extend(f"button {a!r} over {b!r} {where}" for i, (a, one, p) in enumerate(buttons) for b, two, q in buttons[i + 1:] if crossing(p, q) and not under(one, two) and not under(two, one))
     bridge.rename(STRIP, "")
     check("apart", list(dict.fromkeys(wrong)), "nothing lies over anything else and nothing is cut off, at both sizes")
@@ -364,7 +363,7 @@ def hue():
 def clicks():
     painted = lambda: json.dumps(bridge.page["painted"]) + json.dumps(bridge._look(), default=str)  # noqa: E731
     routes = {  # what is clicked, one after the other, and what must be another one then
-        "pattern": ([lambda: tiles()[0]], lambda: layer().get("pattern")),
+        "pattern": ([lambda: next(name for name in tiles() if name not in ("One color", "Together"))], lambda: layer().get("pattern")),
         "palette": (["Ice colors"], lambda: layer().get("colors")),
         "color": (["Color 2", hue], lambda: layer().get("colors")),
         "speed": ([("Speed", .8)], lambda: layer().get("seconds")),

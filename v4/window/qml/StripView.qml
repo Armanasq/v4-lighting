@@ -5,7 +5,7 @@ Item {
     property var thing              // of K.things, or another one with "runs", "first", "seen" and "tape"
     property real mm: 1             // pixels per millimetre
     property bool body: true        // the strip itself, or else only its light on the desk
-    property int row: 0             // of the colors, 0 the live one
+    property int row: 0             // of the colors, 0 the live one and -1 dark
     readonly property var runs: thing.runs
     // Where the part beside part i leads to from the point where both meet, in pixels as seen along part i.
     function beside(i, by) {

@@ -571,6 +571,18 @@ def hues(w, rect):
     return np.where(high == r, (g - b) / spread % 6, np.where(high == g, (b - r) / spread + 2, (r - g) / spread + 4)) * 60
 
 
+def drawn(w, name):
+    """Where the picture of the setup shows this device."""
+    def every(item):
+        yield item
+        for child in item.childItems():
+            yield from every(child)
+    stage = next(item for item in every(w.view.contentItem()) if item.metaObject().className().startswith("Stage") and item.isVisible())
+    t, s = next(t for t in w.view.rootContext().contextProperty("K").things if t["reported"] == name), stage.property("s")
+    x, y = stage.property("x0") + s * (t["x"] - t["across"]), stage.property("y0") + s * (t["y"] - t["down"])
+    return stage.mapRectToScene(w.core.QRectF(x, y, 2 * s * t["across"], 2 * s * t["down"])).toRect()
+
+
 def texts(item):
     """All that is visible in an item of the window."""
     for child in item.childItems():
@@ -609,7 +621,8 @@ def looks():
     dark = {id: d["note"] for id, d in found.items() if not d["lit"]}
     check("links", on_usb and len(dark) == 3 and all(dark.values()) and not any("BlackWidow" in note for note in dark.values()) and w.bridge._link("sp:1") == "Connection not known",
           f"{sorted((d['name'], d['link']) for d in found.values())}, {dark}")
-    moving = [hues(w, w.rect("Open Razer BlackWidow V4")) for _ in range(4) if not w.spin(1.1)]
+    moving = [hues(w, drawn(w, "Razer BlackWidow V4")) for _ in range(4) if not w.spin(1.1)]
+
     def far(h, middle):
         """Of 1000 pixels, how many are not this hue."""
         return 1000 * float((np.abs((h - middle + 180) % 360 - 180) > 10).mean())
@@ -618,7 +631,7 @@ def looks():
     both = w.spin(3, lambda: lights.all("keyboard", ICE) and lights.all("pad", ICE))
     check("choose", both, f"keyboard {set(lights.frame('keyboard').values())}, pad {lights.frame('pad')}")
     w.spin(1)
-    still = np.concatenate([hues(w, w.rect(f"Open {name}")) for name in ("Razer BlackWidow V4", "Razer Goliathus Extended Chroma")])
+    still = np.concatenate([hues(w, drawn(w, name)) for name in ("Razer BlackWidow V4", "Razer Goliathus Extended Chroma")])
     check("hue", len(still) > 20000 and abs(np.median(still) - 220.2) < 2 and max(far(still, 220.2), *spread) < 1,
           f"{len(still)} pixels, median {np.median(still):.1f}, far off {far(still, 220.2):.2f} in 1000, moving {', '.join(f'{s:.2f}' for s in spread)}")
     w.click("Brightness of all lights")

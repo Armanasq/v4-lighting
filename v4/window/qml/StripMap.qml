@@ -5,6 +5,7 @@ Item {
     id: root
     property string which                  // its id
     property bool placing: false
+    property bool away: false              // it can't be reached, so its picture does not shine
     property var covered: []               // lights to mark
     readonly property var one: K.one       // held, as each question to the desk is answered anew
     readonly property var space: K.space
@@ -49,11 +50,11 @@ Item {
         id: shown
         active: root.thing !== null; anchors.fill: parent
         sourceComponent: root.front ? screen : above
-        Component { id: screen; StripFront { placing: root.placing; caption: false } }
+        Component { id: screen; StripFront { away: root.away; placing: root.placing; caption: false } }
         Component { id: above; Item {
             Item { x: root.width / 2 + root.thing.x * root.s; y: root.height / 2 + root.thing.y * root.s; rotation: root.thing.angle
-                StripView { thing: root.thing; mm: root.s; body: false }
-                StripView { thing: root.thing; mm: root.s } }
+                StripView { visible: !root.away; thing: root.thing; mm: root.s; body: false }
+                StripView { thing: root.thing; mm: root.s; row: root.away ? -1 : 0 } }
         } }
     }
     Repeater {   // each light for a screen reader, with a line on both sides of those that are chosen

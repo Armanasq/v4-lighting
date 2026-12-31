@@ -305,7 +305,7 @@ To bring in the settings of an earlier V4 Lighting, pass the folder with its `pr
 ## Studio
 
 Reached by **Change its effects**. A profile is a stack of layers, the top one first. Reorder them (also with Shift+Up and Shift+Down), copy,
-hide or remove them, and say for each which devices it is for, what kind it is (by itself, from sound, from your typing, from the mouse) and when it shows:
+hide or remove them, and say for each which devices it is for (click them in the picture of your setup, or use the list below the layers), what kind it is (by itself, from sound, from your typing, from the mouse) and when it shows:
 always, when idle for 1 to 30 minutes, or when you type.
 
 ### Effects for strips

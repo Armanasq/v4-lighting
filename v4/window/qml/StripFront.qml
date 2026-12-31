@@ -4,6 +4,7 @@ Item {
     id: root
     property bool placing: true          // whether a click on a corner starts it there
     property bool caption: true
+    property bool away: false            // see StripMap
     readonly property bool large: height > 260
     readonly property bool stands: large && way.way === "screen"
     readonly property var body: way.thing || {}      // what it is on or round
@@ -16,7 +17,7 @@ Item {
     Item {
         id: mid
         x: root.origin.x; y: root.origin.y
-        StripView { thing: root.view; mm: root.s; body: false }
+        StripView { visible: !root.away; thing: root.view; mm: root.s; body: false }
         Rectangle { visible: root.stands; width: 110 * root.s; height: root.foot; x: -width / 2; y: (root.way.high || 0) / 2 * root.s; color: "#1a1d23" }
         Rectangle { visible: root.stands; width: 260 * root.s; height: 12 * root.s; radius: height / 2; x: -width / 2; y: (root.way.high || 0) / 2 * root.s + root.foot - height; color: "#30343d" }
         Rectangle {
@@ -34,7 +35,7 @@ Item {
                 transformOrigin: Item.Left; rotation: Math.atan2(dy, dx) * 180 / Math.PI
             }
         }
-        StripView { thing: root.view; mm: root.s }
+        StripView { thing: root.view; mm: root.s; row: root.away ? -1 : 0 }
         Repeater {   // which way it runs
             model: root.view.runs.length
             Rectangle {

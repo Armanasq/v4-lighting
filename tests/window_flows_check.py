@@ -541,7 +541,7 @@ def keyboard():
     w.click(named(w, "Open ", "BlackWidow"), seconds=.8)
     good, seen = goes("Color 1", {"Color as a number"})
     check("color", good, f"{seen}")
-    there = w.reach("One color, All lights + 1 more")
+    there = w.reach("One color, On 2 devices")
     w.key("Tab")
     held = [text for text, _, _, face in w.controls() if face.state().focused and text]
     w.shot("keyboard-remove")

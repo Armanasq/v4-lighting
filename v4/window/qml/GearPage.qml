@@ -21,7 +21,7 @@ Item {
             Btn { primary: !D.status.offer; text: help.more ? D.status.action : "What changes"; onClicked: { if (help.more) D.fix(); else help.read = D.status.action } } }
     }
     Stage {
-        id: picture; ids: root.lit.map(d => d.id)
+        id: picture; ids: root.lit.map(d => d.id); away: root.lit.filter(d => d.away).map(d => d.id)
         x: 0; y: help.visible ? help.y + help.height + 8 : 60; width: parent.width; aside: parent.width - side.x; height: parent.height - y; visible: root.lit.length > 0
         onOpened: id => D.open(id)
         onPointedChanged: root.pointed = pointed
@@ -44,7 +44,7 @@ Item {
         Panel { anchors.fill: parent }
         Txt { x: 20; y: 12; height: 28; width: add.x - 28; text: "Your gear"; size: 21; strong: true; Accessible.role: Accessible.Heading; Accessible.name: text }
         Txt { x: 20; y: 40; height: 20; width: add.x - 28; size: 14; color: T.muted; Accessible.role: Accessible.StaticText; Accessible.name: text
-            text: D.searchBusy && !root.found.length ? "Searching" : root.found.length + (root.found.length === 1 ? " device found, " : " devices found, ") + (D.off ? "all off" : root.lit.filter(d => d.state === "Lit" && !d.waits || d.own).length + " lit") }
+            text: D.searchBusy && !root.found.length ? "Searching" : root.found.length + (root.found.length === 1 ? " device found, " : " devices found, ") + (D.off ? "all off" : D.brightness === 0 ? "all at 0 %" : root.lit.filter(d => d.state === "Lit" && !d.waits || d.own).length + " lit") }
         Btn { id: add; anchors.right: parent.right; anchors.rightMargin: 14; y: 18; sign: "plus"; text: "Add lights"; hint: "What is connected but not lit, and lights on the network, over Bluetooth or on a serial port"; onClicked: window.go("adding") }
         Scroll {
             x: 8; y: 74; width: parent.width - 12; height: parent.height - y - 56; contentHeight: list.height
@@ -53,7 +53,7 @@ Item {
                 width: parent.width - 8
                 Repeater { model: root.lit.length   // a number: with the list itself every edit would make new rows and end a drag
                     LitCard { required property int index; device: root.lit[index] || device; page: root; width: list.width } }
-                Txt { visible: root.waiting.length > 0; x: 12; height: 36; size: 14; color: T.muted; verticalAlignment: Text.AlignBottom; bottomPadding: 6; text: "Not lit"; Accessible.role: Accessible.Heading; Accessible.name: text }
+                Txt { visible: root.waiting.length > 0; x: 12; height: 36; size: 14; color: T.muted; verticalAlignment: Text.AlignBottom; bottomPadding: 6; text: root.waiting.some(d => !d.unlit && !d.controller) ? "Not lit" : "Also connected"; Accessible.role: Accessible.Heading; Accessible.name: text }
                 Repeater { model: root.waiting.length; WaitingCard { required property int index; device: root.waiting[index] || device; width: list.width } }
             }
         }
@@ -63,7 +63,7 @@ Item {
             Btn { flat: true; size: 14; iconSize: 16; sign: "activity"; text: "Cooling"; hint: "Temperatures, and speeds of fans and pumps"; onClicked: window.go("cooling") }
             Btn { flat: true; size: 14; iconSize: 16; sign: "sliders-horizontal"; text: "Calibration"; hint: M.due ? "Something is due" : "What was measured on your devices"; onClicked: window.go("calibration")
                 Rectangle { visible: M.due; x: parent.width - 11; y: 1; width: 12; height: 12; radius: 6; color: T.lamp; border.width: 2; border.color: "#101217" } }
-            Btn { flat: true; size: 14; iconSize: 16; sign: "refresh-cw"; text: D.searchBusy ? "Searching" : "Search again"; hint: D.searchText; enabled: !D.searchBusy; onClicked: D.search() }
+            Btn { visible: root.found.length > 0; flat: true; size: 14; iconSize: 16; sign: "refresh-cw"; text: D.searchBusy ? "Searching" : "Search again"; hint: D.searchText; enabled: !D.searchBusy; onClicked: D.search() }
         }
     }
 }

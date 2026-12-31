@@ -104,7 +104,10 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 - A length that can't be right is pointed out on the page of the strip, with the length that is most likely, such as 100 lights on 5 cm.
 - The page of a device says when the device can't be reached, such as while Bluetooth is off. No text of the page lies on the glow of the lights any more. Its lights can be chosen with
   the arrow keys. "Own effect" is now called "Built-in effect".
-- What you set once for a keyboard, mouse or mat is together in "Device settings", so that its colors and effects are in sight also in a small window. The seldom used settings of an
+- An effect on the page of a device has its button to remove it always in sight, and says "On 2 devices" instead of "All lights + 1 more". A device that can't be reached is drawn
+  without light.
+- Studio: your whole setup is in the middle, as it is lit now. What the chosen effect is not on stands back, and one click on a device puts it there or takes it away.
+- What you set once for a keyboard, mouse or mat is together in "Device settings", apart from its light. The seldom used settings of an
   effect are behind "More settings".
 - Cooling names what is measured in plain words, such as Processor, Graphics card and Drive, with the most important first, in two columns.
 - Desk: the handle that turns a device follows the mouse to 0.1°, shows the angle beside it, and can be used with the keyboard: the arrow keys turn by 1°,

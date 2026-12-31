@@ -13,6 +13,14 @@ Pass criteria, written before each page was rebuilt, at 1440 x 900 and 820 x 520
             - large: all six devices are in the list without scrolling at 1440 x 900 (before: 4 of 6) and 5 at 820 x 520 (before: 2). The picture is at least half of the window's
               area, and what is lit takes at least 60 % of the picture's width or 60 % of its height. A keyboard alone is at least 450 pixels wide at 1440 x 900
             - quick: a step of a slider takes at most .25 s, the median of 5
+            - away: a strip that can't be reached does not shine, although the service still works out its colors: with it alone, all of them white, no spot of the picture is
+              brighter than 120 of 255 (before: 255). Lit it is above 200
+  studio    with one effect; with five of which one is on one device alone; with none; with strips alone:
+            - contrast and apart as above; kept: every control of the page before, see STUDIO
+            - clicks from the open page, no more than before: an effect more 1, away from a device in the list 1 and now also in the picture 1, another effect chosen 1, one hidden 1,
+              only when idle 1, a set of colors 1
+            - large: the setup as it is lit takes at least 35 % of the window's height and all of the middle's width (before: tiles of 24 %, each with a device in small), the switch of
+              every device is in sight, and at least 18 effects are at 1440 x 900 and 6 at 820 x 520 (before: 12 and 3)
   quiet     Qt and QML report nothing during all of this
 """
 import sys
@@ -144,11 +152,116 @@ def gear():
     check("quick", [f"{sorted(spent)[2]:.2f} s a step"] if sorted(spent)[2] > .25 else [], f"{sorted(spent)[2]:.3f} s a step")
 
 
+def far():
+    """How bright the brightest spot of the picture of the setup is."""
+    box = picture_of()
+    pixels, scale = page.picture()
+    part = box.mapRectToScene(QtCore.QRectF(0, 0, box.width() - box.property("aside"), box.height() * .9))
+    return int(pixels[round(part.top() * scale) + 4:round(part.bottom() * scale), round(part.left() * scale):round(part.right() * scale)].max())
+
+
+def away():
+    view.resize(*SIZES[0])
+    page.opened("screen")
+    go("gear")
+    show(STRIP)
+    lit = far()
+    said[STRIP] = {"state": "Off or unreachable"}
+    spin(.8)
+    dark = far()
+    shot("away")
+    said.clear()
+    show()
+    check("away", [] if lit > 200 and dark <= 120 else [f"lit {lit}, away {dark}"], f"lit {lit}, away {dark} of 255")
+
+
+def studio_states():
+    S = view.rootContext().contextProperty("S")
+    show()
+    page.opened("screen")
+    bridge.show("Synced Rainbow")
+    go("studio")
+    yield "studio"
+    for name in ("plasma", "comets", "rain", "wave"):
+        S.add(name)
+    first = bridge.layer
+    for id in there:
+        if id != STRIP:
+            S.cover(first, id, False)
+    spin(.5)
+    yield "studio with five"
+    show(STRIP)
+    yield "studio with a strip alone"
+    show()
+    for one in list(S.layers):
+        S.remove(one["id"])
+    spin(.4)
+    yield "studio with none"
+    bridge.resetLook()
+
+
+STUDIO = ("All profiles | Reset to default | Copy # | Remove # | Hide # | # on Test mouse | By itself | From sound | From the mouse | From typing | Add on top | Change the chosen one | "
+          "Always | When idle | Speed | Strength | Color # | Cover | Signal that it follows | When it changes by itself")
+
+
+def studio():
+    S = view.rootContext().contextProperty("S")
+    states, page.states = page.states, studio_states
+    page.contrast()
+    page.apart()
+    page.states = states
+    wrong, counts = [], []
+    for size in SIZES:
+        view.resize(*size)
+        for state in studio_states():
+            if state == "studio with five":
+                there_ = [name for name, _ in controls()]
+                wrong += [f"{want!r} is gone at {size[0]}" for want in STUDIO.split(" | ") if not any(want.partition("#")[0] in n and n.endswith(want.partition("#")[2]) or n.startswith(want + ": ") for n in there_)]
+            if state != "studio":
+                continue
+            box, scale = picture_of(), view.rootObject().childItems()[0].scale()
+            if box.height() * scale < .35 * (view.height() - 60):
+                wrong.append(f"the picture is {box.height() * scale:.0f} of {view.height()} high")
+            hidden = [name for name, item in controls() if " on " in name and item.metaObject().className().startswith("Toggle") and seen(item).height() * seen(item).width() < .95 * item.width() * item.height() * scale ** 2]
+            wrong += [f"{hidden} not in sight at {size[0]}"] if hidden else []
+            counts.append(len(page.tiles()))
+    wrong += [] if counts[0] >= 18 and counts[1] >= 6 else [f"{counts} effects in sight"]
+    check("large", wrong, f"{counts} effects in sight, and everything is there")
+    wrong, label = [], lambda: next((one["label"] for one in S.layers if one["id"] == bridge.layer), "")
+    for size in SIZES:
+        view.resize(*size)
+        on = lambda: next(d["covers"] for one in S.layers if one["id"] == bridge.layer for d in one["devices"] if d["id"] == page.MOUSE)  # noqa: E731
+        routes = {"add": (lambda: page.tiles()[0], lambda: len(S.layers)), "away": (lambda: f"{label()} on Test mouse", on), "picture": (None, on),
+                  "choose": (lambda: next(name for name, _ in controls() if "from the top" in name and not name.startswith(label())), lambda: bridge.layer),
+                  "hide": (lambda: f"Hide {label()}", lambda: [one["on"] for one in S.layers]), "idle": (lambda: "When idle", lambda: [one["role"] for one in S.layers]),
+                  "colors": (lambda: "Ice colors", lambda: str(bridge.chosen["colors"]))}
+        for name, (what, state) in routes.items():
+            page.opened("screen")
+            bridge.show("Synced Rainbow")
+            bridge.resetLook()
+            go("studio")
+            if name == "choose":
+                S.add("plasma")
+                spin(.4)
+            was = state()
+            if what:
+                click(what())
+            else:
+                box, t = picture_of(), next(t for t in K.things if t["id"] == page.MOUSE)
+                press(box.mapToScene(QtCore.QPointF(box.property("x0") + t["x"] * box.property("s"), box.property("y0") + t["y"] * box.property("s"))))
+            spin(.3)
+            wrong += [] if state() != was else [f"{name} at {size[0]} changes nothing of {str(was)[:60]}"]
+    bridge.resetLook()
+    check("clicks", wrong, "one for each of seven things, at both sizes")
+
+
+
+
 if __name__ == "__main__":
     view.show()
     spin(20, lambda: bridge.lamps.known and STRIP in {d["id"] for d in bridge.devicesFound})
     bridge.show("Synced Rainbow")
-    for part in (gear,):
+    for part in (gear, away, studio):
         if not parts or part.__name__ in parts:
             print(part.__name__)
             part()

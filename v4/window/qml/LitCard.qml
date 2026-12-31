@@ -28,7 +28,7 @@ Item {
         Component.onCompleted: if (window.last && window.last === root.device.id) { window.last = ""; Qt.callLater(() => over.forceActiveFocus(Qt.TabFocusReason)) }
         Component.onDestruction: if (activeFocus) window.last = root.device.id   // no lights are known while the service hangs: the next row takes over
         Accessible.role: Accessible.Button; Accessible.name: "Open " + root.device.name; Accessible.focusable: true; Accessible.onPressAction: D.open(root.device.id)
-        Portrait { anchors.fill: parent; number: root.device.number; aside: 9; glow: .5; most: .5; lying: { const now = Y.now, how = root.device.kind === "Strip" ? Y.lying(root.device.id) : {}; return how.thing ? how : null } }
+        Portrait { anchors.fill: parent; number: root.device.number; aside: 9; glow: root.device.away ? 0 : .5; most: .5; lying: { const now = Y.now, how = root.device.kind === "Strip" ? Y.lying(root.device.id) : {}; return how.thing ? how : null } }
     }
     Name { id: called; device: root.device; size: 17; height: Math.max(26, implicitHeight); x: 108; y: 8; plain: true; wraps: true; near: beside.hovered; width: parent.width - x - (stop.visible ? 50 : 14) - (facts.visible ? facts.implicitWidth + 8 : 0) }
     Txt { id: facts; visible: root.device.charge !== "" || root.device.state === "Connecting"; anchors.right: parent.right; anchors.rightMargin: stop.visible ? 50 : 14; y: 8; height: 26; size: 14; color: T.muted; text: root.device.state === "Connecting" ? root.device.state : root.device.charge; Accessible.role: Accessible.StaticText; Accessible.name: text }

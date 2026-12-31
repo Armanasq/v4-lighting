@@ -54,13 +54,13 @@ GROUPS = {
     "Nature": ("storm", "lightning", "fire", "lava", "ocean", "borealis", "rain", "pond", "stars", "fireflies", "day"),
     "Simulated": ("swell", "chemical", "marbles"),
     "Scenes": ("car", "city", "street", "jungle"),
-    "Games that play themselves": ("blocks", "football", "hungry_snake", "wall", "rally"),
+    "Self-playing games": ("blocks", "football", "hungry_snake", "wall", "rally"),
     "Pictures of music": ("flames", "fountain", "land", "face", "drums", "dancers", "boombox", "jaws", "grains", "piano", "sheet", "roll")}
 # What comes first where one light or strip is asked about, and what last: figures that need a field of keys. Nothing is left out
-APT = {"strip": (("Made for strips",), ("Scenes", "Games that play themselves", "Pictures of music", "Made for keys")),
-       "keys": (("Made for keys", "Games that play themselves", "Pictures of music"), ("Made for strips",))}
+APT = {"strip": (("Made for strips",), ("Scenes", "Self-playing games", "Pictures of music", "Made for keys")),
+       "keys": (("Made for keys", "Self-playing games", "Pictures of music"), ("Made for strips",))}
 FIRST = "heading", "axis", "direction", "tilt", "travel", "count", "minutes", "speed", "seconds", "trail"  # settings that come before the others in effects for strips
-APART = {*GROUPS["Games that play themselves"], *GROUPS["Pictures of music"], "cursor", "embers", "paint"} - {"jaws"}  # figures: over the whole desk they would fall between the devices
+APART = {*GROUPS["Self-playing games"], *GROUPS["Pictures of music"], "cursor", "embers", "paint"} - {"jaws"}  # figures: over the whole desk they would fall between the devices
 SHELVES = {"sound": "From sound", "pointer": "From the mouse", "keys": "Your keys start them"}
 PALETTES = "Rainbow", "Neon", "Sunset", "Lagoon", "Ice", "Fire", "Synth City", "Lavender Field", "Warm White"
 # Why a device that is found can't be lit, where docs/HARDWARE.md knows more than "no driver".
@@ -440,7 +440,8 @@ class Bridge(QObject):
         controller = {"Playing the active SteelSeries GG profile": "SteelSeries GG",
                       "Controlled by Razer Synapse and Chroma Studio": "Razer Chroma"}.get(note, "")
         return {"id": id, "name": self.name(id), "reported": self.reported(id), "kind": kind, "link": link, "lit": bool(lit), "unlit": bool(kept), "controller": controller, "charge": self._charge(id) if lit or kept else "",
-                "state": "" if not lit else self.state(id, dark), "dark": bool(lit) and dark, "own": own, "ownEffects": self.own_effects(id), "number": self._number(id), "slow": bool((lit or {}).get("steady")), "because": (lit or {}).get("because") or "it may store each color", "keeps": str((lit or {}).get("keeps", False)), "waits": waits, "moves": id in self._moving(), "power": (lit or {}).get("power", ""), "feeds": self._feeds(id), "undescribed": self._undescribed(id), "assumed": bool(device and device.assumed),
+                "state": "" if not lit else self.state(id, dark), "dark": bool(lit) and dark, "own": own, "away": bool(lit) and not dark and not own and lit.get("state") not in ("Lit", "Connecting", "", None),  # its picture must not shine
+                 "ownEffects": self.own_effects(id), "number": self._number(id), "slow": bool((lit or {}).get("steady")), "because": (lit or {}).get("because") or "it may store each color", "keeps": str((lit or {}).get("keeps", False)), "waits": waits, "moves": id in self._moving(), "power": (lit or {}).get("power", ""), "feeds": self._feeds(id), "undescribed": self._undescribed(id), "assumed": bool(device and device.assumed),
                 "switch": self.switchable(id), "on": self._switched_on(id), "trying": self.trying(id), "setup": not lit and not self.trying(id) and bool(listed and adding.untried(listed)),
                 "back": {"own": ", back to its own lighting", "start": ", soft white until the computer starts again", "kept": ", it gets back the effect it had before"}.get(self.after(id, listed), ""),
                 "note": note, "fix": self._fix() if not lit and not kept and id in self._fixable() else "",
@@ -1125,9 +1126,12 @@ class Bridge(QObject):
             pattern = native.patterns().get(layer["pattern"])
             role = "idle" if layer.get("when") == "idle" else "type" if pattern and pattern.reacts == "keys" or layer.get("when") == "typing" else "base"
             others = [other for other, d in self.devices.items() if other != id and other in self._lit() and all_[other][0] is shown and self.covered(layer, d).any()]
+            where, n = self._where(device, covered), len(others)
+            if others:
+                where = f"On {n + 1} devices" if len(covered) == len(device.leds) else f"{where} + {n} device{'s' * (n > 1)}"
             result.append({"id": layer["id"], "role": role, "reacts": pattern.reacts if pattern else "", "on": layer.get("on", True), "covered": [int(n) for n in covered],
                            "label": names[layer["id"]],
-                           "where": self._where(device, covered) + (f" + {len(others)} more" if others else ""), "others": ", ".join(self.name(other) for other in others),
+                           "where": where, "others": ", ".join(self.name(other) for other in others),
                            "what": f"layer/{shown['name']}/{layer['id']}"})
         return result
 

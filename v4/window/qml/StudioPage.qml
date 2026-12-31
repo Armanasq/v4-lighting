@@ -10,6 +10,8 @@ Item {
     property bool adding: true          // what a click on an effect does: a new layer, or another effect for the chosen one
     property string shelf: "moving"
     readonly property var layers: S.layers
+    readonly property string face: { const one = lit.find(d => d.number === S.number); return one && one.kind === "Strip" ? one.id : "" }
+    readonly property var lying: { const now = Y.now, how = face ? Y.lying(face) : {}; return how.thing ? how : null }   // a strip is shown as it lies, also in small
     readonly property real step: 64
     Component.onCompleted: Qt.callLater(S.keep)
     onLayersChanged: Qt.callLater(S.keep)
@@ -24,7 +26,7 @@ Item {
     }
     Scroll {
         id: scroll
-        x: 16; y: 130; width: root.before - 28; height: root.height - y - 20; contentHeight: stack.height + 40
+        x: 16; y: 130; width: root.before - 28; height: (where.visible ? where.y - 10 : root.height - 20) - y; contentHeight: stack.height + (root.layers.length ? 0 : 60)
         Item {
             id: stack
             width: scroll.width - 10; height: root.layers.length * root.step
@@ -49,7 +51,7 @@ Item {
                     }
                     HoverHandler { id: over }
                     Icon { x: 3; anchors.verticalCenter: parent.verticalCenter; name: "grip-vertical"; size: 18; ink: T.muted }
-                    Preview { x: 24; y: 11; width: 72; height: 36; what: one.entry.what; number: one.entry.number; opacity: one.entry.on ? 1 : .3 }
+                    Preview { lying: one.entry.number === S.number ? root.lying : null; x: 24; y: 11; width: 72; height: 36; what: one.entry.what; number: one.entry.number; opacity: one.entry.on ? 1 : .3 }
                     Txt { x: 106; y: 8; height: 22; width: parent.width - 106 - 104; text: one.entry.label; size: 15; strong: true; color: one.chosen ? T.lamp : T.text }
                     Txt { x: 106; y: 34; height: 16; width: parent.width - 106 - 6; size: 13; color: T.muted; text: (one.entry.role === "type" ? "Typing. " : one.entry.role === "idle" ? "Idle. " : "") + (one.entry.follows ? one.entry.follows + ". " : "") + (one.entry.timed ? "Timed. " : "") + one.entry.where }
                 }
@@ -74,37 +76,51 @@ Item {
         }
         Txt { visible: !root.layers.length; width: parent.width - 20; wrapMode: Text.WordWrap; size: 15; color: T.muted; text: "This profile has no effects, so the lights are dark. Pick one below your devices." }
     }
-    // All devices as they are lit now, and whether the chosen effect is on them
-    Row {
+    QtObject {
         id: gear
-        x: root.before; y: 76; spacing: 12; height: root.lit.length ? Math.max(120, Math.min(210, root.height * .24)) : -14   // no room without a device
         readonly property var entry: root.layers.find(l => l.id === D.chosen.id) || null
-        Repeater {
-            model: root.lit.length
-            Item {
-                id: device
-                required property int index
-                property var one: root.lit[index] || one
-                readonly property var mine: gear.entry ? gear.entry.devices.find(d => d.id === one.id) || null : null
-                readonly property string covers: mine ? mine.covers : "none"
-                readonly property bool slim: width < 170   // the name then gets the whole width, under its switch
-                width: (root.room - 12 * (root.lit.length - 1)) / root.lit.length; height: gear.height
-                Panel { anchors.fill: parent; lit: device.covers === "all" }
+        readonly property string name: entry ? entry.label : "The effect"
+        function mine(id) { return entry && entry.devices.find(d => d.id === id) || {covers: "none", own: false} }
+        function turn(id) { if (entry && !mine(id).own) S.cover(entry.id, id, mine(id).covers === "none") }
+    }
+    Panel { id: where; x: 16; width: root.before - 28; height: Math.min(on.height + 52, root.height * .46); y: root.height - height - 20; visible: gear.entry !== null }
+    Txt { visible: where.visible; x: where.x + 14; y: where.y + 9; height: 24; width: where.width - 28; size: 15; strong: true; text: gear.name + " shows on" }
+    Scroll {   // each device, and whether the chosen effect is on it
+        visible: where.visible; x: where.x + 6; y: where.y + 40; width: where.width - 10; height: where.height - 48; contentHeight: on.height
+        Column {
+            id: on
+            width: parent.width - 6
+            Repeater {
+                model: root.lit.length
                 Item {
-                    x: 10; y: 10; width: parent.width - 20; height: parent.height - (device.slim ? 82 : 56); clip: true
-                    DeviceView { anchors.centerIn: parent; number: Math.max(0, device.one.number); fill: .62; legend: 0; mm: shape ? Math.min(parent.width / shape.width, parent.height / shape.height) : 1 }
+                    id: device
+                    required property int index
+                    property var one: root.lit[index] || one
+                    readonly property var mine: gear.mine(one.id)
+                    width: on.width; height: 34
+                    Rectangle { anchors.fill: parent; radius: 7; color: picture.pointed === device.one.id ? "#1effffff" : "transparent" }
+                    HoverHandler { onHoveredChanged: if (hovered) picture.pointed = device.one.id; else if (picture.pointed === device.one.id) picture.pointed = "" }
+                    Toggle { id: there; x: 8; anchors.verticalCenter: parent.verticalCenter; enabled: gear.entry !== null && !device.mine.own; checked: enabled && device.mine.covers !== "none"; say: gear.name + " on " + device.one.name; onToggled: S.cover(gear.entry.id, device.one.id, checked) }
+                    Txt { x: there.x + there.width + 10; height: parent.height; width: parent.width - x - 6; size: 14; color: device.mine.covers === "none" ? T.muted : T.text; text: device.one.name + (device.mine.own ? ", on its own" : device.mine.covers === "some" ? ", some lights" : "") }
                 }
-                Toggle { id: there; x: device.slim ? (parent.width - width) / 2 : 12; y: parent.height - (device.slim ? 66 : 34); enabled: gear.entry !== null && !(device.mine && device.mine.own); checked: enabled && device.covers !== "none"; say: (gear.entry ? gear.entry.label : "The effect") + " on " + device.one.name; onToggled: S.cover(gear.entry.id, device.one.id, checked) }
-                Txt { x: device.slim ? 6 : 20 + there.width; y: parent.height - (device.slim ? 40 : 43); width: parent.width - x - (device.slim ? 6 : 8); height: device.slim ? 36 : 40; horizontalAlignment: device.slim ? Text.AlignHCenter : Text.AlignLeft; size: 14; wrapMode: Text.WordWrap; maximumLineCount: 2; lineHeight: .9; color: device.covers === "none" ? T.muted : T.text; text: device.one.name + (device.mine && device.mine.own ? ", on its own" : device.covers === "some" ? ", some lights" : "") }
             }
         }
     }
-    Panel { id: board; x: root.before; y: gear.y + gear.height + 14; width: root.room; height: root.height - y - 20 }
+    Stage {    // everything as it is lit now. What the chosen effect is not on stands back
+        id: picture
+        x: root.before - 6; y: 62; width: root.room + 12; height: Math.max(210, (root.height - 62) * .42); visible: root.lit.length > 0
+        plain: true; under: 34; ids: root.lit.map(d => d.id); away: root.lit.filter(d => d.away).map(d => d.id); behind: gear.entry ? root.lit.filter(d => gear.mine(d.id).covers === "none").map(d => d.id) : []
+        onOpened: id => gear.turn(id)
+    }
+    Plate { readonly property var one: root.lit.find(d => d.id === picture.pointed) || null; readonly property var mine: one ? gear.mine(one.id) : null
+        visible: picture.visible && gear.entry !== null; x: root.before + (root.room - width) / 2; y: picture.y + picture.height - height - 6
+        text: !one || !mine ? "Click a device to put " + gear.name + " on it or take it away" : one.name + (mine.own ? ": it is on its own" : mine.covers === "none" ? ": click to put " + gear.name + " on it" : ": click to take " + gear.name + " away") }
+    Panel { id: board; x: root.before; y: picture.visible ? picture.y + picture.height + 8 : 74; width: root.room; height: root.height - y - 20 }
     Item {
         anchors.fill: board; anchors.margins: 14
         Segment { id: kinds; readonly property bool tight: board.width < 490; value: root.shelf; onPicked: n => root.shelf = n; options: [{name: "moving", label: "By itself"}, {name: "sound", label: "From sound", icon: tight ? "" : "music"}, {name: "pointer", label: "From the mouse", icon: tight ? "" : "mouse-pointer-2"}, {name: "keys", label: "From typing", icon: tight ? "" : "zap"}] }
         Segment { x: parent.width - width; y: kinds.width + width + 12 > parent.width ? 42 : 0; id: does; value: root.adding ? "add" : "change"; onPicked: n => root.adding = n === "add"; options: [{name: "add", label: "Add on top", icon: "plus"}, {name: "change", label: "Change the chosen one"}] }
-        EffectShelf { y: does.y + 46; width: parent.width + 10; height: parent.height - y + 10; shelf: root.shelf; wide: true; number: S.number
+        EffectShelf { y: does.y + 46; width: parent.width + 10; height: parent.height - y + 10; shelf: root.shelf; wide: true; number: S.number; lying: root.lying; keyed: root.lying === null; least: 124; tall: 84
             chosen: root.adding ? "" : D.chosen.pattern || ""; onPicked: name => root.adding ? S.add(name) : S.become(name) }
     }
     Panel { id: side; x: root.width - 300; y: 74; width: 284; height: root.height - 74 - 20 }

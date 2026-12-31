@@ -40,11 +40,11 @@ Item {
                 Rectangle { anchors.fill: parent; anchors.bottomMargin: 3; radius: 8; color: one.chosen ? "#26ffdf9e" : over.hovered ? "#14ffffff" : "transparent"; border.width: one.activeFocus ? 2 : one.chosen ? 1 : 0; border.color: one.activeFocus ? T.lamp : "#8cffdf9e" }
                 Preview { lying: root.lying; x: 7; y: 7; width: 66; height: 33; what: one.modelData.what; number: D.page.number; opacity: one.modelData.on ? 1 : .35 }
                 Rectangle { x: 7; y: 7; width: 66; height: 33; radius: 5; color: "transparent"; border.width: 1; border.color: "#33ffffff" }
-                Txt { x: 81; y: 5; height: 20; width: parent.width - 81 - (bin.visible ? 66 : 36); text: one.modelData.label; size: 15; strong: true }
-                Txt { x: 81; y: 24; height: 16; width: parent.width - 81 - (bin.visible ? 66 : 36); text: one.modelData.where; size: 13; color: T.muted }
+                Txt { x: 81; y: 5; height: 20; width: parent.width - 81 - 66; text: one.modelData.label; size: 15; strong: true }
+                Txt { x: 81; y: 24; height: 16; width: parent.width - 81 - 66; text: one.modelData.where; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 11; size: 13; color: T.muted }
                 HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: D.chooseLayer(one.modelData.id) }
-                Btn { id: bin; visible: over.hovered || one.activeFocus || activeFocus; anchors.right: eye.left; y: 8; width: 30; height: 30; flat: true; iconSize: 16; sign: "trash-2"; hint: "Remove " + one.modelData.label; onClicked: D.removeLayer(one.modelData.id) }
+                Btn { id: bin; anchors.right: eye.left; y: 8; width: 30; height: 30; flat: true; iconSize: 16; sign: "trash-2"; hint: "Remove " + one.modelData.label; onClicked: D.removeLayer(one.modelData.id) }
                 Btn { id: eye; anchors.right: parent.right; anchors.rightMargin: 4; y: 8; width: 30; height: 30; flat: true; iconSize: 17; sign: one.modelData.on ? "eye" : "eye-off"; hint: (one.modelData.on ? "Hide " : "Show ") + one.modelData.label; onClicked: D.toggleLayer(one.modelData.id) }
             }
         }
