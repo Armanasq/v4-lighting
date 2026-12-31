@@ -134,7 +134,7 @@ def window():
     check("names", (cards[FIRST], cards[SECOND]) == ("SP548E", "SP548E 2") and any("SP548E 2" in t for t in desk) and "Rename SP548E 2" in page and named == ("Shelf", "SP548E 2") and undo == "Brightness of SP548E 2",
           f"cards {cards[FIRST]!r}, {cards[SECOND]!r}; one renamed: {named}; {undo!r}")
 
-    whom = next((t for t in page if t.startswith("Changes here also change ")), "")
+    whom = next((t for t in page if t.startswith("Changes here also show on ")), "")
     ipc.collect("identify")
     blink = next((t for t in page if t.startswith("Blink")), "")
     if blink:
