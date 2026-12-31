@@ -52,6 +52,11 @@ Pass criteria:
           behind and the 87 as round the desk, and with the next profile the strip shows its own again
   before  what showed before the first of these kinds is kept, over two kinds, a rename and a restart, is not tidied away, and is gone once another profile was chosen
   copied  a kind that was changed: the ready-made one is the same as before, and one can be reset
+  dials   the sliders of ambient light (v4/core/dials.py). Movie with brightness, speed and the monitor at 1: a dark red picture, (60, 20, 20), is (.0452, .0070, .0070) of light, the
+          root of .0452 is .213 and over ambient.FULL, so the lights give all they can, within .02, and .155 as much green as red, within .03. A black picture stays black. A cut to
+          black is over after two pictures at 60 a second. There are at most 3 flashes a second, grain makes no step over .02, and a page that stands still lets the service
+          rest. At brightness 0 nothing is lit. Cinema at 1 gives all its white, and at .35 again what it gave before (89 / 255), within 1 of 255. A slider that is set to what it
+          shows changes no kind's light by more than 1 of 255, and each shows what it was set to, within .01
 What was wrong in these criteria, found at the first run: falls, sat and flash had been worked out without "layers" and without the glow (Competitive 1.38 s, .65 and at most 1 %,
 Sport .17 s, Music and Picture .95), three whites had a "sat" from memory, and "steady" had Music and Picture among those that move, which rests in silence. "sound" was right and failed: that kind moved
 by .06 of lightness only, until its rings got a darker rest and a brighter middle.
@@ -68,7 +73,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from v4.core import desk, looks, pictures, regions, scene, signals  # noqa: E402
+from v4.core import desk, dials, looks, pictures, regions, scene, signals  # noqa: E402
 from v4.core.palettes import white  # noqa: E402
 from v4.engine import kinds, samples  # noqa: E402
 from v4.engine.player import Player  # noqa: E402
@@ -103,7 +108,7 @@ def page(t):
 # {name: (seconds, pictures in a second, what is on the screen, whether music plays)}
 SCENES = {
     "white": (5, FPS, lambda t: picture((255, 255, 255)), False), "cut": (8, 60, lambda t: picture((255, 255, 255) if t < 4 else (0, 0, 0)), False),
-    "red": (5, FPS, lambda t: picture((200, 80, 80)), False), "fade": (8, FPS, lambda t: picture([255 * max(0, 1 - t / 6)] * 3), False),
+    "red": (5, FPS, lambda t: picture((200, 80, 80)), False), "dark red": (5, FPS, lambda t: picture((60, 20, 20)), False), "fade": (8, FPS, lambda t: picture([255 * max(0, 1 - t / 6)] * 3), False),
     "grain": (6, 60, grain, False), "page": (8, FPS, page, False), "flash": (5, 60, lambda t: picture((255, 255, 255) if 4 <= t < 4.099 else (0, 0, 0)), False),
     "pan": (6, FPS, lambda t: np.where((((X + t) * 597 / 75).astype(int) % 2)[..., None], (230, 200, 40), (20, 60, 200)), False),
     "sound": (8, FPS, lambda t: picture((0, 0, 0)), True), "strobe": (6, 60, lambda t: picture((255, 255, 255) if int(t * 10) % 2 else (0, 0, 0)), True)}
@@ -192,7 +197,7 @@ def behave(films):
     check("sound", all(value >= .1 if name in HEARS else value == 0 for name, value in moves.items()), " ".join(f"{name} {value:.2f}" for name, value in moves.items() if value))
     quick = {name: flashes(film["strobe"]) for name, film in films.items()}
     check("strobe", max(quick.values()) <= 3, f"at most {max(quick.values())} in a second, {quick}")
-    far = sorted((max(np.sort(np.linalg.norm(lab(films[a][s]) - lab(films[b][s]), axis=2), axis=0)[-SCENES[s][1] // 5].max() for s in SCENES), a, b)
+    far = sorted((max(np.sort(np.linalg.norm(lab(films[a][s]) - lab(films[b][s]), axis=2), axis=0)[-SCENES[s][1] // 5].max() for s in films[a]), a, b)
                  for i, a in enumerate(films) for b in list(films)[:i])
     check("apart", far[0][0] >= .1, "nearest: " + ", ".join(f"{a} and {b} {d:.2f}" for d, a, b in far[:4]))
 
@@ -289,6 +294,35 @@ def before():
     check("copied", sample == fresh and changed and looks.find(second, name)["layers"] == looks.find(first, name)["layers"], "the ready-made one stays, and reset brings it back")
 
 
+def sliders(pool):
+    def set_(make, **parts):
+        layers = make()
+        for what, part in parts.items():
+            dials.turn(layers, what, part)
+        return layers
+    kind = {name: make for name, _, make in kinds.KINDS}
+    full = {"light": 1., "speed": 1., "behind": 1.}
+    layers = {"full": set_(kind["Movie"], **full), "off": set_(kind["Movie"], light=0.), "white": set_(kind["Cinema"], light=1.), "back": set_(lambda: set_(kind["Cinema"], light=1.), light=.35)}
+    jobs = [("full", name) for name in ("dark red", "sound", "cut", "strobe", "grain", "page", "flash")] + [("off", "white"), ("white", "white"), ("back", "white")]
+    film = dict(zip(jobs, pool.map(play, [(layers[name], scene_, 12.) for name, scene_ in jobs])))
+    behind = {job: linear(one[:, PLACES["behind"]]) for job, one in film.items()}
+    red, cut, page_ = behind["full", "dark red"][-1].mean(axis=0), behind["full", "cut"].max(axis=(1, 2)), film["full", "page"]
+    grains = np.linalg.norm(np.diff(pictures.oklab(behind["full", "grain"][120:]), axis=0), axis=2).max()
+    quick = max(flashes(film["full", name]) for name in ("strobe", "flash"))
+    odd = [f"dark red {red.round(3)}"] * (abs(red[0] - 1) > .02 or abs(red[1] / red[0] - .155) > .03) + ["black is not black"] * bool(film["full", "sound"][-1].any())
+    odd += [f"cut {cut[240:244].round(3)}"] * (cut[242] > .1) + [f"{quick} flashes"] * (quick > 3) + [f"grain {grains:.3f}"] * (grains > .02)
+    odd += ["never rests"] * bool((page_[6 * FPS:] != page_[-1]).any()) + ["not off"] * bool(film["off", "white"][-1].any())
+    odd += [f"Cinema {film[name, 'white'][-1][0]}" for name, want in (("white", 255), ("back", 89)) if abs(film[name, "white"][-1][PLACES["behind"]].astype(int) - want).max() > 1]
+    for name, make in kind.items():
+        now = dials.dials(make())
+        for what, part in [("light", now["light"]), *([("speed", now["speed"])] if now["speed"] is not None else []), *now["places"].items()]:
+            for to in (part, 0., .3, 1.):
+                found = dials.dials(set_(make, **{what: to}))
+                if abs(({**found, **found["places"]})[what] - to) > .01:
+                    odd.append(f"{name}: {what} set to {to:.2f}")
+    check("dials", not odd, "; ".join(odd) or f"dark red gives {red.round(3)}, grain at most {grains:.4f}, {quick} flashes")
+
+
 def side_by_side(folder):
     from PIL import Image, ImageDraw
     names = {"sunset": None, "white": "white", "black": "sound", "red": "red", "page": "page", "pan": "pan"}
@@ -314,7 +348,7 @@ def side_by_side(folder):
 
 def films(layers, pool):
     """{name: {scene: what the lights got}} of these {name: layers}."""
-    jobs = [(name, scene_) for name in layers for scene_ in SCENES]
+    jobs = [(name, scene_) for name in layers for scene_ in SCENES if scene_ != "dark red"]
     found = {name: {} for name in layers}
     for (name, scene_), film in zip(jobs, pool.map(play, [(layers[name], scene_, 12.) for name, scene_ in jobs], chunksize=2)):
         found[name][scene_] = film
@@ -325,6 +359,7 @@ def main():
     assert list(TABLE) == [name for name, *_ in kinds.KINDS], "each kind has its row"
     with multiprocessing.get_context("spawn").Pool(2) as pool:
         behave(films({name: make() for name, _, make in kinds.KINDS}, pool))
+        sliders(pool)
     clock(), places(), all_lights(), before()
     if os.environ.get("V4_SHOTS"):
         side_by_side(os.environ["V4_SHOTS"])

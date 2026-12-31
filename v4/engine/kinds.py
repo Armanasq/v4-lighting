@@ -9,6 +9,7 @@ one that no number can tell from another is only another name. docs/dev/KINDS.md
 How strong a light is stands here as the devices get it, 0 to 1. Half of that is about a fifth of the light.
 """
 from ..core import regions
+from ..core.dials import DARKER
 from ..core.palettes import white
 from .scenes import layer, session
 
@@ -16,7 +17,6 @@ WARM, SOFT, DAY = 2200, 3000, 5000  # kelvin
 # How much light and how warm that of an office is through the day: (hour, kelvin, share of the most light). In the evening little and warm light, as lighting
 # research advises it (Brown and others 2022). It knows the clock and not the sun
 OFFICE = (0, 2200, .07), (5, 2200, .07), (7, 3000, .25), (9, 5000, .55), (16, 5000, .55), (18, 3800, .4), (20, 2900, .2), (22, 2200, .07), (24, 2200, .07)
-DARKER = {"behind": "Darker: monitor", "desk": "Darker: desk", "gear": "Darker: keys", "room": "Darker: room"}
 
 
 def places(**shares):

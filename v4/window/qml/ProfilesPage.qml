@@ -110,14 +110,15 @@ Item {
                     text: D.message || (root.one.layers === 1 ? "One effect. " : root.one.layers + " effects on top of each other. ") + root.one.used; Accessible.role: Accessible.StaticText; Accessible.name: text } }
             WonderWaits { width: parent.width }
             DayLeft { width: parent.width; bottomPadding: 6 }
+            Dials { width: parent.width; bottomPadding: 6 }
             Btn { width: parent.width; primary: U.now.shows !== true; sign: "layers"; size: 14; text: "Change its effects"; hint: "In the Studio, for all devices"; onClicked: window.go("studio") }
             Row { spacing: 8
                 Btn { sign: "star"; size: 14; text: "Favorite"; checked: root.one.favorite === true; hint: "Favorites come first in every list"; onClicked: P.star(!root.one.favorite) }
                 Btn { sign: "chevron-left"; hint: "Earlier in the list"; enabled: root.one.first === false; onClicked: P.move(-1) }
                 Btn { sign: "chevron-right"; hint: "Later in the list"; enabled: root.one.last === false; onClicked: P.move(1) }
             }
-            Txt { text: "Tempo of all its effects"; size: 14; color: T.muted; height: 24; verticalAlignment: Text.AlignBottom }
-            Row { spacing: 8
+            Txt { visible: tempo.visible; text: "Tempo of all its effects"; size: 14; color: T.muted; height: 24; verticalAlignment: Text.AlignBottom }
+            Row { id: tempo; visible: P.ambient_dials.shows !== true || P.ambient_dials.timed === true; spacing: 8   // the light of a screen has none
                 Fader { width: about.width - 64; from: 25; to: 400; stepSize: 5; value: root.one.tempo || 100; say: "Tempo of all its effects"; onChanged: (v, drag) => P.setTempo(v, drag) }
                 Txt { width: 56; height: 28; strong: true; horizontalAlignment: Text.AlignRight; text: root.one.tempo + " %" }
             }

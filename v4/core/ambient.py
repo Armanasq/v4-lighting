@@ -31,6 +31,9 @@ SETTLES, SLIP = 1., .2      # seconds that new bars must stay the same, and how 
 DARK = .01, .02             # red, green and blue of a light together, at most 3: goes out below the first, and on above the second. In less than that an LED has
                             # one or two steps of each color, and gray turns blue or green
 STILL, THERE = .01, .002    # in the square root of light: less than that is no change, and so near to it a change has arrived. 1 / 255 on a screen is .003 to .013
+FULL = .03, .2               # in the square root of light: at the most brightness a picture darker than the first stays dark, and from the second on, (51, 51, 51), a light gives all it can
+NOISE = .03                  # what is this far off its aim, in the same measure, is followed twice as fast as noise is, and three times as far ten times as fast
+LEVEL = .3                   # how calm the light is at least that is made brighter than the picture: noise would get up to nine times as large. See Calm
 GLOW = .06                  # the most light of a light that glows where the screen is black
 
 
@@ -221,7 +224,7 @@ class Calm:
         off = np.abs(wanted - self.shown).max(axis=1, keepdims=True)
         gone = max(now - self.last, 0.) if self.last is not None else math.inf
         self.most = np.maximum(off, self.most * math.exp(-gone / .2))  # so that a cut goes on as fast as it began
-        part = 1 - np.exp(-np.minimum(gone * (1 + (self.most / .08) ** 2) / max(self.slow, 1e-6), gone / max(self.ease, 1e-6)))
+        part = 1 - np.exp(-np.minimum(gone * (1 + (self.most / NOISE) ** 2) / max(self.slow, 1e-6), gone / max(self.ease, 1e-6)))
         self.moves = self.moves | (off >= STILL)
         self.shown = np.where(self.moves, np.where(off < THERE, wanted, self.shown + (wanted - self.shown) * part), self.shown)
         self.moves, self.last = self.moves & (off >= THERE), now  # it arrives and stays, so that the service can rest
@@ -229,12 +232,24 @@ class Calm:
         return np.where(light.sum(axis=1, keepdims=True) < DARK[0], 0, light)
 
 
-def tinted(light, vivid, back, glow=0.):
+def lifted(light, much):
+    """The same colors with more light, up to all that a light can give where `much` is 1. What is as good as black stays dark, as its color is only noise.
+    In the square root of light, in which equal steps look about equal."""
+    most = light.max(axis=1, keepdims=True)
+    root = np.sqrt(most)
+    part = np.clip((root - FULL[0]) / (FULL[1] - FULL[0]), 0, 1)
+    aim = root + much * (np.maximum(part * part * (3 - 2 * part), root) - root)
+    return light * aim ** 2 / np.maximum(most, 1e-9)
+
+
+def tinted(light, vivid, back, glow=0., bright=.5):
     """The light that the lights give: with stronger or weaker colors than the screen, and so that it looks right on a wall that gives back `back` of it (linear).
-    That never takes more current than without, and too much light keeps its hue. `glow`, 0 to 1: how much of a white glow stays where the screen is black."""
-    if vivid != 1 or glow:
+    That never takes more current than without, and too much light keeps its hue. `glow`, 0 to 1: how much of a white glow stays where the screen is black.
+    `bright`: .5 is the light of the screen, 1 all that the lights can give in its colors, 0 none."""
+    if vivid != 1 or glow or bright > .5:
         gray = (light @ (.2126, .7152, .0722))[:, None]
-        light = np.maximum(gray + (light - gray) * vivid, 0) + np.maximum(glow * GLOW - gray, 0)
+        light, glows = np.maximum(gray + (light - gray) * vivid, 0), np.maximum(glow * GLOW - gray, 0)
+        light = (lifted(light, 2 * bright - 1) if bright > .5 else light) + glows
     given = light / np.maximum(back / np.maximum(back.max(axis=1, keepdims=True), 1e-6), LEAST)
     given = given * light.sum(axis=1, keepdims=True) / np.maximum(given.sum(axis=1, keepdims=True), 1e-9)
-    return given / np.maximum(given.max(axis=1, keepdims=True), 1)
+    return given / np.maximum(given.max(axis=1, keepdims=True), 1) * min(2 * bright, 1) ** 2

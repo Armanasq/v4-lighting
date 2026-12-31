@@ -9,6 +9,8 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 
 - Kinds of ambient light, in a list of their own on the page Profiles: Cinema, Movie, Game, Competitive, Sport, Office, Ambient Focus, Coding at Night, Reading, Music and Picture, Party, Relax and
   Video Call. Each has a picture and a sentence. One click puts it on, and another one brings back the profile from before. Make one your own to change it and give it a name.
+- Ambient light has its own sliders on the page Profiles: **Brightness**, up to lights that are always full, **Speed**, up to at once, and how much of the light each place gets.
+- Light from the screen follows changes of a middle size sooner: with Sport from .72 to .33 s, by our measurements without a strip.
 - The effect Screen has *Time for a sudden change*, so that a cut in a film does not flash.
 - An effect can follow the time of day, and a profile can come by itself at an hour.
 - Wonders: effects for which the whole place plays one piece. **Sea on the Wall**: the sea rises behind the desk until your monitor stands in it. A key throws up a wave at its place, fast typing

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 
-from ..core import looks, pictures, settings, vendor_profiles
+from ..core import dials, looks, pictures, regions, settings, vendor_profiles
 from ..core.store import read_looks
 from ..engine import native, samples
 from . import keycaps, kinds, wonders
@@ -194,6 +194,22 @@ class Profiles(QObject):
     @Slot(bool)
     def star(self, on):
         self._change("Favorite" if on else "No favorite any more", lambda _, look: look.update(favorite=on))
+
+    @Property("QVariantMap", notify=changed)
+    def ambient_dials(self):
+        """How bright and how quick the ambient light that shows is, in percent, and how much of it each place gets that has lights. {"shows": False} for other profiles."""
+        look = looks.find(self.data, self.bridge.current)
+        if not look or look["category"] != "Ambient" and not any(layer["pattern"] == "screen" for layer in look["layers"]):
+            return {"shows": False}
+        found, there = dials.dials(look["layers"]), self.bridge.regions_lights()
+        return {"shows": True, "light": round(found["light"] * 100), "follows": found["speed"] is not None, "speed": round((found["speed"] or 0) * 100),
+                "timed": any(layer["pattern"] not in ("screen", "sync", "map", "day") or len(layer.get("colors", ())) > 1 and "signal" not in layer for layer in look["layers"] if layer["pattern"] != "map"),
+                "places": [{"name": place, "label": regions.PLACES[place], "part": round(part * 100)} for place, part in found["places"].items() if there.get(("place", place))]}
+
+    @Slot(str, float, str)
+    def turn(self, what, percent, drag):
+        """Brightness, speed or the share of a place, see dials()."""
+        self._change("Ambient light", lambda _, look: dials.turn(look["layers"], what, min(max(percent / 100, 0), 1)), drag)
 
     @Slot(int, str)
     def setTempo(self, percent, drag):

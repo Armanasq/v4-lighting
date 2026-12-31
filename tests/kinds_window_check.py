@@ -18,6 +18,8 @@ Pass criteria, written before the first run:
   time    Ambient Focus with 41.2 minutes left says "Focus, 42 min left" on Profiles and on the page of a device, within the window and not cut off, at both sizes. "Pause" and "Start again" reach
           the service; paused it says so and offers "Go on"; at the end "Your time is over". The slider makes it 25 minutes, which Undo takes back, and in the Studio the setting says "50 min" and
           nothing of a speed. With Movie nothing of this is there
+  dials   Movie shows "Ambient light" with Brightness, Speed and a slider for each place that has lights, whole and within the window of 1440 x 900, and no "Tempo", which does nothing there.
+          Brightness and Speed at 100 % are kept in the profile and said by the window; one drag is one step of Undo, and two Undos bring Movie back layer for layer. Ice Blue has none of it
   quiet   Qt has nothing to say about any .qml file
 """
 import json
@@ -250,6 +252,7 @@ def window():
     there, else_ = (looks.shown(data(), ["1532:0287"], app)["1532:0287"][0]["name"] for app in ("SomeGame", "editor"))
     check("app", went and at == "settings" and section == "apps" and (there, else_) == ("Game", "Ice Blue"), f"{at}: {section}; with the game in front {there}, else {else_}")
     time_left()
+    sliders()
     view.setSource(QtCore.QUrl())
     check("quiet", not problems, "; ".join(problems[:4]))
 
@@ -312,6 +315,32 @@ def time_left():
     gone = not words("Your time is over") and not words("Start again")
     check("time", all(seen.values()) and asked == [{"do": what, "pattern": "day"} for what in ("pause", "again", "go on")] and set_ == [25, 50] and not speed and gone,
           f"not seen: {[name for name, found in seen.items() if not found]}, asked {[one.get('do') for one in asked]}, minutes {set_}, speed {speed}, gone {gone}")
+
+
+def sliders():
+    view.resize(1440, 900)
+    P.take("Movie")
+    place("profiles")
+    first, said = json.dumps(current()["layers"]), P.ambient_dials
+    seen = {text: words(text) for text in ("Ambient light", "Brightness", "Speed")}
+    tempo = words("Tempo")
+    shot("dials-1440")
+    view.resize(820, 520)
+    shot("dials-820")
+    view.resize(1440, 900)
+    for what in ("light", "speed"):
+        for percent in (70, 85, 100):
+            P.turn(what, percent, f"drag {what}")
+        spin(.2)
+    full = P.ambient_dials
+    shot("dials-full")
+    bridge.undo(), bridge.undo()
+    back = json.dumps(current()["layers"]) == first
+    P.take("Ice Blue")
+    spin(.2)
+    other = P.ambient_dials["shows"] or words("Ambient light")
+    check("dials", all(seen.values()) and not tempo and said["shows"] and full["light"] == full["speed"] == 100 and back and not other,
+          f"seen {seen}, tempo {tempo}, first {said}, full {full}, back {back}, with another {other}")
 
 
 try:

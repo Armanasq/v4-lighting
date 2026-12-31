@@ -314,6 +314,9 @@ Each of them uses all your lights, also one that is on its own.
 | **Relax** | the colors of a sunset, once round in a minute | yes | less | less | less |
 | **Video Call** | bright neutral white from the lights in front of you | yes | dark | less | lamps in front |
 
+- **Ambient light**, at the right of the page Profiles, has the sliders for the one that shows. **Brightness**: at 50 % the lights are as bright as the picture, and at 100 % they give all they can in
+  the colors of the picture, also in dark scenes. Black stays dark. **Speed**: at 100 % nothing is held back. That is the quickest and also the most restless. **How much each place gets**: the light
+  behind the monitor, round the desk, of the keyboard and in the room. **Reset** brings back how it was.
 - Tell the app where your lights are, on the pages **Desk** and **Room**. Without a strip behind a monitor, the one round the desk takes its part, and without any strip the keyboard does.
 - **Make it your own** makes a copy, such as "My Movie", in the same list and opens it in the Studio. The ready-made one stays as it is. There the layers called *Darker* say how much less light a
   place gets: move their *Strength*. The name is changed at the right of the page Profiles.

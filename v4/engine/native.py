@@ -647,7 +647,7 @@ class Engine:
 def _shown():
     """[(number in a look's values, name), ...] of what Watching() is told."""
     names = [p.name.decode() for p in _parameters()]
-    return [(names.index(name), name) for name in ("shows", "depth", "smooth", "vivid", "glow", "ease")]
+    return [(names.index(name), name) for name in ("shows", "depth", "smooth", "vivid", "glow", "ease", "light")]
 
 
 LIGHT = pictures.linear(np.arange(256) / 255).astype(np.float32)  # of each value of a byte
@@ -666,9 +666,9 @@ class Watching:
     """What the lights of an engine show of the screens, for one layer. The table of core/ambient.py is worked out anew when a light, a monitor or a black
     bar moved, and a picture that is the same as the last one is not looked at again."""
     def __init__(self, engine, said):
-        self.shows, self.depth, smooth, self.vivid, self.glow, ease = said
+        self.shows, self.depth, smooth, self.vivid, self.glow, ease, self.light = said
         self.lights = [(device, engine.points[device.id]) for device in engine.devices]
-        self.calm, self.count = ambient.Calm(smooth, ease), sum(len(points) for _, points in self.lights)
+        self.calm, self.count = ambient.Calm(max(smooth, ambient.LEVEL) if self.light > .5 else smooth, ease), sum(len(points) for _, points in self.lights)
         self.seen = self.where = self.wanted = None
         self.parts, self.bars = [], {}  # parts: [(number of the monitor, the numbers of its lights, Table)]
 
@@ -682,6 +682,8 @@ class Watching:
         if self.wanted is None:
             return None
         light = self.calm.step(self.wanted, now)
+        if self.light > .5:  # only now, or the grain of a dark film would get brighter before it is smoothed
+            light = self.tinted(light)
         return np.concatenate([pictures.encoded(light), np.ones((self.count, 1))], axis=1).astype(np.float32)
 
     def look(self, seen, placed, now):
@@ -693,7 +695,13 @@ class Watching:
             self.where, self.parts = (placed, inside), self.arrange(placed, {n: (one.shape[1], one.shape[0]) for n, one in shown.items()}, inside)
         light = np.zeros((self.count, 3), np.float32)
         for n, numbers, table in self.parts:
-            light[numbers] = ambient.tinted(table.of(shown[n]), self.vivid, table.back, self.glow)
+            light[numbers] = table.of(shown[n])
+        return light if self.light > .5 else self.tinted(light)
+
+    def tinted(self, light):
+        light = light.copy()
+        for _, numbers, table in self.parts:
+            light[numbers] = ambient.tinted(light[numbers], self.vivid, table.back, self.glow, self.light)
         return light
 
     def arrange(self, placed, grids, inside):

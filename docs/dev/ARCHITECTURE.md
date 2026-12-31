@@ -18,7 +18,7 @@ v4/
                      silence.py, elsewhere.py, sealed.py, being.py: the small being of light, dream.py: the desk dreams of the day.
                      day.py: the day of Ambient Focus and its clock, which the player has, so that it goes on while another profile covers it
                      music.py: the drums, beat, notes and sides in it, found by native/music.c
-                     samples.py: the ready-made profiles. kinds.py: those for ambient light, see KINDS.md
+                     samples.py: the ready-made profiles. kinds.py: those for ambient light, see KINDS.md. Their sliders are in core/dials.py
   devices/           base.py: the interface of every light. detect.py: finds hardware, sends nothing
                      products/: the list of lights and their drivers. catalog.py: names whatever is plugged in with it
                      untried.py: which of them stay dark until the user asks, or

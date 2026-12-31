@@ -2127,7 +2127,7 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
     {{"unsent", "The Color Nobody Sent", "A piece of one minute that your eyes play themselves. Begin it with the button, and look at the dot.", 0, V4E_UNUSED,
       COLORS(0xD21EFF), {R(BALANCE, .5, 1.6, 1), SECONDS(1, 4, 1.3)}}, picture, ENDLESS},
     {{"screen", "Screen", "Your screen goes on over the lights: each shows what is on the edge next to it.", V4E_TO_SCREEN, V4E_UNUSED, COLORS(0xFFFFFF),
-      {R(SHOWS, 0, 4, 0), R(DEPTH, .02, 1, .05), PART(SMOOTH, .3), R(VIVID, 0, 2, 1), PART(GLOW, 0), R(EASE, 0, 5, 0)}}, picture, ENDLESS},
+      {R(SHOWS, 0, 4, 0), R(DEPTH, .02, 1, .05), PART(LIGHT, .5), PART(SMOOTH, .3), R(VIVID, 0, 2, 1), PART(GLOW, 0), R(EASE, 0, 5, 0)}}, picture, ENDLESS},
     {{"day", "One Day", "The sun rises at the left end of the desk, passes over the monitor and sets at the right. Then the moon and the stars come out.", 0, V4E_UNUSED, COLORS(0xFFFFFF),
       {R(MINUTES, 5, 240, 50)}}, picture, ENDLESS},  /* worked out in Python too */
 
