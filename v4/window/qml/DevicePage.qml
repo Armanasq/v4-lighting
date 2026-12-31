@@ -142,7 +142,7 @@ Item {
             Row {
                 id: rest
                 spacing: 6
-                Rectangle { visible: used.count > 0; width: 1; height: 24; y: 4; color: "#40ffffff" }
+                Rectangle { visible: used.count > 0 && !bar.two; width: 1; height: 24; y: 4; color: "#40ffffff" }
                 Repeater { id: used; model: (root.page.painted || []).slice(0, 4)
                     Dot { required property string modelData; shade: modelData; say: "Used color " + modelData; y: 2 } }
                 Btn { height: 32; size: 14; text: "Clear"; hint: "Take their own color away, so the effects show again"; enabled: root.page.coloredSelected === true; onClicked: D.paint("", "") }
