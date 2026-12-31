@@ -3,7 +3,7 @@ import QtQuick.Effects
 // One choice out of a few, all of them visible.
 Rectangle {
     id: root
-    property var options: []         // [{name, label, icon}]
+    property var options: []         // [{name, label, icon, say}], say for screen readers if the label alone is not clear
     property string value
     property int size: 14
     property real pad: 14
@@ -19,7 +19,7 @@ Rectangle {
                 required property var modelData
                 readonly property bool on: root.value === modelData.name
                 width: Math.max(inner.implicitWidth + 2 * root.pad, 24); height: root.height - 6
-                Accessible.role: Accessible.RadioButton; Accessible.name: modelData.label; Accessible.checked: on; Accessible.focusable: true
+                Accessible.role: Accessible.RadioButton; Accessible.name: modelData.say || modelData.label; Accessible.checked: on; Accessible.focusable: true
                 Accessible.onPressAction: root.picked(modelData.name)
                 activeFocusOnTab: true
                 Keys.onSpacePressed: root.picked(modelData.name); Keys.onReturnPressed: root.picked(modelData.name); Keys.onEnterPressed: root.picked(modelData.name)

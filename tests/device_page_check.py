@@ -572,10 +572,10 @@ ANY = (  # of every strip
     "The app dims the strip to what you enter# That helps against a supply that is too small | Under it | Under its edge | What is known about SP#E | "
     "What the strip takes in W per metre | White on the selected lights | Yellow on the selected lights | Yes")
 OLD = {  # what the page before had, written down by this part in it with "write"
-    "free": ANY + " | " + ("Back left corner | Behind | End | End of the strip | Front | Front left corner | In segments | Left | Right | Start | Start here | Start here in the picture | "
-        "Start of the strip | Starting corner | Turn direction | the front | the right side"),
-    "desk": ANY + " | " + ("Back left corner | Back right corner | Behind | End | End of the strip | Feed it from both ends# | Front | Front left corner | Front right corner | In segments | "
-        "Left | Right | Start | Start here | Start here in the picture | Start of the strip | Starting corner | Turn direction | the front | the right side"),
+    "free": ANY + " | " + ("Back left corner | Behind | End | End of the strip | Front | Front left corner | Divide into segments | Left | Right | Start | Start here | Start here in the picture | "
+        "Start of the strip | Starting corner | Turn direction | First along the front | First along the right side"),
+    "desk": ANY + " | " + ("Back left corner | Back right corner | Behind | End | End of the strip | Feed it from both ends# | Front | Front left corner | Front right corner | Divide into segments | "
+        "Left | Right | Start | Start here | Start here in the picture | Start of the strip | Starting corner | Turn direction | First along the front | First along the right side"),
     "segments": ANY + " | " + ("Add | Add a corner | Blink this segment white for # seconds | Corner # of segment # | Feed it from both ends# | Height of segment # above the desk in cm | "
         "Later on the data line | Length of segment # in cm | Lights on segment # | Lights per metre on segment # | One piece again | Remove this segment | Segment # | "
         "Segment # shines | Split | Surface of segment # | Turn its direction"),

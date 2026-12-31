@@ -331,7 +331,7 @@ DESK = ("# cm | # devices lit | # of # nodes have a light | # × # = # nodes | A
         "of the device in cm | Desk | Distance between chips in cm | Draw a polygon | Draw a rectangle | Draw an ellipse | Each light | Effect to add | Effects "
         "| End | End of the strip | Every light shows the effect where it is | Follows the profile | Front | Front left corner | Front right corner | Gear | "
         "Goliathus Extended Chroma | Height of the device in cm | Hide BlackWidow V# | Hide Goliathus Extended Chroma | Hide SP#E | Hide Shelf lamp | Hide "
-        "SteelSeries KLC | Hide Test mouse | Hide the mesh | How clearly devices are drawn | In segments | In the list | In the scene | It is right there | It "
+        "SteelSeries KLC | Hide Test mouse | Hide the mesh | How clearly devices are drawn | Divide into segments | In the list | In the scene | It is right there | It "
         "runs | Its controller lights # pieces | LEDs per metre | Larger | Layout | Left | Length in cm | Lights in the room | Mesh | Mirrors | Most nodes have "
         "none | Name of the group | Next profile | No node is chosen | Nodes across | Nodes of the mesh | On | On its own | On top | One color for the choice | "
         "Pictures | Preview | Previous profile | Profile Synced Rainbow | Profile of the choice | Regions | Remove Together | Rename | Rename BlackWidow V# | "
@@ -341,7 +341,7 @@ DESK = ("# cm | # devices lit | # of # nodes have a light | # × # = # nodes | A
         "Toward you in cm | Turn BlackWidow V# | Turn BlackWidow V# off | Turn Goliathus Extended Chroma off | Turn SP#E off | Turn Shelf lamp off | Turn "
         "SteelSeries KLC off | Turn Test mouse | Turn Test mouse off | Turn direction | Turn left by # degrees | Turn right by # degrees | Turn the lights off "
         "| Turned in degrees | Undo | Use its own effects when they come near | Whole desk | Width of the desk in cm | Width of the device in cm | With the "
-        "desk | cm | inch | mm | the front | the right side")
+        "desk | cm | inch | mm | First along the front | First along the right side")
 ROOM = ("# cm | # devices lit | # of # nodes have a light | # × # × # = # nodes | Above the floor in cm | Add | Add a region | All lights are on the desk now | "
         "All profiles | All with a light | Behind | Brightness of all lights | Choose | Choose another place | Choose nodes one by one | Choose nodes with a "
         "frame | Choose nothing | Color of it | Color of the floor | Color of the walls | Copy | Depth of it in cm | Depth of the room in cm | Desk | Drag to "
@@ -353,7 +353,7 @@ ROOM = ("# cm | # devices lit | # of # nodes have a light | # × # × # = # node
         "Settings | Settings of Together | Side | Simulate | Smaller | Snap | Spacing of the mesh in cm | Standard size | Start | Starting corner | The room | "
         "Thickness of the back in cm | This mesh | To see and measure the room | To the right in cm | Together | Together shows | Together shows in | Top | "
         "Toward you in cm | Turn direction | Turn left by # degrees | Turn right by # degrees | Turn the lights off | Turned in degrees | Undo | Width of it in "
-        "cm | Width of the arms in cm | Width of the room in cm | Work light in this picture | cm | inch | mm | the front | the right side")
+        "cm | Width of the arms in cm | Width of the room in cm | Work light in this picture | cm | inch | mm | First along the front | First along the right side")
 # Add lights now says the name that the user gave a light ("Shelf lamp"), before that its model ("ELK-BLEDOM")
 ADDING = ("# devices lit | Add it | Address | All gear | All profiles | Anything can be behind such a port | Brightness of all lights | Cancel | Desk | Gear | "
           "Kind of light | Network and Bluetooth | Next profile | Previous profile | Profile Synced Rainbow | Remove Shelf lamp | Remove SP#E | Room | Search now "

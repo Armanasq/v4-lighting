@@ -46,11 +46,13 @@ Column {
     Column {
         visible: root.edged; width: parent.width; spacing: 8
         Txt { visible: !root.picture; text: "Starting point"; size: 16; strong: true; height: 26 }
+        Txt { visible: root.picture; text: "It starts at this corner"; size: 14; color: T.muted; height: 18 }
         Choice { width: parent.width; height: 34; say: "Starting corner"; value: root.start.corner || ""; options: K.CORNERS; onPicked: n => K.setTip("start", n, root.start.ahead, root.start.text) }
-        Txt { text: "From there along"; size: 14; color: T.muted; height: 18 }
+        Txt { text: "And runs along this side first"; size: 14; color: T.muted; height: 18 }
         Segment {
             size: 13; pad: 12; value: root.start.ahead ? "on" : "back"
-            options: [{name: "on", label: root.sides[0]}, {name: "back", label: root.sides[1]}]
+            function named(side) { const word = side.replace("the ", ""); return word.charAt(0).toUpperCase() + word.slice(1) }
+            options: root.sides.slice(0, 2).map((side, i) => ({name: i ? "back" : "on", label: named(side), say: "First along " + side}))   // "Front" alone is the button above too
             onPicked: n => K.setTip("start", root.start.corner, n === "on", root.start.text)
         }
         Field { width: parent.width; label: "From the corner"; labelWidth: 112; say: "Start, distance from the corner"; value: root.start.text || ""; unit: K.unit; onEntered: t => K.setTip("start", root.start.corner, root.start.ahead, t) }

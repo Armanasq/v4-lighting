@@ -13,7 +13,7 @@ Pass criteria, written before the first run, worked out by hand. The desk is 120
             light ends 272.5 right of the middle and 130 above the desk, 27.25 and 13 cm. With 1800 it is 94 too long. A button takes the way as the length and nothing is
             said any more. In the common case nothing is typed: the way is the length, also after its inset changed from 20 to 30, which is 80 mm less. 80 mm to the wall and a
             wall of #C8B496 are saved, one step of Undo each. A click on the top left corner in the picture starts it there, and its first way is then down
-  parts     "In segments" makes one segment of each straight part, and no light moves by more than .05 mm. The rows can be chosen, moved, turned round, split and
+  parts     "Divide into segments" makes one segment of each straight part, and no light moves by more than .05 mm. The rows can be chosen, moved, turned round, split and
             removed by keyboard and by mouse. Lights said by the user that do not add up to those of the controller are said in words
   drag      a corner of a segment pulled with the mouse goes as far as the mouse, within half a pixel of the picture, and does not jump to it first (it did until 31 Dec 2026), as one step of Undo; an arrow key moves it by 10 mm.
             The next segment, which began at this corner, still does. Snapped, a point near the back edge goes beside it, 5 mm outside. Escape during a drag leaves all as it was
@@ -290,7 +290,7 @@ def window():
     K.setNumber("length", "340")
     spin()
     before = spots(DESK)
-    click("In segments")
+    click("Divide into segments")
     off = max(math.dist(a, b) for a, b in zip(before, spots(DESK)))
     parts = lambda: Y.property("now")["list"]  # noqa: E731
     count = len(parts())

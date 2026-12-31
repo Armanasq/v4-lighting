@@ -2940,7 +2940,7 @@ def lay_strip(w, depth):
     for old, new in (("Front right", "Back left"), ("Back left", "Front right")):
         w.click("Starting corner: " + old)
         w.click(new)
-    w.click("the front")
+    w.click("First along the front")
     w.write("Start, distance from the corner in mm", "300")
 
 
