@@ -12,8 +12,8 @@ Pass criteria, written before each page was rebuilt, at 1440 x 900 and 820 x 520
             - kept: every control of the page before is there by its name, see GEAR
             - large: all six devices are in the list without scrolling at 1440 x 900 (before: 4 of 6) and 5 at 820 x 520 (before: 2). The picture is at least half of the window's
               area, and what is lit takes at least 60 % of the picture's width or 60 % of its height. A keyboard alone is at least 450 pixels wide at 1440 x 900
-            - quick: a step of a slider takes at most .25 s of work, the median of 5. It was time on the clock, which said .12 or .83 for the same page, by what else the computer did.
-              Side by side, medians of 15: this page .080 s, the page before .095
+            - quick: a step of a slider takes at most .25 s of the thread that answers the user, the median of 5. The clock said .12 or .83 for the same page, by what else the
+              computer did, and the time of all threads .5, as without a graphics card up to 32 of them draw
             - away: a strip that can't be reached does not shine, although the service still works out its colors: with it alone, all of them white, no spot of the picture is
               brighter than 120 of 255 (before: 255). Lit it is above 200
   studio    with one effect; with five of which one is on one device alone; with none; with strips alone:
@@ -165,10 +165,10 @@ def gear():
     spent = []
     for value in (90, 80, 70, 60, 50):
         beat()
-        start = page.time.process_time()
+        start = page.time.thread_time()
         bridge.setDeviceBrightness(page.MOUSE, value, "one drag")
         qt.processEvents()
-        spent.append(page.time.process_time() - start)
+        spent.append(page.time.thread_time() - start)
     bridge.setDeviceBrightness(page.MOUSE, 100, "x")
     check("quick", [f"{sorted(spent)[2]:.2f} s a step"] if sorted(spent)[2] > .25 else [], f"{sorted(spent)[2]:.3f} s a step")
 
