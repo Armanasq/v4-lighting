@@ -1885,6 +1885,7 @@ def desk(choice=False):
         w.spin(.2)
         paths[name] = saved(strip.id)["bends"]
         w.shot("room-" + name.split()[0].lower())
+    w.key("Escape")  # the tip of the button that has the keyboard, and then the choice
     w.key("Escape")
     w.click("Lights in the room")
     w.click("In the list: SP548E")
