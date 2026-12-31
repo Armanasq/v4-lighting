@@ -129,11 +129,12 @@ _known = {}  # id -> Known
 
 def supply(entry, curve=power.PLAIN):
     """What feeds this strip of a user, see power.py."""
-    count = entry["count"]
+    count, guessed = entry["count"], 0
     if "zone" in entry:  # it does not say how many lights it has. ponytail: at 12 and 24 V a guess, and exact only with the watts that its user enters
         # At 5 V each LED takes its 20 mA for each color, however many of them one chip lights. Never fewer than the chips that get colors: the length may be wrong
-        count = max(entry["zone"], round(entry["length"] * entry.get("density", power.DENSE) / 1000)) if entry.get("volts") == 5 else entry["zone"]
-    return power.Supply(entry if measured(entry) else {key: value for key, value in entry.items() if key != "length"}, count, power.STRIP, curve)
+        count, least = max(entry["zone"], round(entry["length"] * entry.get("density", power.DENSE) / 1000)) if entry.get("volts") == 5 else entry["zone"], entry["zone"]
+        guessed = power.DENSE if "density" not in entry and count > least else 0
+    return power.Supply(entry if measured(entry) else {key: value for key, value in entry.items() if key != "length"}, count, power.STRIP, curve, guessed)
 
 
 class NetworkLight(base.Light):

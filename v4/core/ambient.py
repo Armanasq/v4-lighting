@@ -10,7 +10,7 @@ geometry is worked out once and a picture costs a few thousand multiplications: 
 Everything is in mm from the middle of the desk's top, as room.lifted() has it: x right, y toward the user, z up.
 """
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -37,7 +37,7 @@ GLOW = .06                  # the most light of a light that glows where the scr
 @dataclass(frozen=True)
 class Stand:
     """The picture of a monitor: the middle of its lower edge, where it looks (0: to the user, clockwise from above), its size, the light that is
-    fixed to its back, "" if none is known, and how far that is from the wall and the color of the wall."""
+    fixed to its back, "" if none is known, and how far that is from the wall and the color of the wall. `walls`: those of the other strips that light one, see walls()."""
     x: float
     y: float
     z: float
@@ -47,6 +47,11 @@ class Stand:
     light: str = ""
     wall: float = WALL
     color: int = WHITE
+    walls: tuple = ()
+
+    def wall_of(self, light, points):
+        """(mm, color) of the wall that these points of a strip light, which is not the one behind a monitor, or None."""
+        return next(((mm, color) for id, mm, color, back in self.walls if id == light and all(point[1] <= back for point in points)), None)
 
     def seen(self, points):
         """(across from its middle, up from its lower edge, in front of it) of points (x, y, z)."""
@@ -85,13 +90,21 @@ def stands(data):
     return found
 
 
+def walls(data):
+    """((id, mm, color, back), ...) of the strips whose user has said what the wall is like that they light, see desk.at_wall(). `back`: only their lights up to there, y, do."""
+    behind = 1 - desk.size(data["desk"])[1] / 2
+    return tuple((entry["id"], *entry["wall"], behind if where == "back" else math.inf)
+                 for entry in data["desk"]["arrangements"][data["desk"]["current"]]["devices"] if "wall" in entry and (where := desk.at_wall(entry)))
+
+
 def placed(data, monitors, shows=0):
     """Which monitor is where: [(Stand, its number in `monitors`), ...]. `shows`: 0 for all, or the one that counts from the left, from 1. Each place gets the
     monitor whose size is nearest. Without any place they stand side by side at the back of the desk."""
     chosen = list(range(len(monitors))) if not shows else [shows - 1] if shows <= len(monitors) else []
     sizes = {n: (monitors[n].wide, monitors[n].high) if monitors[n].wide > 50 and monitors[n].high > 50 else
              (USUAL[0], USUAL[0] * monitors[n].height / monitors[n].width) for n in chosen}
-    found, places, left = [], stands(data), set(chosen)
+    lit = walls(data)
+    found, places, left = [], [replace(stand, walls=lit) for stand in stands(data)], set(chosen)
     while places and left:
         _, stand, n = min(((abs(math.log(sizes[n][0] / stand.width)) + abs(math.log(sizes[n][1] / stand.height)), i, n) for i, stand in enumerate(places) for n in left))
         found.append((places.pop(stand), n))
@@ -101,7 +114,7 @@ def placed(data, monitors, shows=0):
     x, y = -(sum(wide for wide, _ in sizes.values()) + GAP * (len(chosen) - 1)) / 2, BACK - desk.size(data["desk"])[1] / 2
     for n in chosen:
         wide, high = sizes[n]
-        found.append((Stand(x + wide / 2, y, RAISED, 0, wide, high), n))
+        found.append((Stand(x + wide / 2, y, RAISED, 0, wide, high, walls=lit), n))
         x += wide + GAP
     return found
 
@@ -122,20 +135,19 @@ def _away(stand, points):
 class Table:
     """The cells that each light takes: `first`, `cell` and `weight` as v4e_weigh() wants them. `lights`: [[(x, y, z), ...] of each light]. `depth`: how
     far into the picture they look, as a share of its height. `back`: for each light the color of the wall that it shines at. `inside`: the part of the picture that
-    is not black bars, (left, top, right, bottom) from 0 to 1."""
-    def __init__(self, stand, lights, depth, columns, rows, inside=(0., 0., 1., 1.)):
+    is not black bars, (left, top, right, bottom) from 0 to 1. `walls`: for each light what Stand.wall_of() says, or nothing."""
+    def __init__(self, stand, lights, depth, columns, rows, inside=(0., 0., 1., 1.), walls=()):
         self.first, cells, weights = np.zeros(len(lights) + 1, np.int32), [], []
         across, up = (np.arange(columns) + .5) / columns, 1 - (np.arange(rows) + .5) / rows
         # where each cell is in mm if what is between the bars were the whole picture
         x = ((across - inside[0]) / (inside[2] - inside[0]) - .5) * stand.width
         y = (up - (1 - inside[3])) / (inside[3] - inside[1]) * stand.height
         within = (np.abs(x) <= stand.width / 2 + 1e-6, (y >= -1e-6) & (y <= stand.height + 1e-6))
-        color = np.array([stand.color >> 16 & 255, stand.color >> 8 & 255, stand.color & 255]) / 255
         self.back = np.ones((len(lights), 3))
         for i, points in enumerate(lights):
             sum_ = 0.
-            for middle, spread, behind in _parts(stand, points, depth * stand.height):
-                self.back[i] = pictures.linear(color) if behind else 1
+            for middle, spread, color in _parts(stand, points, depth * stand.height, walls[i] if walls else None):
+                self.back[i] = pictures.linear(np.array([color >> 16 & 255, color >> 8 & 255, color & 255]) / 255)
                 a, b = (np.where(ok, np.exp(-.5 * ((at - m) / s) ** 2), 0) for at, ok, m, s in zip((x, y), within, middle, spread))
                 sum_ = sum_ + np.outer(b / max(b.sum(), 1e-12), a / max(a.sum(), 1e-12))
             flat = (sum_ / len(points)).ravel()
@@ -146,20 +158,24 @@ class Table:
         self.cell, self.weight = np.concatenate(cells).astype(np.int32), np.concatenate(weights).astype(np.float32)
 
 
-def _parts(stand, points, depth):
-    """((across, up), (spread across, spread up), whether it is behind the monitor) in mm of the bell that each point of a light sees the picture through."""
+def _parts(stand, points, depth, wall=None):
+    """((across, up), (spread across, spread up), the color of the wall it lights) in mm of the bell that each point of a light sees the picture through."""
+    far, color = wall or (stand.wall, stand.color)
+    spot = SPOT * far
     u, h, front = stand.seen(points)
     away, a, b = _away(stand, points)
     for i in range(len(u)):
         if abs(u[i]) <= stand.width / 2 + AROUND and -AROUND <= h[i] <= stand.height + AROUND and BEHIND[0] <= front[i] <= BEHIND[1]:
             sides = stand.width / 2 - abs(u[i]), h[i], stand.height - h[i]  # to the edge beside it, below it and above it
-            side, along = min(sides), max(FINEST, SPOT * stand.wall)
+            side, along = min(sides), max(FINEST, spot)
             at = [math.copysign(stand.width / 2, u[i]) if sides[0] == side else a[i], (0. if sides[1] == side else stand.height) if side != sides[0] else b[i]]
-            yield at, (max(depth / 2, FINEST), along) if side == sides[0] else (along, max(depth / 2, FINEST)), True
+            yield at, (max(depth / 2, FINEST), along) if side == sides[0] else (along, max(depth / 2, FINEST)), color
         else:
             along = max(FINEST, FADES * away[i])
+            if wall and spot > FINEST:  # its light is that much wider there
+                along = math.hypot(along, math.sqrt(spot ** 2 - FINEST ** 2))
             inward = max(depth / 2, along)
-            yield (a[i], b[i]), (inward if abs(u[i]) > stand.width / 2 else along, inward if not 0 < h[i] < stand.height else along), False
+            yield (a[i], b[i]), (inward if abs(u[i]) > stand.width / 2 else along, inward if not 0 < h[i] < stand.height else along), color if wall else WHITE
 
 
 class Bars:

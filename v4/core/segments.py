@@ -55,6 +55,11 @@ def long(segment):
     return sum(math.dist(a, b) for a, b in pairwise(line(segment)))
 
 
+def slack(length, lights):
+    """The mm by which a strip may miss the end of its way before anybody is told: from one light to the next, as nobody lays or measures it better. 50 for one with few lights."""
+    return min(50, max(1, length / max(lights, 1)))
+
+
 def flat(segment):
     """Whether it lies on the desk like everything did before there were heights."""
     return AIMS[segment["on"]] == "up" and all(len(point) == 2 for point in segment["points"])

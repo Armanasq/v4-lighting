@@ -455,7 +455,7 @@ class Bridge(QObject):
                       "Controlled by Razer Synapse and Chroma Studio": "Razer Chroma"}.get(note, "")
         return {"id": id, "name": self.name(id), "reported": self.reported(id), "kind": kind, "link": link, "lit": bool(lit), "unlit": bool(kept), "controller": controller, "charge": self._charge(id) if lit or kept else "",
                 "state": "" if not lit else self.state(id, dark), "dark": bool(lit) and dark, "own": own, "away": bool(lit) and not dark and not own and lit.get("state") not in ("Lit", "Connecting", "", None),  # its picture must not shine
-                 "ownEffects": self.own_effects(id), "number": self._number(id), "slow": bool((lit or {}).get("steady")), "because": (lit or {}).get("because") or "it may store each color", "keeps": str((lit or {}).get("keeps", False)), "waits": waits, "moves": id in self._moving(), "power": (lit or {}).get("power", ""), "feeds": self._feeds(id), "undescribed": self._undescribed(id), "assumed": bool(device and device.assumed),
+                 "ownEffects": self.own_effects(id), "number": self._number(id), "slow": bool((lit or {}).get("steady")), "because": (lit or {}).get("because") or "it may store each color", "keeps": str((lit or {}).get("keeps", False)), "waits": waits, "moves": id in self._moving(), "power": (lit or {}).get("power", ""), "feeds": self._feeds(id), "undescribed": self._undescribed(id), **self._unplaced(id), "assumed": bool(device and device.assumed),
                 "switch": self.switchable(id), "on": self._switched_on(id), "trying": self.trying(id), "setup": not lit and not self.trying(id) and bool(listed and adding.untried(listed)),
                 "back": {"own": ", back to its own lighting", "start": ", soft white until the computer starts again", "kept": ", it gets back the effect it had before"}.get(self.after(id, listed), ""),
                 "note": note, "fix": self._fix() if not lit and not kept and id in self._fixable() else "",
@@ -602,6 +602,14 @@ class Bridge(QObject):
         asks = lamp.get("asks") or ()  # nothing for a lamp
         return lamp.get("spacing") is None if "leds" in asks else "supply" in asks and "volts" not in (lamp.get("supply") or {})
 
+    def _unplaced(self, id):
+        """"hint": what a strip from before the app asked still has to be told, and "upright": whether that is only if a side of it is upright, see desk.unsaid()."""
+        entry = next((e for e in self.store.data["desk"]["arrangements"][self.store.data["desk"]["current"]]["devices"] if e["id"] == id), {})
+        upright, unsaid = desk.unsaid(entry), self._undescribed(id)
+        return {"upright": upright, "hint": "The light on the wall needs to know where this strip is: does it stand upright behind the desk?" if upright else
+                "" if not unsaid else "Set it up, as nobody has said yet how it is built." if entry.keys() & {"screen", "place"} or desk.at_wall(entry) else
+                "Set it up, as the light on the wall needs to know where this strip is."}
+
     @staticmethod
     def _fed_there(strip):
         """The supply of a strip on a serial port, as its driver has it."""
@@ -612,7 +620,7 @@ class Bridge(QObject):
     @staticmethod
     def follows(tells, odd, said):
         """What follows from the answers about a supply, for Feeds.qml: in words, and which of them the user should look at again, each with what one click answers."""
-        return {"tells": tells, "odd": [{"key": key, "text": text, **({"button": f"Yes, {said.get('amps', 0):g} A", "put": "sure", "with": "yes"} if key == "amps" else {"button": "Leave it empty", "put": "watts", "with": ""})} for key, text in odd]}
+        return {"tells": tells, "odd": [{"key": key, "text": text, **({"button": f"Yes, {said.get('amps', 0):g} A", "put": "sure", "with": "yes", "other": "It is less"} if key == "amps" else {"button": "Leave it empty", "put": "watts", "with": ""})} for key, text in odd]}
 
     @staticmethod
     def fed(said, key, text):

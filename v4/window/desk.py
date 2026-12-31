@@ -240,11 +240,11 @@ class Desk(QObject):
             else:
                 tip["short"] = ""
                 tip["says"] = f"{self._text(tip['x'])}, {self._text(tip['y'])} {self.unit} from the middle of the desk"
-        off = said["off"]
-        said["trouble"] = "" if abs(off) < 1 else f"Its ends are {self._text(abs(off))} {self.unit} {'further apart' if off > 0 else 'closer together'} than the length you typed."
+        off, slack = said["off"], segments.slack(said["laid"], thing["count"])
+        said["trouble"] = "" if abs(off) < slack else f"Its ends are {self._text(abs(off))} {self.unit} {'further apart' if off > 0 else 'closer together'} than the length you typed."
         if said["hangs"]:
             said["trouble"] = f"{self._text(said['hangs'])} {self.unit} of it hang off the desk behind its end."
-        said["short"] = off < -1  # so the rest may hang there
+        said["short"] = off <= -slack  # so the rest may hang there
         said["laidText"] = f"{self._text(said['laid'])} {self.unit}"
         return said
 
@@ -882,7 +882,7 @@ class Desk(QObject):
             e.update(desk.along(now, device, e.get("length", device.width), what))
             if was["edge"]:  # it keeps its start, its direction and an end that was set
                 desk.lay(now, device, e, {"edge": what, "clockwise": was["clockwise"], **{k: [was[k]["corner"], was[k]["mm"]] for k in ("start", "end") if was[k]["set"]}})
-            if faces:
+            if what == "under":  # also on none of them: then its user has said that
                 desk.set_faces(now, device, e, faces)
         around = desk.Edge(self.now, device, what, faces).around
         long = next(e for e in self.now["devices"] if e["id"] == device.id).get("length", device.width)

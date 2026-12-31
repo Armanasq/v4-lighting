@@ -63,6 +63,9 @@ class Strips(QObject):
                  "card": next((card for card in self.cards if card["key"] == key), free),
                  "free": "Another strip is around the desk already, so this one is beside it until you say where it runs." if apart else "It lies free. Drag Start, or lay it along an edge to measure from a corner.",
                  "claims": f"In the room it is {claims}, and it is lit there. Choose a place to lay it here instead." if claims else ""}
+        where = desk.at_wall(entry) or ("back" if said["edge"] == "desk" or "back" in faces else "")
+        mm, color = entry.get("wall", (segments.WALL, segments.WHITE))
+        found["wallLit"] = {"part": where, "away": self.table._text(mm), "unit": self.table.unit, "color": f"#{color:06X}"} if where else {}
         return {**found, **{"screen": self._screen, "place": self._place, "segments": self._segments}.get(way, lambda *_: {})(device, entry)}
 
     def _say(self, mm):
@@ -78,6 +81,28 @@ class Strips(QObject):
             faces = set(desk.ends(now, device, e)["faces"])
             desk.set_faces(now, device, e, faces | {side} if on else faces - {side})
         self._edit("Side", change)
+
+    @Slot(str, bool)
+    def sayUpright(self, id, on):
+        """What nobody has said yet about a strip under the edge of the desk, see desk.unsaid(): its part behind is upright, or all of it is below. The rest stays."""
+        self.table.select([id], "only")
+        self.table.along("under", ["back"] if on else ())
+
+    @Slot(str, str, str)
+    def setWall(self, key, text, drag):
+        """How far the wall is that this strip lights, or its color. The one behind a monitor has setScreen()."""
+        one = self._one()
+        if not one:
+            return
+        mm, color = one[1].get("wall", (segments.WALL, segments.WHITE))
+        if key == "wall":
+            if (mm := self.table._read(text, self.table.unit)) is None:
+                return
+        else:
+            color = int(text[-6:], 16)
+        self._edit("Distance to the wall" if key == "wall" else "Color of the wall", lambda now, device, e: desk.set_wall(now, device, e, mm, color), drag)
+        if key == "wall":
+            self.table._outside(mm, "The wall", segments.WALLS, "away")
 
     @Slot()
     def behindDesk(self):
@@ -100,7 +125,7 @@ class Strips(QObject):
         place, typed = entry["place"], entry.get("length")
         found = placing.seen(self.table.data, place, self.table.unit, typed, len(device.leds), device.height)
         return {**found, "view": {**found["view"], "first": self.bridge.first[device.id]}, "fields": self.fields(place), "wayText": self._say(found["long"]),
-                "trouble": placing.trouble(found["off"], self._say) + ("" if found["long"] - desk.fits(entry)["way"] < 1 else " A part of this place is outside the room. The strip lies along the wall there."),
+                "trouble": placing.trouble(found["off"], self._say, segments.slack(typed or found["long"], len(device.leds))) + ("" if found["long"] - desk.fits(entry)["way"] < 1 else " A part of this place is outside the room. The strip lies along the wall there."),
                 "note": placing.unsure(self.table.data, place)}
 
     def _lay(self, text, place):
@@ -203,7 +228,7 @@ class Strips(QObject):
         ways = "Up", "Right", "Down", "Left"  # from each corner clockwise, as seen from the front, and the other way
         off_, last = found["off"], found["end"]
         at_start = screen["sides"] == MANY
-        trouble = "" if abs(off_) < 1 else (
+        trouble = "" if abs(off_) < segments.slack(desk.measured(entry), len(device.leds)) else (
             f"The strip is {self._say(off_)} shorter than the way. It ends that far before {'its start' if at_start else 'the last corner'}" if off_ > 0 else
             f"The strip is {self._say(off_)} longer than the way. The rest is at the end of it") + (
             f", {self._say(last[0])} {'left' if last[0] < 0 else 'right'} of the middle and {self._say(last[1])} {'below' if last[1] < 0 else 'above'} the desk.")

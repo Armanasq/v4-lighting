@@ -158,13 +158,18 @@ def _entry(raw, limits, found):
             entry["place"] = place
     if "place" not in entry:
         entry.pop("at", None)
+    if raw.get("wall") is not None:  # see at_wall()
+        good = isinstance(raw["wall"], list) and len(raw["wall"]) == 2 and number(raw["wall"][0]) and segments.WALLS[0] <= raw["wall"][0] <= segments.WALLS[1] and type(raw["wall"][1]) is int and 0 <= raw["wall"][1] <= 0xFFFFFF
+        if good:
+            entry["wall"] = list(raw["wall"])
+        fine = fine and good
     if "screen" in entry or "segments" in entry:  # these say all of its way
         entry = {key: value for key, value in entry.items() if key not in (("run", "bends", "laid", "hangs", "segments", "place", "at", "in") if "screen" in entry else ("run", "bends", "laid", "hangs"))}
     return entry, fine
 
 
 def _good_faces(faces):
-    return isinstance(faces, list) and 0 < len(faces) <= 4 and all(isinstance(side, str) and side in segments.SIDES for side in faces) and len(set(faces)) == len(faces)
+    return isinstance(faces, list) and len(faces) <= 4 and all(isinstance(side, str) and side in segments.SIDES for side in faces) and len(set(faces)) == len(faces)
 
 
 def _good_run(run):
@@ -453,7 +458,8 @@ def along(now, device, length, what):
 
 # The two ends of a strip. One on an edge has "run" in its entry, and its place follows from that:
 #   {"edge": one of EDGES, "clockwise": bool, "start": [one of CORNERS, mm], "end": the same, only if the user set it, "at": ...}
-# With "under" there may be "faces": the sides of the desk, of segments.SIDES, where it is not below the desk but on the upright edge of its top.
+# With "under" there may be "faces": the sides of the desk, of segments.SIDES, where it is not below the desk but on the upright edge of its top. Empty: on
+# none of them, as its user said. Not there: nobody has said it, see unsaid().
 # and maybe "about": the length that locate.py measured, which says how many times it goes around if none was typed since.
 # The mm are what a tape along the edge of the desk or the wall shows, clockwise from that corner, negative the other way.
 # "length" is what the user typed and is only changed by typing. "laid" is there if both ends are set: the way from one to the
@@ -599,9 +605,34 @@ def lay(now, device, entry, run):
 
 def set_faces(now, device, entry, faces):
     """Which sides of a strip along the desk are on the upright edge of its top. The others are below it."""
-    run = {**_run(now, device, entry), "edge": "under", "faces": [side for side in segments.SIDES if side in faces]}
-    entry["run"] = run if run["faces"] else {key: value for key, value in run.items() if key != "faces"}
+    entry["run"] = {**_run(now, device, entry), "edge": "under", "faces": [side for side in segments.SIDES if side in faces]}
     _lay(now, device, entry)
+
+
+def unsaid(entry):
+    """Whether a strip lies under the edge of the desk and nobody has said yet if a side of it is upright: version 0.1.0 could not ask."""
+    run = entry.get("run") or {}
+    return run.get("edge") == "under" and "faces" not in run and run["at"] == _where(entry)
+
+
+def at_wall(entry):
+    """Which of its lights a strip throws at a wall that is not behind a monitor, as places.lights_wall() says it. What it is like there is in
+    entry["wall"]: [mm from the strip to the wall, its color], or nothing where nobody said it: then it is segments.WALL away and white."""
+    run = entry.get("run") or {}
+    if "screen" in entry:
+        return ""
+    if "place" in entry:
+        return spots.lights_wall(entry["place"])
+    if "segments" in entry:
+        return "back" if any(part["on"] == "back" for part in entry["segments"]) else ""
+    return "back" if run and run["at"] == _where(entry) and (run["edge"] == "desk" or "back" in run.get("faces", ())) else ""
+
+
+def set_wall(now, device, entry, mm, color):
+    """How far that wall is and which color it has."""
+    if not entry.keys() & {"screen", "segments"} and (run := _run(now, device, entry)):  # also of one that nobody has moved yet
+        entry["run"] = run
+    entry["wall"] = [bounded(mm, segments.WALLS), color]
 
 
 def ends(now, device, entry):

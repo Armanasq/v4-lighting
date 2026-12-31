@@ -9,10 +9,14 @@ Item {
     readonly property var none: ({id: "", name: "", about: "", why: "", ways: [], outputs: [], told: "", warn: "", keeps: false, after: "", fix: "", called: "", twins: 1, unlit: false})
     readonly property var one: all.find(d => d.id === A.at) || none
     readonly property bool wide: width >= 1300
+    property Item held   // what has the keyboard on this page. It may be gone with its part of the page, as Cancel is: then the first button gets the keyboard
+    readonly property Item typed: Window.activeFocusItem
+    onTypedChanged: { if (typed && (typed.visualFocus || typed.echoMode !== undefined)) held = typed; else if (held) Qt.callLater(found) }
+    function found() { if (!held || typed && (typed.visualFocus || typed.echoMode !== undefined)) return; const gone = !held.visible; held = null; if (gone) back.forceActiveFocus(Qt.TabFocusReason) }
     readonly property var again: A.serial.strips.find(s => s.again)   // a strip that waits for its port
     Row {
         x: 24; y: 74; spacing: 14; height: 40
-        Btn { anchors.verticalCenter: parent.verticalCenter; sign: "chevron-left"; hint: "All gear"; onClicked: window.go("gear") }
+        Btn { id: back; anchors.verticalCenter: parent.verticalCenter; sign: "chevron-left"; hint: "All gear"; onClicked: window.go("gear") }
         Txt { height: parent.height; text: "Add lights"; size: 25; strong: true }
         Txt { height: parent.height; size: 14; color: D.message && D.messageIsTrouble ? T.warn : T.muted; width: root.width - x - 200; text: D.message || "What is connected but not lit, and lights that have to be looked for" }
     }

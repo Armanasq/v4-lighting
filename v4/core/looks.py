@@ -1,6 +1,6 @@
 """Looks: what the lights show, as plain data. This is the format of looks.json.
 
-{"version": 1, "revision": 12,                       2 if a strip has "segments", "screen" or "faces", see desk.py: version 0.1.0 shows such a file and never saves it
+{"version": 1, "revision": 12,                       2 if a strip has "segments", "screen", "wall" or "faces", see desk.py: version 0.1.0 shows such a file and never saves it
  "looks": [{"name": "Ember", "category": "Classic", "favorite": false, "tempo": 1.0, "original": "ember",
             "layers": [layer, ...],                                from the bottom to the top
             "when": {...}}],                                       may be missing: when it comes by itself, see switching.py
@@ -298,7 +298,7 @@ def clean(raw, known=None):
     room.follow(data)
     desk.keep_inside(data["desk"])
     if data["version"] <= VERSION:  # version 0.1.0 drops these ways of a strip, so it must not save a file that has one. See store.NEWER
-        data["version"] = 2 if own or any(entry.keys() & {"segments", "screen"} or "faces" in entry.get("run", {}) for now in data["desk"]["arrangements"].values() for entry in now["devices"]) else 1
+        data["version"] = 2 if own or any(entry.keys() & {"segments", "screen", "wall"} or "faces" in entry.get("run", {}) for now in data["desk"]["arrangements"].values() for entry in now["devices"]) else 1
     showing = raw.get("showing", {})
     if not isinstance(showing, dict) or not _finite(showing):
         problems.append("showing")

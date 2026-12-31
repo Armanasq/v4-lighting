@@ -205,6 +205,14 @@ DESK = {"screen": ("Behind a monitor", "On its back, to light the wall"), "under
 NAMES = {**{key: label for key, (label, _) in DESK.items()}, **{key: kind.label for key, kind in KINDS.items()}}
 
 
+def lights_wall(place):
+    """Which of its lights a strip at this place throws at a wall: "back" for the one behind the desk, "all" for one that shines along the wall it is on, "" for none."""
+    said = {ask.key: ask.usual for ask in KINDS[place["kind"]].asks} | place
+    if place["kind"] == "edge":
+        return "back" if (said["side"], said["on"]) == ("back", "upright") else ""
+    return "all" if place["kind"] != "ceiling" and said.get("shines", "front") != "front" else ""
+
+
 def clean(raw):
     """What was said about a place, without what is no answer, and whether all of it was fine. None if nobody can tell which place it is."""
     if not isinstance(raw, dict) or not isinstance(raw.get("kind"), str) or raw["kind"] not in KINDS:

@@ -272,10 +272,10 @@ class Adding(QObject):
             self.plan = self.Plan(self.bridge, answer["setup"], True)
         elif question["do"] == "setup" and "added" in answer and not question["new"]:  # it was there before
             if self.plan and self.plan.save():
-                self.bridge.say("Saved.", False)
+                self.bridge.say("Saved." + self.plan.dropped, False)
                 self._finished()
         elif "added" in answer:
-            asked = {**self.form, **question}
+            asked, dropped = {**self.form, **question}, self.plan.dropped if self.plan else ""
             if self.plan:
                 self.plan.save()
             self._finished()
@@ -285,7 +285,7 @@ class Adding(QObject):
             self.found = [{**one, "added": True, "ids": [*one.get("ids", ()), *new]} if (one["family"], one["address"]) == (asked["family"], asked["address"]) else one for one in self.found or []]
             apart = self.bridge.start_apart(new)
             self.bridge.say("Added. Now it can be put on the desk or in the room." + (
-                f" It is called {self.bridge.name(new[0])} and " + ("has a profile of its own, so that each strip can be set by itself." if apart else "shows the profile of the desk, as your other devices do.") if len(new) == 1 else ""), False)
+                f" It is called {self.bridge.name(new[0])} and " + ("has a profile of its own, so that each strip can be set by itself." if apart else "shows the profile of the desk, as your other devices do.") if len(new) == 1 else "") + dropped, False)
         self.changed.emit()
 
     def _recount(self):
@@ -490,7 +490,7 @@ class Adding(QObject):
                 entry.clear(), entry.update(strip)
         if plan.save(change):
             self._finished()
-            self.bridge.say("Added." if plan.new else "Saved.", False)
+            self.bridge.say(("Added." if plan.new else "Saved.") + plan.dropped, False)
             self.changed.emit()
 
     @Slot(int, str)

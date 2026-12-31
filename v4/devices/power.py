@@ -76,9 +76,10 @@ def usual(volts, density, pieces):
 
 class Supply:
     """What feeds one strip. `count`: its lights that take 20 mA for each color, or groups of them in a row. `usual_`: its amperes if nobody says.
-    `curve`: what the driver makes of a byte before it sends it. Beside the answers the entry may have "density" and "chipset"."""
-    def __init__(self, entry, count, usual_, curve=PLAIN):
-        self.said, self.curve = checked(entry), curve
+    `curve`: what the driver makes of a byte before it sends it. `guessed`: so many LEDs a metre are only taken for it, as nobody said how many it has.
+    Beside the answers the entry may have "density" and "chipset"."""
+    def __init__(self, entry, count, usual_, curve=PLAIN, guessed=0):
+        self.said, self.curve, self.guessed = checked(entry), curve, guessed
         volts, amps, watts, density = self.said.get("volts"), self.said.get("amps"), self.said.get("watts"), entry.get("density")
         self.dark = count * (1 if (volts or (12 if "zone" in entry else 5)) == 5 else 2)
         self.count, self.each, self.color, self.odd = count, volts == 5, COLOR, []
@@ -107,7 +108,8 @@ class Supply:
         self.asks = ("tell which power supply it has" if amps is None or watts and not volts else
                      "look at its power supply again" if self.odd else
                      "tell whether its current goes through the small plug" if self.plugged and "plug" not in self.said else
-                     "tell how long it is" if watts and not long else "")
+                     "tell how long it is" if watts and not long else
+                     "tell how many LEDs each metre has" if self.guessed else "")
         self.step, self.at = 255, None  # how bright it was last, of 255, and when that was less than it should be
 
     def tells(self):
@@ -117,10 +119,11 @@ class Supply:
             return ""
         share, text = self.fits(b"\xff" * 3) / 255, f"Full white takes up to {self.full / 1000:.1f} A"
         if share == 1:
-            return f"{text}, and your supply can give that."
+            return f"{text}, less than what you entered for its supply, so white is not dimmed."
         why = (f"{DOUBTED / 1000:g} A count until you have looked at the amperes again" if self.odd and self.odd[0][0] == "amps" else
-               f"the small plug carries {PLUG / 1000:g} A" if self.plugged else f"your supply gives {amps:g} A, of which {self.may / 1000:.3g} A may be used for hours")
-        return f"{text}, {why}, so white is dimmed to {share * 100:.0f} %. Other colors are rarely dimmed."
+               f"the small plug carries {PLUG / 1000:g} A" if self.plugged else f"you entered {amps:g} A for its supply, of which {self.may / 1000:.3g} A may be used for hours")
+        guess = f" {self.guessed} LEDs on each metre are counted until you say how many there are, so it may be darker than it has to be." if self.guessed else ""
+        return f"{text}, {why}, so white is dimmed to {share * 100:.0f} %. Other colors are rarely dimmed.{guess}"
 
     def draws(self, frame, step=255):
         """mA. With the watts of the seller each light counts by its brightest color, as nobody says what one color alone takes of them. Each LED of a 5 V

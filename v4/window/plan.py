@@ -84,6 +84,9 @@ class Plan:
         if screen := (entry or {}).get("screen"):
             self.lies, self.corner, self.clockwise, self.wall, self.wall_color = "screen", screen["corner"], screen["clockwise"], screen["wall"], screen["wall_color"]
             self.behind, self.length = {"size": screen["size"]}, desk.measured(entry)
+        elif wall := (entry or {}).get("wall"):
+            self.wall, self.wall_color = wall
+        self.dropped = ""  # what the last said() left out, in words
         self.before = self.length, self.density()
 
     def density(self):
@@ -215,10 +218,12 @@ class Plan:
         return power.clash(self.chipset, self.supply.get("volts"))
 
     def said(self):
-        """For setup() of manage.py: only what is known."""
-        density = self.density()
+        """For setup() of manage.py: only what is known. At 5 V nobody is asked for watts, so those from before that do not count go, and nothing else changes by that."""
+        density, fed = self.density(), self.fed()
+        watts = self.supply.get("watts") if self.supply.get("volts") == 5 and fed and fed.white is None else None
+        self.dropped = f" The {watts:g} W per metre are gone: they did not count, as at 5 V the LEDs are counted." if watts else ""
         said = {"length": round(self.length), "density": density and round(density), "spacing": self.spacing(), "chipset": self.chipset, "order": self.order if self.order != "RGB" else None, **self.supply}
-        return {key: value for key, value in said.items() if value is not None}
+        return {key: value for key, value in said.items() if value is not None and not (watts and key == "watts")}
 
     def fed(self):
         """What feeds it as far as it is known, by the same rule that dims the strip, or None as long as something for it is missing."""
@@ -245,7 +250,9 @@ class Plan:
         elif self.lies in self._own():
             desk.take_place(now, device, entry, self._own()[self.lies])
         elif self.lies in EDGES:
-            desk.lay(now, device, entry, {"edge": EDGES[self.lies], "clockwise": self.clockwise, "start": [self.corner, 0], **({"faces": ["back"]} if self.lies == "faces" else {})})
+            desk.lay(now, device, entry, {"edge": EDGES[self.lies], "clockwise": self.clockwise, "start": [self.corner, 0], **({"faces": ["back"] if self.lies == "faces" else []} if self.lies != "desk" else {})})
+        if (places.lights_wall(self.place) if self.place else desk.at_wall(entry)) and ("wall" in (old or {}) or (self.wall, self.wall_color) != (segments.WALL, segments.WHITE)):
+            entry["wall"] = [self.wall, self.wall_color]
         return device, entry
 
     def _lay_behind(self, now, device, entry, old):
@@ -302,6 +309,7 @@ class Plan:
         elif laid and (edge or self.lies in ("free", "keep")):
             tips = desk.ends(now, *laid)
             line = [[at["x"], at["y"]] for at in (tips["start"], *desk.way(now, *laid), tips["end"])]
+        walled = "screen" if back else places.lights_wall(self.place) if self.place else desk.at_wall(laid[1]) if laid else "back" if self.lies in ("faces", "desk") else ""
         front = placing.seen(data, self.place, unit, self.length, round(self.lights())) if self.place else {}
         side = (segments if back else desk).CORNERS.index(self.corner)
         first = side if self.clockwise else side - 1  # the side along which it runs first
@@ -323,10 +331,10 @@ class Plan:
                 "lies": "?" if self.lies is None else self.lies, "places": [{"name": key, "label": label} for key, label in LIES.items() if key != "keep" or lying(data, self.id)]
                 + ([{"name": self.lies, "label": places.NAMES.get(self.lies) or self.lies.removeprefix(placing.OWN)}] if self.lies and self.lies not in LIES else []),
                 "front": front, "fields": placing.fields(data, self.place, unit) if self.place else [], "note": placing.unsure(data, self.place) if self.place else "",
-                "needs": f"It needs {measure(front['long'], unit)} {unit} of strip. {placing.trouble(front['off'], lambda mm: f'{measure(mm, unit)} {unit}')}".strip() if front else "",
+                "needs": f"It needs {measure(front['long'], unit)} {unit} of strip. {placing.trouble(front['off'], lambda mm: f'{measure(mm, unit)} {unit}', segments.slack(self.length or 0, self.lights()))}".strip() if front else "",
                 "edge": edge, "behind": back, "screen": plain(math.hypot(wide, high) / 25.4, 1) if wide else "", "guessed": self.guessed,
                 "monitors": [label for label, _ in monitors(data)], "monitor": next((label for label, one in monitors(data) if one == self.behind), "Another one"),
-                "wall": measure(self.wall, unit), "wallColor": f"#{self.wall_color:06X}",
+                "walled": walled, "wall": measure(self.wall, unit), "wallColor": f"#{self.wall_color:06X}",
                 "count": plain(self.length * density / 1000, 0) if self.length and density else "", "last": bool(one.get("runs")) and "leds" in one["asks"],
                 "unsaved": not self.new and self.before != (self.length, self.density()),
                 "corner": next(label for label, name in self.corners().items() if name == self.corner).capitalize(), "corners": [label.capitalize() for label in self.corners()], "clockwise": "yes" if self.clockwise else "no",

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A strip is set up before it is lit: the real window off screen, the real functions of the helper and the real driver with two simulated SP548E.
-No service is started and no device is touched. About 40 seconds. Linux only, as the Bluetooth lights are.
+No service is started and no device is touched. About a minute. Linux only, as the Bluetooth lights are.
 
     python3 tests/setup_strip_check.py          V4_SHOTS=/some/folder also saves screenshots
 
@@ -40,6 +40,20 @@ around from the bottom right corner, up first. The numbers are worked out by han
   earlier  a strip that was added before the app asked: "Set up" on its card and on its page, each opens the setup of that strip, with its place kept. One that is described has neither
   typed    that strip as its user had filled it in, 12 V, 15 A and 5 W per metre: its page asks about both numbers, each with a button. "Yes, 15 A" is kept until the amperes change, and
            with 5 A and no watts nothing is asked. The numbers are in power_check.py. The page of the setup asks the same once the LEDs are known
+The strips of a user who had them before the app asked, as version 0.1.0 saved them (second review of 31 December). Each of these seven parts failed before it was repaired:
+  upright  a strip of 4.35 m "under the desk", 87 lights, with no word about its sides: card and page say in one sentence that the light on the wall needs to know where it is. Nothing moved until a
+           click. "Under the desk, upright behind" is one step: start, direction and length stay, and where the 87 were all counted as shining at the floor, those of the side behind now count as
+           lighting the wall: between two of 1400 / 50 = 28 lights, less two or three at a corner, and all 28. "All of it is below" moves nothing and is not asked again. A strip that nobody
+           has described and that lies as a line on the desk has the sentence and "Set up" too
+  less     beside "Yes, 15 A" there is "It is less", on the page and in the setup: it changes nothing and brings the keyboard to the amperes. After "Yes" no text says that the supply can give that
+  guessed  1.87 m for 5 V with 112 lights and no word about LEDs per metre: 1.87 x 144 = 269 LEDs, x 61 mA = 16.4 A. The page says that 144 are counted until someone says how many there are.
+           With 60 per metre that is gone, 6.8 A, and in both cases the limit stays the 3000 mA of the small plug
+  far      the strip that is upright behind the desk is asked for the wall too, in the setup and on its page, once on each, with Undo; "All of it is below" is not. 80 mm changes no weight of any
+           light. 300 mm makes a spot of 30 mm instead of 8, so a light that saw the picture through a bell of s mm now has sqrt(s^2 + 30^2 - 8^2); by hand for the first one behind. A beige wall
+           changes the color of the lights behind only. The files of before have none of it, and with 9 mm, NaN, or no color it is dropped
+  keyboard "Cancel" with Return, on "Add by its address" and in the setup: the keyboard is at a control that shows it. With the mouse nothing gets a ring
+  longer   1870 mm behind a 27 inch monitor at its very edge, 1867.8 around: 2.2 mm are less than the 16.7 from one LED to the next, so nothing is said. With 1890 mm it is
+  dropped  1.58 W per metre on 5 V do not count. After "Save" they are gone, "Saved" says so, nothing is asked any more, and the current that it may take, and does, is the same as before
   order    a strip that takes green first, on a controller that does not know: the test shows green, red, blue. After that answer red goes out as (0, 255, 0) and
            the second test shows red, green, blue. For each of the 6 orders of a strip and each of the 6 that a test can have, one answer leads to the right colors
   later    "Set up" shows all answers again; another length is saved, in the helper's file and on the desk, and its place stays
@@ -71,7 +85,11 @@ from v4.core import desk, ipc, places, segments  # noqa: E402
 
 ipc.start_service = lambda: None  # a service of a check would still drive the real devices
 
+import numpy as np  # noqa: E402
 from PySide6 import QtCore, QtGui  # noqa: E402
+
+from v4.core import ambient, room, scene  # noqa: E402
+from v4.engine import made, native  # noqa: E402
 
 from v4.devices import catalog, power  # noqa: E402
 from v4.devices.backends import serial  # noqa: E402
@@ -655,6 +673,270 @@ def earlier(id, desk_id):
     check("earlier", found == [[f"Set up {name}"], ("adding", True, "keep", True)] * 2 and not other, f"{found}, on the page of the other {len(other)}")
 
 
+def named(start):
+    """What is on the page whose name starts like that."""
+    return [face for face in faces() if face.text(QtGui.QAccessible.Name).startswith(start)]
+
+
+def click(start):
+    """Press it as a screen reader does. False if there is none."""
+    found = named(start)
+    if found:
+        found[0].actionInterface().doAction(QtGui.QAccessibleActionInterface.pressAction())
+    spin(.4)
+    return bool(found)
+
+
+def said(words):
+    return [face.text(QtGui.QAccessible.Name) for face in faces() if words in face.text(QtGui.QAccessible.Name)]
+
+
+def part(name, run, *given):
+    try:
+        run(*given)
+    except Exception as error:
+        check(name, False, f"{type(error).__name__}: {error}")
+    A.fillNothing()
+    bridge.open("")
+    view.rootObject().setProperty("place", "gear")
+    spin(.2)
+
+
+def as_before(id, desk_id):
+    """Both strips as 0.1.0 saved them: described no further than that version could."""
+    old = entries()
+    store.put({**{key: value for key, value in old[desk_id].items() if key not in ("density", "chipset", "order", "sure")}, "zone": 87, "spacing": 50, "length": 4350, "volts": 12, "amps": 15, "watts": 5, "plug": False})
+    store.put({**{key: value for key, value in old[id].items() if key not in ("density", "spacing", "chipset", "order", "plug", "sure")}, "zone": 112, "length": 1870, "volts": 5, "amps": 5, "watts": 1.58})
+    bridge.lamps.ask(do="lights")
+    done()
+    shown[:] = [light.place(one) for one in entries().values()]
+    spin(.3)
+    with bridge.store.edit("As before") as change:
+        now_ = change["desk"]["arrangements"][change["desk"]["current"]]
+        now_["devices"] = [e for e in now_["devices"] if e["id"] not in (id, desk_id)]
+        for one, entry in ((desk_id, {"length": 4350.}), (id, {"length": 1870., "y": 100.})):
+            entry = {"id": one, "x": 0., "y": 0., "angle": 0, "on": True, **entry}
+            if one == desk_id:
+                desk.lay(now_, next(d for d in shown if d.id == one), entry, {"edge": "under", "clockwise": True, "start": ["back right", 0]})
+            now_["devices"].append(entry)
+    view.rootObject().setProperty("place", "gear")
+    spin(.5)
+
+
+def where(id):
+    """How many of its lights count as shining at the wall and at the floor, for the wonders."""
+    device = next(d for d in shown if d.id == id)
+    up, both = room.lifted(data(), [device]), desk.places(data()["desk"], [device])[id]
+    spots = np.array([np.mean([(*point, 0.)[:3] for point in points], axis=0) for points in (up.get(id) or [points for _, points in scene.on_desk(*both)])])
+    if id not in up:
+        spots[:, 2] = -40  # below the desk
+    shines = made.Stage(["strip"] * len(spots), [id] * len(spots), spots, np.zeros(len(spots)), now()["width"], now()["depth"]).shines
+    return int((shines == made.WALL).sum()), int((shines == made.FLOOR).sum())
+
+
+def upright(id, desk_id):
+    asks, old, before, found = "light on the wall needs to know where this strip is", copy.deepcopy(lying(desk_id)), json.dumps(data(), sort_keys=True), []
+    for place, one in (("card", ""), ("page", desk_id), ("page", id)):
+        bridge.open(one)
+        spin(.5)
+        shot(f"before-{place}-{'desk' if one == desk_id else 'monitor'}")
+        found.append((len(said(asks)), bool(named(f"Set up {bridge.name(id)}")), len(named("Under the desk, upright behind") + named("Upright behind the desk")), len(named("All of it is below"))))
+    still, first_, run = json.dumps(data(), sort_keys=True) == before, where(desk_id), old["run"]
+    bridge.open("")
+    spin(.4)
+    click("Under the desk, upright behind")
+    turned, second, gone = lying(desk_id), where(desk_id), not named("Under the desk, upright behind")
+    bridge.undo()
+    spin(.3)
+    back = json.dumps(data(), sort_keys=True) == before
+    click("All of it is below")
+    below, third, quiet = lying(desk_id), where(desk_id), not named("All of it is below") and "upright" not in " ".join(said(asks))
+    same = below == {**old, "run": {**run, "faces": []}}
+    again = desk.clean(json.loads(json.dumps(data()["desk"]))) == (data()["desk"], [])
+    bridge.undo()
+    spin(.3)
+    good = found == [(2, True, 1, 1), (1, False, 1, 1), (1, True, 0, 0)] and still and gone and back and quiet and same and again
+    check("upright", good and first_ == (0, 87) == third and 26 <= second[0] <= 29 and sum(second) == 87 and turned["run"]["faces"] == ["back"] and (turned["run"]["start"], turned["run"]["clockwise"], turned["length"]) == (run["start"], run["clockwise"], 4350),
+          f"{found}, wall and floor {first_}, {second}, all below {third}, untouched {still}, undone {back}, not again {gone, quiet}, all else the same {same}, read again {again}")
+
+
+def less(id, desk_id):
+    found = []
+    for at in "page", "setup":
+        bridge.open("")
+        if at == "page":
+            bridge.open(desk_id)
+            spin(.5)
+            click("Look at its power supply") or click("Open its power supply") or click("Place and hardware")
+        else:
+            view.rootObject().setProperty("place", "adding")
+            A.describe(desk_id)
+            tell(leds="720", runs_in="size", chip="50")
+        spin(.5)
+        kept = json.dumps(entries(), sort_keys=True), json.dumps(A.setup.get("feeds", {}), sort_keys=True)
+        shot(f"less-{at}")
+        both = bool(named("Yes, 15 A")), click("It is less")
+        item = view.activeFocusItem()
+        field = QtGui.QAccessible.queryAccessibleInterface(item).text(QtGui.QAccessible.Name) if item else ""
+        found.append((*both, field, (json.dumps(entries(), sort_keys=True), json.dumps(A.setup.get("feeds", {}), sort_keys=True)) == kept))
+        A.fillNothing()
+    before = entries()[desk_id]
+    store.put({**before, "watts": 10, "sure": 15})
+    full = light.supply(entries()[desk_id]).tells()
+    store.put(before)
+    check("less", found == [(True, True, "Amperes of the supply in A", True)] * 2 and "can give" not in full and "supply gives" not in full and "15" not in full.replace("you entered 15 A", ""), f"{found}, {full!r}")
+
+
+def guessed(id, desk_id):
+    old = {key: value for key, value in entries()[id].items() if key != "watts"}
+    one, two_ = light.supply(old), light.supply({**old, "density": 60})
+    bridge.open(id)
+    spin(.5)
+    view.rootObject().setProperty("asked", id)
+    page_ = bridge._feeds(id)["tells"]
+    words = "144 LEDs on each metre are counted until you say how many there are"
+    check("guessed", "16.4 A" in one.tells() and words in one.tells() and words in page_ and "144" not in two_.tells() and "6.8 A" in two_.tells() and one.may == two_.may == 3000 and "how many LEDs" in one.asks, f"{one.tells()!r}, {two_.tells()!r}, {one.asks!r}")
+
+
+def far(id, desk_id):
+    device = next(d for d in shown if d.id == desk_id)
+    window, field, color = view.rootObject(), "Distance to the wall in mm", "Wall color"
+    window.setProperty("place", "adding")
+    A.describe(desk_id)
+    tell(leds="720", runs_in="size", chip="50", volts="12", amps="5", watts="", plug="no", lies="under", corner="Back right")
+    spin(.4)
+    none = len(named(field))
+    tell(lies="faces")
+    spin(.4)
+    asked = len(named(field)), A.setup["wall"]
+    shot("far-setup")
+    A.finish()
+    done()
+    plain_ = lying(desk_id)
+    bridge.open(desk_id)
+    spin(.4)
+    click("Place and hardware")
+    table = view.rootContext().contextProperty("Y")
+    on_page = len(named(field)), len(named(color))
+    shot("far-page")
+
+    def tables():
+        """{light: (color of its wall, what it takes of the picture)} as the service has them, for a picture of 160 x 90 cells."""
+        engine = native.Engine([device], {desk_id: desk.places(data()["desk"], [device])[desk_id][1]}, room=room.lifted(data(), [device]))
+        placed = ambient.placed(data(), (Monitor(),), 0)
+        found = {}
+        for _, numbers, one in native.Watching(engine, (0, .1, .3, 1., 0., 0.)).arrange(placed, {0: (160, 90)}, {0: (0., 0., 1., 1.)}):
+            for k, number in enumerate(numbers):
+                weight = np.zeros(160 * 90)
+                weight[one.cell[one.first[k]:one.first[k + 1]]] = one.weight[one.first[k]:one.first[k + 1]]
+                found[number] = one.back[k].copy(), weight.reshape(90, 160), engine.points[desk_id][number], placed[0][0]
+        return found
+
+    def width(one):
+        """How wide it looks along the picture, in mm, for one far from its ends."""
+        across, x = one[1].sum(0), (np.arange(160) + .5) / 160 * one[3].width
+        return math.sqrt((across * x ** 2).sum() - (across * x).sum() ** 2)
+    first_ = tables()
+    table.setWall("wall", "80", "")
+    near = tables()
+    table.setWall("wall", "300", "")
+    wide = tables()
+    table.setWall("wall_color", "#C8A070", "")
+    beige = tables()
+    kept, steps = lying(desk_id).get("wall"), []
+    view.rootObject().setProperty("place", "adding")
+    A.describe(desk_id)
+    again = A.setup["wall"], A.setup["wallColor"]
+    A.fillNothing()
+    for _ in range(3):
+        bridge.undo()
+        steps.append(lying(desk_id).get("wall"))
+    behind_ = [n for n, one in first_.items() if one[2][0][1] <= -now()["depth"] / 2 + 1]
+    middle = min(behind_, key=lambda n: abs(np.mean([p[0] for p in first_[n][2]])))
+    away = math.sqrt(100 ** 2 + (110 + segments.BOARD / 2) ** 2)  # to the picture: 100 mm in front of the back of the desk, 110 above it, as nobody has said where it stands
+    by_hand = [.25 * away, math.sqrt((.25 * away) ** 2 + 30 ** 2 - 8 ** 2)]
+    # a light of several points sees through several bells side by side
+    spread = np.std([p[0] for p in first_[middle][2]])
+    seen = [math.sqrt(width(one[middle]) ** 2 - spread ** 2) for one in (first_, wide)]
+    same = all((first_[n][1] == near[n][1]).all() and (first_[n][0] == near[n][0]).all() for n in first_)
+    others = all((first_[n][1] == wide[n][1]).all() and (beige[n][0] == 1).all() for n in first_ if n not in behind_)
+    wanted = [((c / 255 + .055) / 1.055) ** 2.4 for c in (200, 160, 112)]
+    tint = all(np.allclose(beige[n][0], wanted, atol=1e-6) for n in behind_)
+    bad_ = []
+    for wall_ in [9, 0], [math.nan, 0], [80], [80, None], [80, 1 << 24], "x", [80, 1.5]:
+        raw = copy.deepcopy(data()["desk"])
+        next(e for e in raw["arrangements"][raw["current"]]["devices"] if e["id"] == desk_id)["wall"] = wall_
+        clean, trouble = desk.clean(raw)
+        bad_ += [] if trouble and clean == data()["desk"] else [wall_]
+    check("far", none == 0 and asked == (1, "70") and "wall" not in plain_ and on_page == (1, 1) and len(behind_) >= 26 and same and others and tint and all(abs(a - b) < 1 for a, b in zip(seen, by_hand)) and kept == [300, 0xC8A070]
+          and again == ("300", "#C8A070") and steps == [[300, 0xFFFFFF], [80, 0xFFFFFF], None] and not bad_,
+          f"below {none}, asked {asked}, on its page {on_page}, {len(behind_)} lights behind see through {[round(at, 1) for at in seen]} mm, by hand {[round(at, 1) for at in by_hand]}, 80 mm same {same}, others same {others}, beige {tint}, {again}, undone {steps}, kept wrongly {bad_}")
+
+
+class Monitor:
+    wide, high, width, height = 597.7, 336.2, 2560, 1440
+
+
+def keyboard(id, desk_id):
+    window, found = view.rootObject(), []
+    view.requestActivate()
+    for reason in QtCore.Qt.TabFocusReason, QtCore.Qt.MouseFocusReason:
+        for at in "address", "setup":
+            window.setProperty("place", "adding")
+            A.open("network")
+            if at == "address":
+                A.fill("banlanx", "", 0)
+            else:
+                A.describe(desk_id)
+            spin(.5)
+            cancel = next(item for item in items(window) if item.property("text") == "Cancel" and item.isVisible())
+            cancel.forceActiveFocus(reason)
+            spin(.1)
+            for kind in QtCore.QEvent.KeyPress, QtCore.QEvent.KeyRelease:
+                qt.sendEvent(view, QtGui.QKeyEvent(kind, QtCore.Qt.Key_Return, QtCore.Qt.NoModifier, "\r"))
+            spin(.4)
+            item = view.activeFocusItem()
+            closed = not A.setup and not A.net["form"]
+            found.append((closed, bool(item and item.property("visualFocus") and item.isVisible())))
+    check("keyboard", found == [(True, True)] * 2 + [(True, False)] * 2, f"closed, and who has the keyboard shows it: {found}")
+
+
+def longer(id, desk_id):
+    table, bench = (view.rootContext().contextProperty(name) for name in "YK")
+    bench.select([id], "only")
+    table.choosePlace("screen")
+    table.setScreen("inset", "0")
+    found = []
+    for length in "1870", "1890":
+        bench.setNumber("length", length)
+        spin(.1)
+        found.append(table.now["trouble"])
+    for _ in range(4):
+        bridge.undo()
+    check("longer", found[0] == "" and found[1].startswith("The strip is 22.") and "longer" in found[1], f"{found}")
+
+
+def dropped(id, desk_id):
+    view.rootObject().setProperty("place", "adding")
+    old = entries()[id]
+    A.describe(id)
+    tell(chipset="WS2812B", leds="60", lies="screen", screen="27")
+    tell(length="1867")
+    spin(.3)
+    asked = [one["key"] for one in A.setup["feeds"]["odd"]]
+    A.finish()
+    message = bridge.message
+    done()
+    message, new = bridge.message or message, entries()[id]
+    with_ = light.supply({**new, "watts": 1.58})
+    without = light.supply(new)
+    white_ = b"\xff" * 336
+    red = b"\xff\0\0" * 112
+    same = (with_.may, with_.full, with_.fits(white_), with_.draws(red)) == (without.may, without.full, without.fits(white_), without.draws(red))
+    shot("dropped")
+    check("dropped", old["watts"] == 1.58 and asked == ["watts"] and "watts" not in new and "1.58 W" in message and message.startswith("Saved.") and not bridge._feeds(id)["odd"] and same and without.fits(white_) == 109, f"asked {asked}, {message!r}, may {without.may}, white {without.fits(white_)}, same {same}")
+
+
 def later(id):
     A.change(id)
     one, before = A.setup, lying(id)
@@ -766,6 +1048,16 @@ try:
     ready(first_)
     later(strip)
     earlier(strip, first_)
+    kept = entries(), copy.deepcopy(data())
+    as_before(strip, first_)
+    for name, run in (("upright", upright), ("less", less), ("guessed", guessed), ("far", far), ("keyboard", keyboard), ("longer", longer), ("dropped", dropped)):
+        part(name, run, strip, first_)
+    for entry in kept[0].values():
+        store.put(entry)
+    with bridge.store.edit("As it was") as change:
+        change.update(kept[1])
+    bridge.lamps.ask(do="lights")
+    done()
     wrong(strip)
     lamp()
     port()

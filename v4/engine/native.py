@@ -700,9 +700,10 @@ class Watching:
         stands, first, lights = [stand for stand, _ in placed], 0, {}
         for device, points in self.lights:
             for i, light in enumerate(points):
-                lights.setdefault(ambient.nearest(stands, light, device.id.removesuffix(scene.ONE)), []).append((first + i, light))
+                id = device.id.removesuffix(scene.ONE)
+                lights.setdefault(ambient.nearest(stands, light, id), []).append((first + i, light, stands[0].wall_of(id, light)))
             first += len(points)
-        return [(placed[k][1], [number for number, _ in some], Weighed(stands[k], [light for _, light in some], self.depth, *grids[placed[k][1]], inside[placed[k][1]]))
+        return [(placed[k][1], [number for number, *_ in some], Weighed(stands[k], [light for _, light, _ in some], self.depth, *grids[placed[k][1]], inside[placed[k][1]], [wall for *_, wall in some]))
                 for k, some in lights.items()]
 
 

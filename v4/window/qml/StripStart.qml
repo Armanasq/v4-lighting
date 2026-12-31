@@ -61,6 +61,7 @@ Column {
         visible: !root.edged && !root.way; width: parent.width; spacing: 8
         Txt { width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: Y.now.free || ""; Accessible.role: Accessible.StaticText; Accessible.name: text }
     }
+    Wall { visible: !!wall.part; width: parent.width; wall: Y.now.wallLit || ({}); put: (key, text, drag) => Y.setWall(key, text, drag) }
     Flow { visible: !root.way; width: parent.width; spacing: 8
         Btn { height: 34; size: 14; sign: "refresh-cw"; iconSize: 16; text: "Turn direction"; hint: !root.edged ? "From the same start the other way" : root.ends.clockwise ? "It runs clockwise now, seen from above" : "It runs counterclockwise now, seen from above"; onClicked: K.turnRound() }
         Btn { visible: !!root.ends.end && root.ends.end.set && !!root.ends.length; height: 34; size: 14; text: "Free the end"; hint: "The end follows from the length again"; onClicked: K.freeEnd() }

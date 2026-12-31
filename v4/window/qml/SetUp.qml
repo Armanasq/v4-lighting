@@ -62,7 +62,7 @@ Scroll {
             Row2 { visible: root.one.edge === true || root.one.behind === true; label: "Runs"
                 Segment { x: 114; pad: 11; value: root.one.clockwise || ""; options: [{name: "yes", label: "Clockwise"}, {name: "no", label: "The other way"}]; onPicked: name => A.tell("clockwise", name) } }
             Says { size: 14; text: root.one.lies === "" ? "It shows its profile, but has no place yet. It can be put on the desk or in the room later." : root.one.lies === "free" ? "It is put on the desk as a straight line. Bend and move it there." : root.one.lies === "keep" ? "Its place and its shape stay." : root.one.lies === "?" ? "Choose one." : root.one.needs ? root.one.needs : root.one.behind !== true && root.one.edge !== true ? "It lies as you saved that place." : (root.one.behind ? "" : "Seen from above. ") + (root.one.way || "") + " It starts at the end where its controller is." }
-            Wall { visible: root.one.behind === true; width: parent.width; wall: ({away: root.one.wall, unit: root.one.unit, color: root.one.wallColor}); put: (key, text) => A.tell(key, text) }
+            Wall { visible: !!root.one.walled; width: parent.width; wall: ({part: root.one.walled, away: root.one.wall, unit: root.one.unit, color: root.one.wallColor}); put: (key, text) => A.tell(key, text) }
             Canvas {   // which way it runs, from its first LED, the dot, along its first side, the arrow
                 id: picture
                 readonly property var line: root.one.line || []

@@ -29,11 +29,13 @@ Column {
         Item { width: parent.width; height: 34
             Txt { height: 34; size: 14; color: T.muted; text: "Supply" }
             Segment { anchors.right: parent.right; pad: 9; size: 13; value: root.its.volts || ""; options: [{name: "5", label: "5 V"}, {name: "12", label: "12 V"}, {name: "24", label: "24 V"}]; onPicked: n => root.put("volts", n) } }
-        Field { width: parent.width; label: "Its amperes"; say: "Amperes of the supply"; unit: "A"; value: root.its.amps || ""; onEntered: t => root.put("amps", t) }
+        Field { id: amperes; width: parent.width; label: "Its amperes"; say: "Amperes of the supply"; unit: "A"; value: root.its.amps || ""; onEntered: t => root.put("amps", t) }
         Repeater { model: root.odd.length
             Column { id: again; required property int index; readonly property var one: root.odd[index] || ({}); width: root.width; spacing: 6
                 Says { size: 14; color: T.text; text: again.one.text || "" }
-                Btn { height: 32; size: 14; text: again.one.button || ""; onClicked: root.put(again.one.put, again.one["with"]) } } }
+                Row { spacing: 8
+                    Btn { height: 32; size: 14; text: again.one.button || ""; onClicked: root.put(again.one.put, again.one["with"]) }
+                    Btn { visible: !!again.one.other; height: 32; size: 14; text: again.one.other || ""; hint: "Enter what is on its label"; onClicked: amperes.take() } } } }
         Field { visible: root.sized && root.its.strip === true && !root.part; width: parent.width; label: "Its length"; say: "Length of the strip"; unit: K.unit; value: root.its.length && K.unit ? K.typed(root.its.length) : ""; onEntered: t => { K.select([root.device.id], "only"); K.setNumber("length", t) } }
         Doubt { width: parent.width; doubt: root.doubt; onUse: length => { K.select([root.device.id], "only"); K.setNumber("length", length) } }
         Says { visible: (root.its.length || 0) > 2500; text: "Feed it from both ends." }

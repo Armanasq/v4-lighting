@@ -125,6 +125,6 @@ def unsure(data, place):
         "Nobody has said yet how large your room is, so this is for a usual one. Type its size on the page Room, and the strip follows.")
 
 
-def trouble(off, say):
-    """What to say if a strip is `off` mm shorter than its way, or longer if that is negative."""
-    return "" if abs(off) < 1 else f"The strip is {say(off)} shorter than the way, so it ends that far before the end of it." if off > 0 else f"The strip is {say(-off)} longer than the way. The rest is at its end."
+def trouble(off, say, slack):
+    """What to say if a strip is `off` mm shorter than its way, or longer if that is negative. `slack`: see segments.py."""
+    return "" if abs(off) < slack else f"The strip is {say(off)} shorter than the way, so it ends that far before the end of it." if off > 0 else f"The strip is {say(-off)} longer than the way. The rest is at its end."
