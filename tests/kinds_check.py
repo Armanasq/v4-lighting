@@ -16,7 +16,7 @@ what was wrong in that is said at the end:
   Competitive        screen      shooters                         .26    0      1.49     .62   0     map   0      dim and slow: a flash does not reach the wall
   Sport              screen      football, racing                 1      .036   .28      .83   .9    .4    .7     steady when the camera pans, never black
   Office             the hour    working by day                   .55    .55    never    .38   .6    .5    1      follows the clock, nothing else
-  Ambient Focus      the clock   50 minutes of work              see focus_check.py                               one day: dark at first, then more and more light
+  Ambient Focus      the clock   50 minutes of work              see focus_check.py                               one day over the desk, bright from morning to evening; then the moon and the stars
   Coding at Night    nothing     working in the dark              .08    .08    never    .97   0     .75   0      little and warm, the keys can be read
   Reading            nothing     paper on the desk                1      1      never    .85   1     .35   1      much and warm, everywhere
   Music and Picture  both        music videos, concerts           .12    .01    -        .92   1     1     1      the screen's colors, moved by the bass

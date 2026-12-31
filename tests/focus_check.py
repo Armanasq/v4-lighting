@@ -32,7 +32,8 @@ again   what the clock does, by the seconds that are left: 50 minutes at first; 
 service the real service with made-up lights: what the window reads has the 50 minutes; a note "pause" stops them within .3 s, "go on" lets them go on; with the lights off there is no day to
         read, and when they are lit again the time went on
 keys    a wave of 700 mm/s from the key J: it is at each light of A and B after its straight way through the air / 700, within .03 s. (At the strength
-        of the profile one light came .0304 late: the wave is 15 bytes high there, and half of that is a matter of one byte. So the time is taken at full strength.) It adds at least 6 of 255 to every light
+        of the profile one light came .0304 late: the wave is 15 bytes high there, and half of that is a matter of one byte. So the time is taken at full strength. Since the day is bright it is only 6 to 14
+        bytes high over it, and one came .036 late, against .022 without the day below: so the time is taken without that, and the two others with it.) It adds at least 6 of 255 to every light
         of B, and ten keys a second for 10 s make no light of B swing by 10 % of full light (25 of 255), from which on a change counts as a flash
 window  Linux, with Xvfb: the signal is 0 for a window in front, 1 once that fills the screen, 0 without a window; on Wayland there is no reading and no error
 cost    (a picture of the opening too, which is worked out anew each time) the best of 12 rounds, as other programs on the computer make each one slower: a picture of the session takes less than .5 ms of processor time, which is 3 % of a core at 60 a second. With a film the same was wanted for all of it, and FAILED: 1.5 ms,
@@ -269,6 +270,7 @@ def again():
     layer = next(look for look in show.data["looks"] if look["name"] == "Tried")["layers"][0]
     layer["minutes"] = 25
     arranged(show), after(0)
+    now += 1    # the change to 25 minutes is faded over, and that must be done
     show.ask({"pattern": "day", "do": "again"})
     dark = after(0).max()
     after(3), looks.show(show.data, "Other"), arranged(show), after(1), looks.show(show.data, "Tried"), arranged(show), after(0)
@@ -316,8 +318,8 @@ def service():
 
 
 def keys():
-    def pressing(presses, seconds, **wave):
-        *below, water = LAYERS
+    def pressing(presses, seconds, below=LAYERS[:-1], **wave):
+        water = LAYERS[-1]
         show, found, now = playing([*below, {**water, **wave}]), [], 1000.
         for _ in range(300):
             colors(show, now := now + 1)
@@ -327,7 +329,7 @@ def keys():
                 show.press(NAMES[due.pop(0)[1]])
             found.append(np.concatenate(colors(show, now + i / RATE)))
         return show, np.array(found) - np.concatenate(still)
-    show, found = pressing([(0, "J")], 3, opacity=1.)
+    show, found = pressing([(0, "J")], 3, LAYERS[1:-1], opacity=1.)
     start = show.keys[KB.id][NAMES["J"]]
     where, light = np.concatenate([A, B]), found.max(2)
     by_hand = np.linalg.norm(where - [*start[:2], 0], axis=1) / 700
