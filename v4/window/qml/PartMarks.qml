@@ -5,6 +5,7 @@ Item {
     id: root
     property point origin
     property real s: 1
+    property rect bounds                     // where the name must stay
     property bool pulling: false
     readonly property var list: Y.now.list || []
     readonly property var spots: {           // the segments themselves, spot -1, and their corners

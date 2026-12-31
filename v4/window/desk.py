@@ -155,6 +155,7 @@ class Desk(QObject):
     things = Property("QVariantList", lambda self: self.all, notify=changed)
     ids = Property("QVariantList", lambda self: self.chosen, notify=changed)
     guides = Property("QVariantList", lambda self: self.lines, notify=guided)
+    pulling = Property(bool, lambda self: self.held, notify=guided)
     arrangement = Property(str, lambda self: self.data["desk"]["current"], notify=changed)
     arrangements = Property("QVariantList", lambda self: list(self.data["desk"]["arrangements"]), notify=changed)
 
@@ -365,13 +366,15 @@ class Desk(QObject):
         return desk.shaped(self.known[e["id"]], e)
 
     def _tied(self):
-        """What the chosen strips belong to and move with: {id: (its monitor in the room or its ready-made place, what is said when it is taken from there)}."""
+        """What the chosen strips belong to: {id: what is said when it is taken from its monitor in the room, its ready-made place or its edge}."""
         names, found = {one["on"]: one["name"] for one in room.screens(self.data)}, {}
         for e in self.now["devices"]:
             if e["id"] in self.chosen and e.get("screen", {}).get("on") in names:
                 found[e["id"]] = f"{self.bridge.name(e['id'])} does not move with {names[e['screen']['on']]} any more."
             elif e["id"] in self.chosen and "place" in e:
                 found[e["id"]] = f"{self.bridge.name(e['id'])} is not at its place {places.NAMES[e['place']['kind']]} any more."
+            elif e["id"] in self.chosen and self.known[e["id"]].kind == "strip" and (edge := desk.ends(self.now, self.known[e["id"]], e)["edge"]):
+                found[e["id"]] = f"{self.bridge.name(e['id'])} does not follow the {'walls' if edge == 'room' else 'edge of the desk'} any more."
         return found
 
     def _moved(self, text, change, drag):
@@ -464,6 +467,9 @@ class Desk(QObject):
 
     @Slot()
     def drop(self):
+        if not self.held:  # Escape has let go of it before the mouse
+            self.wish = None
+            return
         self._carry()
         self.wish, self.lines, self.held = None, [], False
         self._fit()
@@ -609,7 +615,7 @@ class Desk(QObject):
             e["bends"] = desk.tidy_bends(e.get("bends", []), self._long(e))
             now_x, now_y = self._begin(e)
             e.update(x=round(e["x"] + x - now_x, 2), y=round(e["y"] + y - now_y, 2))
-        self._change(f"{text} of {self._name()}", edit, drag)
+        self._moved(f"{text} of {self._name()}", edit, drag)
 
     def _long(self, e):
         """How long a strip lies here."""
@@ -777,8 +783,21 @@ class Desk(QObject):
     def dragCorner(self, x, y, distance):
         self.wish = "corner", x, y, distance
 
+    @Slot(int, float, float)
+    def nudgeCorner(self, number, dx, dy):
+        """The same by keyboard, by so many mm."""
+        if self.held:
+            return
+        at = desk.way(self.now, self.known[self.chosen[-1]], next(e for e in self.now["devices"] if e["id"] == self.chosen[-1]))[number]
+        grip = self._again(f"corner {number}")
+        self.grabCorner(number)
+        self.held, self.grip = False, int(grip.removeprefix("desk"))
+        self._bend(at["x"] + dx, at["y"] + dy, 0)
+        self.lines = []
+        self.guided.emit()
+
     def _bend(self, x, y, distance):
-        """Bring the held corner here. The other corners stay in their lines, and the end takes up the length."""
+        """Bring the held corner here, or as near as the strip can lie. The other corners stay in their lines, and the end takes up the length."""
         (k, was), device = self.start[self.chosen[-1]], self.known[self.chosen[-1]]
         lines, half = [], device.height / 2
         if self.snap:
@@ -797,13 +816,29 @@ class Desk(QObject):
         points = [(a - line[0][0], b - line[0][1]) for a, b in line]
         way = [((c - a) / math.dist((a, b), (c, d)), (d - b) / math.dist((a, b), (c, d))) for (a, b), (c, d) in zip(points, points[1:])]
         dx, dy = (new - old for new, old in zip(self._turned(x - begin[0], y - begin[1], -was["angle"]), points[k]))
-        before, after = (dx * way[k - 1][0] + dy * way[k - 1][1]), (dx * way[k][0] + dy * way[k][1])
-        points[k - 1] = points[k - 1][0] + after * way[k][0], points[k - 1][1] + after * way[k][1]  # its line moves sideways
-        points[k] = points[k][0] + dx, points[k][1] + dy
-        points[k + 1] = points[k + 1][0] + before * way[k - 1][0], points[k + 1][1] + before * way[k - 1][1]
-        parts = [(c - a) * u + (d - b) * v for (a, b), (c, d), (u, v) in zip(points, points[1:], way)][:-1]
-        if min(parts) < 1 or sum(parts) > self._long(was) - 1:
-            return  # no strip can lie like that
+
+        def bent(before, after):
+            """The points with the corner moved by so much along the part before it and the one after it, and how long the parts are then, but for the last."""
+            made = points[:]
+            made[k - 1] = points[k - 1][0] + after * way[k][0], points[k - 1][1] + after * way[k][1]  # its line moves sideways
+            made[k] = points[k][0] + before * way[k - 1][0] + after * way[k][0], points[k][1] + before * way[k - 1][1] + after * way[k][1]
+            made[k + 1] = points[k + 1][0] + before * way[k - 1][0], points[k + 1][1] + before * way[k - 1][1]
+            return made, [(c - a) * u + (d - b) * v for (a, b), (c, d), (u, v) in zip(made, made[1:], way)][:-1]
+
+        def most(goal, put):
+            """As much of `goal` as leaves every part some length and all of them no more than the strip has."""
+            low, high = 0., 1.
+            for share in (1., *[None] * 20):
+                share = (low + high) / 2 if share is None else share
+                parts = bent(*put(goal * share))[1]
+                low, high = (share, high) if min(parts) >= 1 and sum(parts) <= self._long(was) - 1 else (low, share)
+                if low == 1:
+                    break
+            return goal * low
+        before = most(dx * way[k - 1][0] + dy * way[k - 1][1], lambda by: (by, 0))
+        after = most(dx * way[k][0] + dy * way[k][1], lambda by: (before, by))
+        first = before  # the other part may be shorter now, and leave more for this one
+        points, parts = bent(first + most(dx * way[k - 1][0] + dy * way[k - 1][1] - first, lambda by: (first + by, after)), after)
         moved = self._turned(*points[0], was["angle"])
 
         def change(e):

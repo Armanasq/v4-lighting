@@ -73,8 +73,8 @@ Item {
     Loader {
         active: root.thing !== null && !root.front; anchors.fill: parent
         sourceComponent: Item {
-            PartMarks { visible: root.placing && root.thing.way === "segments"; onPullingChanged: root.kept = pulling ? root.s : 0; Component.onDestruction: root.kept = 0; anchors.fill: parent; s: root.s; origin: Qt.point(root.width / 2, root.height / 2) }
-            EndMarks { visible: root.thing.way === ""; places: root.placing; anchors.fill: parent; thing: root.thing; s: root.s; origin: Qt.point(root.width / 2, root.height / 2); bounds: Qt.rect(4, 4, root.width - 8, root.height - 8) }
+            PartMarks { visible: root.placing && root.thing.way === "segments"; onPullingChanged: root.kept = pulling ? root.s : 0; Component.onDestruction: root.kept = 0; anchors.fill: parent; s: root.s; origin: Qt.point(root.width / 2, root.height / 2); bounds: Qt.rect(4, 4, root.width - 8, root.height - 8) }
+            EndMarks { visible: root.thing.way === ""; onPullingChanged: root.kept = pulling ? root.s : 0; places: root.placing; anchors.fill: parent; thing: root.thing; s: root.s; origin: Qt.point(root.width / 2, root.height / 2); bounds: Qt.rect(4, 4, root.width - 8, root.height - 8) }
         }
     }
 }

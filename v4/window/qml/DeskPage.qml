@@ -30,7 +30,7 @@ Item {
     function thing(id) { return K.things.find(t => t.id === id) || null }
     function seen(id) { return !editing || G.hidden.indexOf(id) < 0 }
     function beside(t) { return Math.abs(t.x) - t.across > K.space.width / 2 || Math.abs(t.y) - t.down > K.space.depth / 2 }
-    readonly property bool pulling: hand.pressed || turner.pulling || over.pulling || nodes.pulling || laid.pulling
+    readonly property bool pulling: hand.pressed || turner.pulling || marks.item !== null && marks.item.pulling || over.pulling || nodes.pulling || laid.pulling
     property bool late: false              // to be fitted once the mouse has let go: until then its way must keep its scale
     onPullingChanged: if (!pulling && late) Qt.callLater(fit)
     function fit() {
@@ -55,6 +55,13 @@ Item {
                G.tool !== "arrow" ? "Hold the button down and pull the shape open. Escape stops" :
                !one.name ? G.list.length ? "Click a region to change it, or draw another one" : "Choose a shape above and draw a region over a part of the desk" :
                one.corner >= 0 ? "Arrow keys move this corner by 1 mm, with Shift by one step of the mesh. Delete removes it" : "Arrow keys move it by 1 mm, with Shift by one step of the mesh. Delete removes it"
+    }
+    readonly property string hint: {          // of what the user holds or has chosen
+        if (hand.slipping) return "Pull it farther to take it off " + hand.tied
+        if (hand.what === "move" || marks.item && marks.item.pulling) return K.snap ? "Escape puts it back. With Alt it does not snap" : "Escape puts it back"
+        if (turner.help) return turner.help
+        if (!K.ids.length) return "Click anywhere to start a wave, drag a device to move it"
+        return marks.item ? "Drag its ends and corners to change its way, or all of it to move it" : "Arrow keys move it by 1 mm, with Shift by 10"
     }
     function show(what) { fitted = what; fit() }
     function wave(x, y) { if (K.press(x, y)) { mark.at = Qt.point(x, y); ring.restart() } }
@@ -175,49 +182,45 @@ Item {
     }
     MouseArea {
         id: hand
-        property string what: ""            // corner, move, frame, view or, until the mouse has moved, "" 
+        property string what: ""            // move, frame, view or, until the mouse has moved, ""
+        property int by: 0                  // the button that began it. Another one does nothing until it is up
         property string hit: ""
-        property int corner: -1             // of the chosen strip, under the mouse
+        readonly property string tied: hit === K.one.id && K.one.ends ? K.one.ends.edge ? "its edge" : Y.now.way === "place" ? "its place" : "" : ""   // a strip does not come off these by a small slip
+        property bool slipping: false        // it is pulled, but not yet far enough
         property point from
         property point first
         visible: root.layout; x: root.stage.x; y: root.stage.y; width: root.stage.width; height: root.stage.height; hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
-        cursorShape: what === "view" ? Qt.ClosedHandCursor : corner >= 0 ? Qt.PointingHandCursor : root.pointed ? Qt.SizeAllCursor : Qt.CrossCursor
-        function cornerAt(e) {              // -1 for none
-            const t = turner.thing
-            if (!t || t.way !== "" || t.line.length < 3 || K.ids.length > 1 || K.one.ends.edge) return -1   // on an edge they are those of the desk
-            const a = -t.angle * Math.PI / 180, x0 = root.mx(e.x + x) - t.x, y0 = root.my(e.y + y) - t.y, u = x0 * Math.cos(a) - y0 * Math.sin(a), v = x0 * Math.sin(a) + y0 * Math.cos(a)
-            return t.line.slice(1, -1).findIndex(p => Math.hypot(p[0] - u, p[1] - v) * root.s < 11)
-        }
+        cursorShape: what === "view" ? Qt.ClosedHandCursor : root.pointed ? Qt.SizeAllCursor : Qt.CrossCursor
         function under(e) { return K.at(root.mx(e.x + x), root.my(e.y + y), 6 / root.s) }
         onPressed: e => {
-            from = Qt.point(e.x, e.y); first = root.mid; what = ""
+            if (by) return
+            by = e.button; from = Qt.point(e.x, e.y); first = root.mid; what = ""
             hit = under(e)
             if (e.button !== Qt.LeftButton) { what = "view"; root.fitted = ""; return }
-            corner = cornerAt(e)
-            if (corner >= 0) { what = "corner"; K.grabCorner(corner); return }
             if (!hit) { view.forceActiveFocus(); return }
             if (e.modifiers & (Qt.ShiftModifier | Qt.ControlModifier)) K.select([hit], "toggle")
             else if (K.ids.indexOf(hit) < 0) K.select([hit], "only")
             holds.itemAt(K.things.findIndex(t => t.id === hit)).forceActiveFocus(Qt.MouseFocusReason)
         }
         onPositionChanged: e => {
-            if (!pressed) { const was = corner; corner = cornerAt(e); if (was !== corner) { K.light(was + 1, false); if (corner >= 0) K.light(corner + 1, true) } root.pointed = under(e); return }
+            if (!pressed) { root.pointed = under(e); return }
             const dx = e.x - from.x, dy = e.y - from.y
-            if (what === "" && Math.hypot(dx, dy) > (hit === K.one.id && K.one.ends && (K.one.ends.edge || Y.now.way === "place") ? 40 : 4))   // a strip does not come off its edge or its place by a small slip
-                { what = hit ? "move" : "frame"; if (hit) K.grab() }
+            if (what === "" && Math.hypot(dx, dy) > (tied ? 40 : 4)) { what = hit ? "move" : "frame"; if (hit) K.grab() }
+            slipping = what === "" && tied !== "" && Math.hypot(dx, dy) > 4
             if (what === "view") root.mid = Qt.point(first.x - dx / root.s, first.y - dy / root.s)
-            else if (what === "corner") K.dragCorner(root.mx(e.x + x), root.my(e.y + y), 7 / root.s)
-            else if (what === "move") K.drag(dx / root.s, dy / root.s, 7 / root.s)
+            else if (what === "move") K.drag(dx / root.s, dy / root.s, e.modifiers & Qt.AltModifier ? 0 : 7 / root.s)
         }
         onReleased: e => {
+            if (e.button !== by) return
+            by = 0; slipping = false
             const a = root.mx(Math.min(e.x, from.x) + x), b = root.my(Math.min(e.y, from.y) + y), more = (e.modifiers & (Qt.ShiftModifier | Qt.ControlModifier)) !== 0
-            if (["move", "corner"].indexOf(what) >= 0) K.drop()
+            if (what === "move") K.drop()
             else if (what === "frame") K.frame(a, b, Math.abs(e.x - from.x) / root.s, Math.abs(e.y - from.y) / root.s, more)
             else if (what === "" && !more) { if (hit) K.select([hit], "only"); root.wave(root.mx(e.x + x), root.my(e.y + y)) }
             what = ""
         }
-        onCanceled: { K.drop(); what = "" }
+        onCanceled: { K.drop(); what = ""; by = 0; slipping = false }
         onExited: root.pointed = ""
         onWheel: e => root.zoom(Math.pow(1.0018, e.angleDelta.y), e.x + x, e.y + y)
         Rectangle {
@@ -241,7 +244,7 @@ Item {
         readonly property real way: thing ? thing.angle * Math.PI / 180 : 0
         readonly property real across: Math.sin(way)
         readonly property real down: -Math.cos(way)
-        readonly property rect within: Qt.rect(root.stage.x + 20, root.stage.y + 66, root.stage.width - 40, root.height - root.stage.y - 132)   // not under the first line or the help
+        readonly property rect within: Qt.rect(root.stage.x + 20, root.stage.y + 66, root.stage.width - 40, root.height - root.stage.y - 178)   // not under the first line, the buttons or the help
         readonly property real far: thing ? thing.height * root.s / 2 + 26 : 0
         function room(at, by, low, high) { return by > .001 ? (high - at) / by : by < -.001 ? (low - at) / by : 1e6 }   // from here to the edge of the picture
         function free(to) { return thing ? Math.min(room(root.px(thing.x), to * across, within.x, within.x + within.width), room(root.py(thing.y), to * down, within.y, within.y + within.height)) : 0 }
@@ -251,7 +254,7 @@ Item {
         readonly property alias pulling: grip.pressed
         readonly property string degrees: thing ? +thing.angle.toFixed(1) + "" : ""
         readonly property string help: !visible ? "" : grip.pressed || grip.containsMouse ? (K.snap ? "Turns in steps of 15°. Hold Alt for any angle" : "Turns by any angle. Hold Shift for steps of 15°") : activeFocus ? "Arrow keys turn it by 1°, with Shift by 15°" : ""
-        visible: root.layout && thing !== null && hand.what !== "move" && !(K.one.ends && K.one.ends.edge) && Y.now.way !== "place"; width: 26; height: 26; radius: 13; color: "#e6101217"; border.width: 2; border.color: T.lamp; z: 2
+        visible: root.layout && thing !== null && hand.what !== "move" && !(marks.item && marks.item.pulling) && !(K.one.ends && K.one.ends.edge) && Y.now.way !== "place"; width: 26; height: 26; radius: 13; color: "#e6101217"; border.width: 2; border.color: T.lamp; z: 2
         x: thing ? Math.max(within.x, Math.min(root.px(thing.x) + across * facing * up, within.x + within.width)) - 13 : 0   // inside, also when its middle is not
         y: thing ? Math.max(within.y, Math.min(root.py(thing.y) + down * facing * up, within.y + within.height)) - 13 : 0
         activeFocusOnTab: true   // with Tab; a click leaves the keys with the desk, where arrows move and [ ] R turn
@@ -316,10 +319,11 @@ Item {
         }
     }
     Loader { id: marks   // the ends of the one strip that is chosen
+        readonly property rect within: Qt.rect(root.stage.x + 6, root.stage.y + 54, root.stage.width - 12, root.stage.height - 108)   // for their names
         active: K.ids.length === 1 && turner.thing !== null && turner.thing.line.length > 0 && hand.what !== "move"; anchors.fill: parent
         sourceComponent: !turner.thing || ["screen", "place"].indexOf(turner.thing.way) >= 0 ? null : turner.thing.way ? parts : ends
-        Component { id: parts; PartMarks { s: root.s; origin: Qt.point(root.px(0), root.py(0)) } }
-        Component { id: ends; EndMarks { thing: turner.thing; s: root.s; origin: Qt.point(root.px(0), root.py(0)); bounds: Qt.rect(root.stage.x + 6, root.stage.y + 6, root.stage.width - 12, root.stage.height - 60) } }
+        Component { id: parts; PartMarks { s: root.s; origin: Qt.point(root.px(0), root.py(0)); bounds: marks.within } }
+        Component { id: ends; EndMarks { thing: turner.thing; shun: turner.visible ? Qt.point(turner.x + 13, turner.y + 13) : null; s: root.s; origin: Qt.point(root.px(0), root.py(0)); bounds: marks.within } }
     }
     DeskRegions { id: over; anchors.fill: parent; page: root; visible: root.editing }
     DeskPictures { id: laid; anchors.fill: parent; page: root; visible: root.laying }
@@ -334,7 +338,7 @@ Item {
     HoverHandler { enabled: L.on; onHoveredChanged: tell(); onPointChanged: tell(); function tell() { const p = point.position, s = root.stage; if (hovered && p.x > s.x && p.x < s.x + s.width && p.y > s.y + 60 && p.y < root.foot) L.over(root.mx(p.x), root.my(p.y), Math.min(12 / root.s, G.mesh.apart * .5)); else L.over(0, 0, -1) } }
     NetSays { x: root.stage.x; width: root.stage.width; height: root.foot; line: (G.alone.kind && root.editing ? 164 : 120) + root.low; at: n => Qt.point(root.px(n.x) - x, root.py(n.y)) }
     Binding { target: L; property: "place"; value: root.Window.visibility === Window.Hidden || root.Window.visibility === Window.Minimized ? "" : "desk" }
-    Component.onDestruction: if (L.place === "desk") L.place = ""   // the next page may be there already
+    Component.onDestruction: { K.drop(); if (L.place === "desk") L.place = "" }   // the next page may be there already, by a key while the mouse held something
     Row {
         id: bar
         x: root.stage.x + 8; y: 76; spacing: 8
@@ -374,13 +378,13 @@ Item {
         Txt { x: 6; height: 16; size: 13; color: T.muted; text: scale.span + " " + K.unit }
     }
     Rectangle {   // one line of help, or what went wrong
-        readonly property bool calm: root.layout && K.calm !== "" && !D.message && !turner.help
+        readonly property bool calm: root.layout && K.calm !== "" && !D.message && !K.ids.length && !root.pulling
         x: root.stage.x + (root.stage.width - width) / 2; y: root.foot - 46; width: said.implicitWidth + 28; height: 34; radius: 17; color: "#d90b0c0f"; border.width: 1; border.color: "#40ffffff"
         Row {
             id: said
             anchors.centerIn: parent; spacing: 10
             Txt { objectName: "help line"; height: 34; size: 14; color: D.message && D.messageIsTrouble ? T.warn : T.muted
-                text: D.message || turner.help || (parent.parent.calm ? "This profile does not answer clicks" : root.preview ? "Click anywhere to start a wave" : root.editing ? root.help() : root.laying ? laid.help : K.ids.length ? "Arrow keys move it by 1 mm, with Shift by 10" : "Click anywhere to start a wave, drag a device to move it") }
+                text: D.message || (parent.parent.calm ? "This profile does not answer clicks" : root.preview ? "Click anywhere to start a wave" : root.editing ? root.help() : root.laying ? laid.help : root.hint) }
             Btn { visible: parent.parent.calm; anchors.verticalCenter: parent.verticalCenter; height: 26; size: 14; text: "Add waves"; hint: "Water over " + K.calm; onClicked: K.addWaves() }
         }
     }

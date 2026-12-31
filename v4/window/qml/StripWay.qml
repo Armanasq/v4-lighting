@@ -17,7 +17,7 @@ Column {
         Txt { anchors.centerIn: parent; size: 14; strong: true; visible: parent.row > 0 && parent.row <= root.way.length; color: parent.lit ? T.lampInk : T.lamp; text: parent.row }
     }
     Txt { text: "The strip's way"; size: 16; strong: true; height: 24 }
-    Txt { width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: root.edged ? "Drag these rows. The first is where it starts, the second says which way round." : "Drag these rows to change the way it runs." }
+    Txt { width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: root.edged ? "Drag a row to start at another corner or run the other way round. In the picture, pull a corner to take it off the edge." : "Pull its corners in the picture, or type how far along each one is." }
     Item {
         width: parent.width; height: (root.way.length + 2) * root.step - 4
         MouseArea {                          // under the rows, because they are made anew while one is dragged
