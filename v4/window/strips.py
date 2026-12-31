@@ -313,7 +313,10 @@ class Strips(QObject):
         off_ = segments.bounds(device, parts)[-1] - len(device.leds)
         trouble = "" if abs(off_) < .5 else (f"The segments are said to have {round(off_)} lights more than its controller has, so the last of them have none." if off_ > 0 else
                                              f"The segments are said to have {round(-off_)} lights less than its controller has. These lie at the end of the last segment.")
-        return {"list": found, "row": self.row, "point": self.spot, "trouble": trouble, "one": found[self.row], "able": len(device.leds) > 1 and not device.together,
+        fits = desk.fits(entry)  # one that was pulled from a ready-made place still has the length that was typed
+        if not trouble and abs(fits["off"]) >= 1:
+            trouble = f"The strip is {self._say(fits['off'])} " + ("shorter than its segments, so the last lights are that far before their end." if fits["off"] > 0 else "longer than its segments, so the rest is at the end of the last one.")
+        return {"list": found, "row": self.row, "point": self.spot, "trouble": trouble, "wayText": self._say(fits["way"]) if abs(fits["off"]) >= 1 else "", "one": found[self.row], "able": len(device.leds) > 1 and not device.together,
                 "texts": {"height": text(heights[0]) if len(set(heights)) == 1 else "", "x": text(x), "y": text(y), "z": text(z)}}
 
     def _parts(self, text, change, drag=None):

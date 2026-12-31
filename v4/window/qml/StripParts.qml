@@ -58,6 +58,7 @@ Column {
         Btn { width: 32; height: 32; sign: "trash-2"; iconSize: 16; hint: "Remove this segment"; enabled: root.list.length > 1; onClicked: Y.remove() }
     }
     Txt { visible: !!root.way.trouble; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.warn; text: root.way.trouble || ""; Accessible.role: Accessible.StaticText; Accessible.name: text }
+    Btn { visible: !!root.way.wayText; height: 32; size: 14; text: "Use " + (root.way.wayText || ""); hint: "The strip is as long as its segments"; onClicked: Y.fitLength() }
     Txt { text: "Segment " + root.one.number; size: 14; color: T.muted; height: 24; verticalAlignment: Text.AlignBottom; Accessible.role: Accessible.Heading; Accessible.name: text }
     Choice { width: parent.width; height: 34; say: "Surface of segment " + root.one.number; value: root.one.on; options: Y.surfaces; onPicked: n => Y.setOn(n) }
     Row { spacing: 8
