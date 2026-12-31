@@ -9,7 +9,7 @@ mousepad, and up to three made-up WLED strips, in a network that has no way out.
 
 It takes one of the controls that the window shows now, as a screen reader gets them, and uses it with real mouse and key events: a click, a drag, text of every kind, Tab, Space, Enter, arrows
 and Escape. In between it changes the page, undoes, changes the size of the window, unplugs lights, takes the sound of the computer away and lets another program choose a profile. It leaves out only what would leave the made-up
-world: quitting, the system's own windows for files, the problem report (it reads this computer), and what would search over Bluetooth. Links and passwords go to stand-ins.
+world: quitting, a minute of a wonder (a window of its own that lies over this one), the system's own windows for files, the problem report (it reads this computer), and what would search over Bluetooth. Links and passwords go to stand-ins.
 
 What must always hold, written before the first run:
   quiet     no complaint of QML or Qt, no exception, no traceback in the log
@@ -52,7 +52,7 @@ STRIPS = ("Shelf", 60), ("Shelf", 30), ("Window", 144)  # two that call themselv
 SIZES = (820, 520), (1100, 700), (1440, 900), (1920, 1080), (1000, 1000)
 WORDS = ("", " ", "0", "-5", "50", "100", "12,5", "999999999", "1e9", "NaN", "0.001", "W" * 300, "W" * 40, "Ice Blue", "ice blue", "next", "off", "پروفایل من", "デスク ライト", "😀👩‍👩‍👧‍👦", "\u202egnp.exe", "<b>x</b><img src=x>",
          "%s {0} \\n", "#12", "#GGGGGG", "00ff00", "Shelf", "3.5 cm", "\ta\tb ", "é" * 41)
-LEFT_OUT = re.compile("^(Quit V4 Lighting|Export|Import|From a picture|Choose a picture.*|Another picture.*|Open folder|Copy report|.*a file.*|Desk|Room|Back to the (desk|room)|Test the keys)$|(SteelSeries|Razer Synapse|MSI)")
+LEFT_OUT = re.compile("^(Quit V4 Lighting|Begin the minute|Export|Import|From a picture|Choose a picture.*|Another picture.*|Open folder|Copy report|.*a file.*|Desk|Room|Back to the (desk|room)|Test the keys)$|(SteelSeries|Razer Synapse|MSI)")
 LIGHT = re.compile(r" key(, .*)?$|^(Side light|Light)( \d.*)?$")
 BLUETOOTH = "banlanx", "elk", "sp6xx"
 MOST = 1000  # milliseconds of work for one action
@@ -93,6 +93,8 @@ KNOWN = {
                                                            ["key", "Escape"], ["wait", 0.5], ["says", "Showing now", False]]},
     # The shaders of twelve small pictures were made within the click: 13 s without a graphics card
     "the screen savers": {"strips": 0, "size": [1440, 900], "actions": [["click", "Screen saver"], ["wait", 20], ["shot", "savers"], ["says", "Moves through your keys", True]]},
+    # A strip on the desk was taken for keys, and the fireflies looked for them: the page had errors instead of pictures
+    "screen savers without a keyboard": {"strips": 1, "added": 1, "without": [0], "size": [1440, 900], "actions": [["click", "Screen saver"], ["wait", 5]]},
     # No fault: it has its own light then, as after turning them off, and is sent nothing
     "a light that comes while the lights are off": {"strips": 0, "actions": [["plug", 1], ["wait", 3], ["click", "Turn the lights off"], ["wait", 2], ["plug", 1], ["wait", 6]]},
     # No fault, but only here it is certain that a sound was heard before it went
