@@ -65,10 +65,9 @@ class Desk(QObject):
         self.known, self.now, self.all, self.told = {}, {}, [], {}
         self.loose = None, ""  # the drag that took a strip from its monitor or its place, and what is said about that
         self.said = None  # what `one` gives until the next change: a page asks for it hundreds of times
-        self.changed.connect(self._forget)  # first, before anything of the window hears of it
         bridge.changed.connect(self._refresh)
         bridge.ticked.connect(self._carry)
-        bridge.lamps.changed.connect(self.changed)
+        bridge.lamps.changed.connect(self._tell)
         self._refresh()
 
     # What is there
@@ -87,7 +86,7 @@ class Desk(QObject):
         self.all = [self._thing(level, e, e["id"] in placed, shown[e["id"]]) for level, e in enumerate(self.now["devices"]) if e["id"] in self.known]
         self.all.sort(key=lambda thing: thing["number"])
         self._fit()
-        self.changed.emit()
+        self._tell()
 
     def _fit(self):
         """Tell each light how long its strip is now, but not while that changes with the mouse."""
@@ -191,8 +190,9 @@ class Desk(QObject):
             self.said = self._one()
         return self.said
 
-    def _forget(self):
-        self.said = None
+    def _tell(self):
+        self.said = None  # before the signal: the pages hear it earlier than any slot here
+        self.changed.emit()
 
     def _one(self):
         if not self.chosen:
@@ -531,7 +531,7 @@ class Desk(QObject):
         value = read(text, unit)
         if value is None:
             self.bridge.say("Please enter a number.")
-            self.changed.emit()  # so that the field shows the old one again
+            self._tell()  # so that the field shows the old one again
         return value
 
     def _outside(self, value, what, limits, how):
