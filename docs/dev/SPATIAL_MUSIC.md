@@ -62,8 +62,36 @@ librosa finds with the whole song at hand than as many at random in three, and i
 **Learned light** was read about and left out: Skip-BART (arXiv 2506.01482, ICLR 2026) learned from lighting engineers and gives one color for all, ten times a second; SeqLight (arXiv 2605.03660) shares it among lamps.
 Neither knows places, notes or parts, which its authors name as what comes next.
 
+## Music Mirror: `engine/mirror.py`
+
+The user liked the look of Living Score and saw nothing of the music in it. That was measured: of eleven pieces, which one plays could be told from its light in 51 % of stretches of 5 s on the ring and in 11 % on the keyboard,
+where chance is 9 %. Notes glowed for two to three seconds, drifted by themselves, and colors followed the part of the song and not the sound.
+
+Four numbers say how much of the music is in the light, as it arrives: strips in 13 blocks, a picture each 45 ms, 60 ms late. The sound is described by a calculation of its own and not by the app's ear. **which**: the rises
+of the light over 5 s fit the right piece best. **hits**: how surely a rise within 60 to 230 ms tells a strong onset from a moment without one, .5 is chance. **loud** and **pitch**: correlation of the light with loudness, and
+of its height or place with that of the sound. Known answers: loudness itself has .90 and 1.00, the light of another piece .52 and .05.
+
+Nine pieces that were not used to build it (floor, jazz and sintel were):
+
+| | wall which / hits / loud / pitch | other strips which / hits / loud | keyboard which / hits / loud / pitch |
+| --- | --- | --- | --- |
+| Living Score | 58 % / .59 / .16 / .18 | 38 % / .48 / .05 | 20 % / .50 / .18 / .08 |
+| Sound Halo | 84 % / .70 / .42 / **.52** | 31 % / .56 / .17 | 27 % / .46 / .15 / .15 |
+| best of the seven before, each number | 84 % / .70 / **.49** / **.52** | 38 % / .56 / .24 | 58 % / .59 / .32 / .15 |
+| Music Mirror | **91 %** / **.74** / .45 / .42 | **82 %** / **.75** / **.45** | **84 %** / **.62** / **.44** / **.49** |
+
+It was asked to be the best in all eleven, and is in nine. On the wall Orbit follows loudness and Sound Halo pitch more closely: here each range is measured against itself, so that soft voices are seen, and that costs both.
+
+What the tests showed on the way, each as a cause and not as a guess:
+
+- All small rises as flashes: the three flashes a second that are allowed went to noise. So what sounds is drawn softly, and only strikes that stand out in this song are strong.
+- Deep notes are heard 130 ms late, as one needs time to tell them apart, but a kick is noticed after 13 ms. So it learns how each drum of a song looks, its bass included, and shows that at once.
+- The summed loudness of the app's 24 ranges told songs apart in 55 % of stretches, how many of the song's own ranges sound now in 100 %. That is what the other strips show.
+- The engine counts six turns up or down within a second as flashing. A beat cannot wait, so the fall before it does: a light falls again only 1.02 s after its last fall but one.
+- Colors begin at orange. Pure red has a flash rule of its own, and a bass in red ran into it.
+
 ## Not known
 
-- Nobody has measured it on real strips. Real records were only played to Living Score and to the six before it, by calculation.
+- Nobody has measured it on real strips. Real records were only played by calculation.
 - Strong strikes are at least .52 s apart, by the rule of at most three flashes a second. Over 115 beats a minute every second kick is a faint wave.
 - At more than the usual brightness the flash limiter may step in: then it is what keeps to three a second.

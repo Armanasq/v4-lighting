@@ -9,8 +9,11 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 
 - Kinds of ambient light, in a list of their own on the page Profiles: Cinema, Movie, Game, Competitive, Sport, Office, Ambient Focus, Coding at Night, Reading, Music and Picture, Party, Relax and
   Video Call. Each has a picture and a sentence. One click puts it on, and another one brings back the profile from before. Make one your own to change it and give it a name.
+- **Music Mirror**: every light follows a sound that plays now, and nothing moves by itself. Low notes are below and high ones above on the wall behind the monitor, left and right as you hear them, each range in a
+  color of its own. The other strips are lit as far as the song is full, and the keyboard shows columns. It learns the song: which notes it uses, how loud each is, and how its drums look, so that a steady beat is
+  there on time also on slow strips. It is what **Spatial Music** shows now, and the first in both lists of music for a strip behind a monitor. Tried by calculation with real songs, not on real strips yet.
 - **Living Score**: the music writes one piece of light for the whole place. Its tune climbs the wall behind the monitor note by note, bass and drums run round the desk, and the notes play over the keys. Another part
-  of the song brings another picture, and a chorus brings its own back. It is what **Spatial Music** shows now, and the first in both lists of music for a strip behind a monitor.
+  of the song brings another picture, and a chorus brings its own back.
 - **Music in the Room**, which was Spatial Music at first: each sound shines where you hear it, left or right, with the bass in front and high notes up the wall. Drums run over all devices as waves, on the beat where it is
   steady. It has sliders for brightness, speed, and how much of the light each place gets. Not tried on real strips yet.
 - **Music behind the monitor**, five ready-made profiles laid out around a strip behind a screen: Sound Halo, Climbing Light, Orbit, Four Sides and Wheel of Harmony. From the lower side of the monitor the

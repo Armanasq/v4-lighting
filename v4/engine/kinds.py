@@ -80,7 +80,7 @@ def music():
 
 
 def spatial():
-    return [layer("score", label="The music writes it")]
+    return [layer("mirror", label="The sound that plays")]
 
 
 def party():
@@ -109,7 +109,7 @@ KINDS = [
     ("Coding at Night", "A little warm light behind the screen and on the keys. The rest is dark.", night),
     ("Reading", "Bright, warm white from all lights, to read on paper.", reading),
     ("Music and Picture", "The colors come from the screen, the movement from the bass of what plays.", music),
-    ("Spatial Music", "The tune climbs the wall behind your monitor, bass and drums run round the desk, and the keyboard plays the notes.", spatial),
+    ("Spatial Music", "Every light follows a sound that plays now: low notes below, high ones above, left and right as you hear them. Drums flash on the beat.", spatial),
     ("Party", "Strong colors over all lights, and the bass runs through them.", party),
     ("Relax", "Colors of a sunset that pass by in a minute. It follows neither screen nor sound.", relax),
     ("Video Call", "Even white light from the lights in front of you, by way of the wall behind the screen. The others stay out of the picture.", call),

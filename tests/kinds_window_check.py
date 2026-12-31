@@ -20,7 +20,7 @@ Pass criteria, written before the first run:
           nothing of a speed. With Movie nothing of this is there
   dials   Movie shows "Ambient light" with Brightness, Speed and a slider for each place that has lights, whole and within the window of 1440 x 900, and no "Tempo", which does nothing there.
           Brightness and Speed at 100 % are kept in the profile and said by the window; one drag is one step of Undo, and two Undos bring Movie back layer for layer. Ice Blue has none of it
-  music   "Music behind the monitor" lists its six with a picture of a desk each, none black and no two the same. Four Sides has Brightness at 50 % and Speed, no Tempo, and its words lie apart
+  music   "Music behind the monitor" lists its seven with a picture of a desk each, none black and no two the same. Four Sides has Brightness at 50 % and Speed, no Tempo, and its words lie apart
   quiet   Qt has nothing to say about any .qml file
 """
 import json
@@ -347,7 +347,7 @@ def sliders():
     P.take("Four Sides")
     spin(.2)
     now = P.ambient_dials
-    check("music", len(mine) == len(set(drawn)) == 6 and min(max(one) for one in drawn if one) > 150 and now["light"] == 50 and now["paced"] and words("Off") and words("At once") and not words("Tempo"),
+    check("music", len(mine) == len(set(drawn)) == 7 and min(max(one) for one in drawn if one) > 150 and now["light"] == 50 and now["paced"] and words("Off") and words("At once") and not words("Tempo"),
           f"{len(mine)} with {len(set(drawn))} pictures, {now}")
     check("dials", all(seen.values()) and not tempo and said["shows"] and full["light"] == full["speed"] == 100 and back and not other,
           f"seen {seen}, tempo {tempo}, first {said}, full {full}, back {back}, with another {other}")
