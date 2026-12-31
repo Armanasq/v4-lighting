@@ -21,6 +21,9 @@ come from the app.
             100 x 40 lamp put at (9999, 9999) stands at (2950, 2480), at (-9999, -9999) at (-1950, -480); let go 6 mm off
             the right wall it touches it; a new keyboard still goes on the desk; without a room 1 m around the desk
             counts as before; walls through the desk move out to its edge, walls of nonsense are dropped and reported
+  aslant    walls 1000 mm from the middle of the desk, turned by 30 degrees: a lamp saved at (1732.05, 1000), 2000 mm straight toward the
+            right wall, is read as at (866.03, 500), on that wall. One of 100 x 40 reaches (100 cos 30 + 40 sin 30) / 2 = 53.3 mm toward it,
+            so it stands 946.7 mm from the middle, at (819.87, 473.35), before the file is read again and after
   blink     an identified device lights up at most 2 times in any second, and stops by itself
 """
 import json, math, sys
@@ -176,6 +179,11 @@ def data():
           and (typed.x, typed.y) == (-140, 140) and not trouble and desk.clean(home) == (home, [])
           and walls == [([-700, -350, 700, 350], False), ([-10000, -10000, 10000, 10000], False), *[(None, True)] * 3],
           f"{far}, {low}, snapped {x, y, lines}, keyboard {typed}, {walls}")
+
+    outside = {"width": 1400, "depth": 700, "room": [-1000, -1000, 1000, 1000], "turn": 30, "devices": [{"id": SMALL.id, "x": 1732.05, "y": 1000., "angle": 0, "on": True}]}
+    read = desk.clean({"arrangements": {"My desk": outside}, "current": "My desk"})[0]["arrangements"]["My desk"]["devices"][0]
+    stands = [desk.settle(outside, SMALL, one["x"], one["y"], 0) for one in (outside["devices"][0], read)]
+    check("aslant", math.dist((read["x"], read["y"]), (866.03, 500)) < .02 and all(math.dist((one["x"], one["y"]), (819.87, 473.35)) < .02 for one in stands), f"{read['x'], read['y']}, stands at {stands}")
 
     lit = [bool(desk.blink(i / 100)) for i in range(2000)]
     starts = [i for i in range(1, 2000) if lit[i] and not lit[i - 1]]
