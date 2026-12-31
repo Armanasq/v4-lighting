@@ -192,6 +192,9 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 - A color typed wrong, such as #12, is answered with how it is written.
 - The words about an effect are shown in full.
 - "Take from the window" ends when its page is left with the keyboard. The next click anywhere was taken for the color.
+- **Escape** first takes away a tip that came with the keyboard, then leaves the page. The tip could lie over other buttons.
+- With the keyboard: the frame is seen on a chosen color and on the notes at the top too.
+- **Ambient** on the page **Profiles** answers at once. Its small pictures come one after the other.
 - The button "Fewer palettes" has its arrow.
 - With nothing connected: "Add lights" has a button to search again, Calibration no longer says that there is nothing to do, and an empty list looks like one that can't be opened.
 - A strip whose length was typed far too short, such as 5 cm, counted as one that takes almost no current, so it was not dimmed to what its supply can
