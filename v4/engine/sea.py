@@ -31,11 +31,12 @@ PACE = np.array((4.6, 2.1, 2.1, 2.1, 2.1))   # so much faster than that they run
 HOLDS = 1300.                  # how much smaller than a real sea: a wave of 820 mm passes in 5 s
 SOFT = .13                     # seconds, twice, over which the wall shows a wave, so that fast typing, which throws up to ten a second, does not make it flicker
 NET = np.array(((150, .3, 1.), (118, 1.5, 1.2), (175, 2.6, .8), (131, 4., 1.1), (104, 5.3, 1.35)))  # the light net: mm from line to line, which way, how fast
+LIFT = 1.35                    # so much brighter on the wall: in its true colors the light of a strip is weaker
 GLOWS = .9                    # seconds until plankton is a third as bright
 SKIES = {                      # light at the horizon, half the way up and at the top; sun or moon; and how much of it there is on the water
     "rise": ((1., .50, .10), (.95, .30, .20), (.20, .26, .55), (1., .78, .30), .8),
     "day": ((.40, .66, 1.), (.12, .40, 1.), (.03, .20, .80), (1., .92, .70), .6),
-    "set": ((.8, .34, .0), (1., .15, .01), (.50, .03, .16), (1., .55, .03), 1.),
+    "set": ((.8, .34, .0), (1., .10, .01), (.44, .02, .10), (1., .55, .03), 1.),
     "night": ((.012, .028, .075), (.008, .016, .055), (.004, .008, .035), (.80, .90, 1.), .55)}
 NOW, OWN = "As outside", ("rise", "day", "set", "night")
 HOURS = ((0, "night"), (5, "night"), (6.3, "rise"), (8.5, "day"), (16.2, "day"), (18.2, "set"), (19.6, "night"), (24, "night"))  # ponytail: the same all year. The sun of the place needs its latitude
@@ -81,6 +82,7 @@ class Show(made.Base):
         self.x, self.y = x, y
         self.ring, self.wall, self.floor, self.desk = (stage.on(where) for where in (made.RING, made.WALL, made.FLOOR, made.DESK))
         self.low, self.top = (self.z[self.ring].min(), self.z[self.ring].max()) if len(self.ring) else (0., 170.)
+        self.lamps = np.concatenate([self.ring, self.wall, self.floor])
         self.stands = float(self.low + .64 * (self.top - self.low))
         self.left, self.right = (x[self.ring].min(), x[self.ring].max()) if len(self.ring) else (-280., 280.)
         across = clip((x + stage.width / 2) / CELL - .5, 0, shape[1] - 1.001)
@@ -213,14 +215,16 @@ class Show(made.Base):
             self._on_floor(light, self.floor, t)
         if len(self.desk):
             self._on_desk(light, self.desk, t, size)
-        return self.sent(clip(light, 0, 1))
+        light = clip(light, 0, 1)
+        light[self.lamps] *= LIFT
+        return self.sent(light)
 
     def _surface(self, at, t, size):
         """(mm above the desk's top, how steep, how the light is gathered) of the water at the wall, as it will be when these lights show it."""
         early = self.stage.early[at]
         swell, slope = self._swell(self.x[at], t + early)
         waves = self._tank(self.soft, at)
-        return self.level + 30 * size * swell + 42 * np.tanh(waves / .35), slope * size + 2 * waves, waves
+        return self.level + 30 * size * swell + 42 * (1 - .65 * self.storm) * np.tanh(waves / .35), slope * size + 2 * waves, waves
 
     def _sunk(self, deep, bright):
         """Water `deep` mm under the surface."""
@@ -236,7 +240,7 @@ class Show(made.Base):
         day = 1 - .82 * self.night
         water = self._sunk(deep, day * (.75 + .35 * clip((surface - self.level) / 40, -1, 1)))
         mirror = self._sky(np.maximum(deep, 0), x) * (.7 * (1 - 1.6 * rough) * np.exp(-np.maximum(deep, 0) / 260))[:, None] if rough < .625 else 0.
-        line = np.exp(-(deep / 12) ** 2) * (.10 + .45 * rough)
+        line = np.exp(-(deep / 12) ** 2) * (.10 + .45 * rough) * (1 - .4 * self.storm)   # in a storm the great wave moves the line, or the chop of fast typing would make it flicker
         wet = step(-8, 8, deep)[:, None]
         shown = float(step(DRY + 40, self.stands, self.level)) if self.full else float(step(1, .2, (self.clock - self.since - 4) / 6))  # the sky goes out after the water
         light[at] = self._sky(z - self.level, x) * (1 - wet) * shown + (water + mirror) * wet

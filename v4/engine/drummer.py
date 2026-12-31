@@ -34,6 +34,7 @@ WIDE = {"kick": 190., "snare": 105.}   # mm to each side of its middle until hal
 SPARK, SPARKS = 26., .09  # the same of a spark of the hat, and the part of the keys that spark at once
 AIR = 4500.               # mm/s of the front that a drum throws over the desk, and up the ring
 COMES, GOES = .15, .45    # seconds in which a held bass note is there, and gone
+LIFT = 1.55               # so much brighter on the wall: in its true colors the light of a strip is weaker
 HOPS = 32                 # beats until kick and snare change sides
 SILENT = .16              # seconds without any sound after which nothing more is foreseen but what was already on its way
 
@@ -119,6 +120,7 @@ class Show(made.Base):
         super().arrange(stage)
         self.x, self.y, self.z = stage.spots.T
         self.ring, self.wall, self.floor, self.desk = (stage.on(where) for where in (made.RING, made.WALL, made.FLOOR, made.DESK))
+        self.lamps = np.concatenate([self.ring, self.wall, self.floor])
         strips = len(self.ring) + len(self.wall)
         self.reach = .78 * (stage.width / 2 - 110.) if strips else 150.   # among the keys if there is nothing else
         self.leads = np.unique(stage.early)
@@ -163,7 +165,9 @@ class Show(made.Base):
                         else:
                             self._drum(light, at, d, self.places(beats + (when - now) * pace + .1)[d], after, strength, size, color[i])
         light[self.floor] += .75 * self.held * color[3]
-        out = self.sent(np.clip(light, 0, 1))
+        light = np.clip(light, 0, 1)
+        light[self.lamps] *= LIFT
+        out = self.sent(light)
         below = int(self.values["background"])
         out[:, :3] = np.maximum(out[:, :3], np.array((below >> 16 & 255, below >> 8 & 255, below & 255)) / 255)
         return out

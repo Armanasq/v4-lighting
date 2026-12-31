@@ -11,6 +11,8 @@ Pass criteria, written before the first run. The known answers:
            time, and that place travels over at least 700 of the 1200 mm
   keys     (new) from 8 s until the storm ends at least three quarters of the keys are in the water (more blue than red), at every moment, and the floor is lit
   empty    the first picture is dark, all sent values below 6 of 255
+  hue      (new) sun, moon and foam have on a white wall the color they have on a screen: within .010 in the u'v' diagram by the LEDs' places in the CIE diagram, as support/chair.py has them.
+           Sent with the balance of white alone they were up to .052 off, and pink
   arrives  a wave runs 430 mm/s. A press 600 mm from a place in the open water throws its crest there after 600 / 430 = 1.40 s, and what the wall at the right end throws back comes
            from the mirrored place, 900 mm of way: 2.09 s. Both within 0.15 s
   volume   waves neither make nor lose water: the sum over the tank stays 0 within 1 % of the sum of its heights without sign
@@ -102,6 +104,15 @@ for i in range(26 * 5):
 ratio, way = np.median([r for r, _ in places]), np.ptp([x for _, x in places])
 check("crest", ratio >= 3 and way >= 700, f"{ratio:.1f} times as bright, over {way:.0f} mm")
 check("keys", min(wet) >= .75 and min(deep) > .2, f"at least {min(wet):.0%} of the keys in the water, light of the floor at least {min(deep):.2f}")
+
+def uv(light):
+    x, y, z = np.array([[.4124, .3576, .1805], [.2126, .7152, .0722], [.0193, .1192, .9505]]) @ light   # sRGB to CIE XYZ
+    return np.array([4 * x, 9 * y]) / (x + 15 * y + 3 * z)
+
+
+whites = {"sunrise": sea.SKIES["rise"][3], "sun": sea.SKIES["day"][3], "sunset": sea.SKIES["set"][3], "moon": sea.SKIES["night"][3], "foam": (.791, 1., .956)}
+hues = {name: float(np.linalg.norm(uv(chair.STRIP @ made.on_wall(np.array([light]) * .8)[0]) - uv(np.array(light)))) for name, light in whites.items()}
+check("hue", max(hues.values()) < .010, ", ".join(f"{name} {off:.4f}" for name, off in hues.items()))
 
 # The tank by itself, on a stage of the same size
 def tank(real=True):

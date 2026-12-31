@@ -18,7 +18,8 @@ from ..core import pictures
 from . import made
 
 VIOLET, GREEN = np.array((.64, .013, 1.)), np.array((0., 1., 0.))  # light, not what is sent
-BRIGHT = np.array((.30, .55, .15))   # how much of the brightness of white each part of a strip gives, see made.WHITE
+BRIGHT = np.array((.30, .55, .15))   # how much of the brightness of white each part of a strip gives, see made.AS_SEEN
+WHITE = np.array((1., 1., .55))      # the gray of a strip. It is a trace redder than white, see gray()
 KEYS = np.array((.2126, .7152, .0722))   # the same of keys, as a screen has them
 PLACES = 8                           # where the gap stops on its way round
 CLOSES, CHASE, BLOOM, TURN, FADE, END = 1., 5., 27., 47., 57., 60.   # the seconds at which each part begins
@@ -60,7 +61,7 @@ class Show(made.Base):
 
     def gray(self):
         """As bright as the violet, for each light. Never more green than red, or a lamp would send what the eye should make."""
-        strip, key = (white * (VIOLET @ bright) / (white @ bright) * self.values["balance"] for bright, white in ((BRIGHT, made.WHITE), (KEYS, np.ones(3))))
+        strip, key = (white * (VIOLET @ bright) / (white @ bright) * self.values["balance"] for bright, white in ((BRIGHT, WHITE), (KEYS, np.ones(3))))
         return np.where((self.stage.shines == made.DESK)[:, None], key, strip)
 
     def gap(self, t):

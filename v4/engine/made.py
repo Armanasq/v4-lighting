@@ -23,9 +23,21 @@ SHOWS = {"sea": "sea", "drummer": "drummer", "unsent": "unsent"}  # pattern: its
 WALL, RING, FLOOR, DESK = "wall", "ring", "floor", "desk"  # where a light shines: from the desk at the wall behind it, from a monitor at that wall, at the floor, or it lies on the desk
 AWAY, NEAR = "away", 300.  # a strip somewhere else in the room: so many mm beyond the desk
 
-# The amounts of red, green and blue light of a strip that a meter takes for white. All of it looks violet, as its blue is strong: of the brightness of white they give
-# .30, .55 and .15 by the data sheets of the WS2812B, which differ by a tenth, and a screen .21, .72 and .07
-WHITE = np.array((1., 1., .55))
+# From the light of a screen (linear red, green and blue) to what a strip must be sent to look like it on a white wall. The parts of its LEDs are at (.69, .31), (.17, .71) and (.13, .07) of the
+# CIE diagram and give .30, .55 and .15 of the brightness of white (WS2812B by its data sheets, which differ by a tenth). Sent as it is, white is violet on the wall and a low sun pink
+_AT, _PART = np.array([(.69, .31), (.17, .71), (.13, .07)]), np.array((.30, .55, .15))
+_STRIP = np.stack([_AT[:, 0], _AT[:, 1], 1 - _AT.sum(axis=1)]) / _AT[:, 1] * _PART
+_SCREEN = np.array([[.4124, .3576, .1805], [.2126, .7152, .0722], [.0193, .1192, .9505]])
+AS_SEEN = (np.linalg.inv(_STRIP) @ _SCREEN).T
+AS_SEEN = AS_SEEN / AS_SEEN.sum(axis=0).max()   # so that the brightest white is sent as .84, 1 and .50
+FEW = .008  # two of the 255 steps of an LED: with fewer it cannot make a color, and the last rest of a warm light would be a green one
+
+
+def on_wall(light):
+    """The amounts of light to send to a strip, 0 to 1, for (lights, 3) as a screen has them. What is too bright for it gets darker and keeps its color."""
+    light = np.maximum(light @ AS_SEEN, 0)
+    most = light.max(axis=1, keepdims=True, initial=0)
+    return light / np.maximum(most, 1) * np.clip(most / FEW - 1, 0, 1)
 
 
 def show(pattern, stage):
@@ -84,9 +96,9 @@ class Base:
         self.values, self.palette, self.tempo = values, np.array([[c >> 16 & 255, c >> 8 & 255, c & 255] for c in colors]) / 255, tempo
 
     def sent(self, light):
-        """What colors() gives back, from amounts of light as a screen has them, (lights, 3)."""
+        """What colors() gives back, from amounts of light as a screen has them, (lights, 3). A strip may be given more than 1, see on_wall()."""
         out = np.ones((len(light), 4))
-        out[:, :3] = pictures.encoded(np.where((self.stage.shines == DESK)[:, None], light, light * WHITE))
+        out[:, :3] = pictures.encoded(np.where((self.stage.shines == DESK)[:, None], light, on_wall(light)))
         return out
 
     def touch(self, x, y, z, strength, now):
