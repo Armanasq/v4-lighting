@@ -81,7 +81,7 @@ Item {
             Tile {
                 id: tile
                 x: 4; y: 2; width: parent.width - 14; height: parent.height - 12; number: P.number; whole: root.lit.length > 1 ? setup : null; quiet: false
-                what: cell.profile.what || ""; picture: cell.profile.picture || ""; waits: cell.index >= grid.drawn; name: cell.profile.name; says: root.wordy ? cell.profile.about : ""; note: root.wordy ? cell.profile.about : cell.profile.note; about: root.wordy ? "" : cell.profile.about || ""; on: cell.profile.on
+                what: cell.profile.what || ""; picture: cell.profile.picture || ""; waits: cell.index >= grid.drawn; name: cell.profile.name; says: root.wordy && cell.profile.about || ""; note: (root.wordy ? cell.profile.about : cell.profile.note) || ""; about: root.wordy ? "" : cell.profile.about || ""; on: cell.profile.on
                 onPicked: root.shelf === "mine" || cell.profile.own ? D.show(cell.profile.name) : P.take(cell.profile.name)
                 stop: cell.index === grid.currentIndex
                 onActiveFocusChanged: if (activeFocus) { grid.currentIndex = cell.index; grid.positionViewAtIndex(cell.index, GridView.Contain) }

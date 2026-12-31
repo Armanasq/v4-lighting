@@ -365,7 +365,7 @@ def window():
     calls += pages("ready")
     bridge.undo()
     spin()
-    wrong += ["undo"] if "faces" in entry(DESK.id)["run"] else []
+    wrong += ["undo"] if entry(DESK.id)["run"].get("faces") else []  # [] is the answer that no side is upright
     place("Under the desk, upright behind")
     click("Left")
     wrong += [entry(DESK.id)["run"]] if entry(DESK.id)["run"]["faces"] != ["back", "left"] else []
