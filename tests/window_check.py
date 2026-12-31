@@ -572,7 +572,7 @@ def hues(w, rect):
 
 
 def drawn(w, name):
-    """Where the picture of the setup shows this device."""
+    """Where the picture of the setup shows this device, without the pixels at its very edge: there the case and the light behind it are mixed, and at a hue of 300 to 345 that is another hue."""
     def every(item):
         yield item
         for child in item.childItems():
@@ -580,7 +580,7 @@ def drawn(w, name):
     stage = next(item for item in every(w.view.contentItem()) if item.metaObject().className().startswith("Stage") and item.isVisible())
     t, s = next(t for t in w.view.rootContext().contextProperty("K").things if t["reported"] == name), stage.property("s")
     x, y = stage.property("x0") + s * (t["x"] - t["across"]), stage.property("y0") + s * (t["y"] - t["down"])
-    return stage.mapRectToScene(w.core.QRectF(x, y, 2 * s * t["across"], 2 * s * t["down"])).toRect()
+    return stage.mapRectToScene(w.core.QRectF(x, y, 2 * s * t["across"], 2 * s * t["down"])).toRect().adjusted(1, 1, -1, -1)
 
 
 def texts(item):
