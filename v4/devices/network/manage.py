@@ -103,8 +103,8 @@ def lights():
 
 
 def search():
-    """Ask the local network and listen on Bluetooth, for three seconds. "found": family, kind, name, address, port and
-    added; "problem" if a part of it was not possible."""
+    """Ask the local network and listen on Bluetooth, for three seconds. "found": family, kind, name, address, port,
+    added and the "ids" of what is added there; "problem" if a part of it was not possible."""
     result, found, problem, threads = [], [], [], []
 
     def look(family, nearby):
@@ -130,7 +130,7 @@ def search():
         if port and door in store.doors():
             store.set_key(door, {**store.key(door), "address": address, "port": port})
         result.append({"family": family, "kind": FAMILIES[family].NAME, "name": item["name"] or FAMILIES[family].NAME,
-                       "address": address, "port": port, "added": bool(known)})
+                       "address": address, "port": port, "added": bool(known), "ids": [entry["id"] for entry in known]})
     return {**lights(), "problem": "; ".join(dict.fromkeys(problem)), "found": sorted(result, key=lambda item: (item["name"].lower(), item["address"]))}
 
 

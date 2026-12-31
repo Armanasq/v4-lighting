@@ -262,8 +262,10 @@ class Adding(QObject):
             self.found, self.problem = answer["found"], answer.get("problem", "")
         elif question["do"] == "remove":
             self.removed = (self.removed[0], answer.get("removed"))
+            self._recount()
         elif question["do"] == "restore":
             self.removed = self.removed if "error" in answer else None
+            self._recount()
         elif "choose" in answer:
             self.offers = [{"id": one["id"], "name": one["name"], "added": one["added"]} for one in answer["choose"]]
         elif "setup" in answer:
@@ -278,13 +280,17 @@ class Adding(QObject):
                 self.plan.save()
             self._finished()
             self.form, self.offers = {}, []
-            self.found = [{**one, "added": one["added"] or (one["family"], one["address"]) == (asked["family"], asked["address"])} for one in self.found or []]
             new = answer["added"]
             new = [new] if isinstance(new, str) else new
+            self.found = [{**one, "added": True, "ids": [*one.get("ids", ()), *new]} if (one["family"], one["address"]) == (asked["family"], asked["address"]) else one for one in self.found or []]
             apart = self.bridge.start_apart(new)
             self.bridge.say("Added. Now it can be put on the desk or in the room." + (
                 f" It is called {self.bridge.name(new[0])} and " + ("has a profile of its own, so that each strip can be set by itself." if apart else "shows the profile of the desk, as your other devices do.") if len(new) == 1 else ""), False)
         self.changed.emit()
+
+    def _recount(self):
+        """What the search found can be added again once it was removed, and not once it was put back."""
+        self.found = self.found and [{**one, "added": any(id in self.bridge.lamps.known for id in one["ids"])} if one.get("ids") else one for one in self.found]
 
     @Slot()
     def search(self):

@@ -165,6 +165,9 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 - The first strip that you add shows the profile of the desk, as your other devices do. Before, it could get a profile of its own without a word, so that a change of the
   profile did not reach it. Only another strip starts on its own, and the message after adding says which it is.
 - A light that is removed under **Add lights** can be put back with one click, with its name, length and supply. The list there has the names that you gave.
+- After **Remove** the result of the last search offers that light again. It went on saying "Added" until the next search.
+- The panel of a new strip says that it is shown around the desk, or how far beside another strip. It said "Lies free".
+- Room: a number for a place beyond the walls is answered with what is possible. Before, the thing just stopped at the wall. The button that turns it to the right is no longer cut off.
 - With many strips the list behind the profile ran out of the window, so some of its buttons could not be reached. It scrolls now.
 - Two keyboards of one model have different names, and two devices can no longer get the same one.
 - When a device is unplugged while its page is open, the app says so. Before, the page just closed.

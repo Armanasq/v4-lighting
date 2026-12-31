@@ -55,10 +55,13 @@ class Strips(QObject):
 
     def _look(self, device, entry):
         way, said = desk.kind_of(entry), desk.ends(self.table.now, device, entry)
-        faces, key = said["faces"], placing.key_of(entry) if way or said["edge"] else ""  # pulled off its edge it lies free
+        faces, key = said["faces"], placing.key_of(entry if way else {"run": said})  # what it lies on now: one that is new has no "run" yet, and one pulled off its edge none any more
+        apart = 0 if key or way else desk.beside(self.table.now, device, entry)
+        free = {"key": "", "label": {"segments": "In segments"}.get(way, f"Around the desk, {self._say(apart)} outside" if apart else "Lies free"), "hint": "", "picture": "place-desk" if apart else "place-line"}
         claims = next((thing["name"] for thing in (room.now(self.table.data) or {"things": []})["things"] if thing.get("device") == device.id), "")
         found = {"way": way, "faces": [{"side": side, "name": name, "on": side in faces} for side, name in SIDES.items()],
-                 "card": next((card for card in self.cards if card["key"] == key), {"key": "", "label": {"segments": "In segments", "": "Lies free"}.get(way, ""), "hint": "", "picture": "place-line"}),
+                 "card": next((card for card in self.cards if card["key"] == key), free),
+                 "free": "Another strip is around the desk already, so this one is beside it until you say where it runs." if apart else "It lies free. Drag Start, or lay it along an edge to measure from a corner.",
                  "claims": f"In the room it is {claims}, and it is lit there. Choose a place to lay it here instead." if claims else ""}
         return {**found, **{"screen": self._screen, "place": self._place, "segments": self._segments}.get(way, lambda *_: {})(device, entry)}
 

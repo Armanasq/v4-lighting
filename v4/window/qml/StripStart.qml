@@ -57,7 +57,7 @@ Column {
     }
     Column {
         visible: !root.edged && !root.way; width: parent.width; spacing: 8
-        Txt { width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: "It lies free. Drag Start, or lay it along an edge to measure from a corner." }
+        Txt { width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: Y.now.free || ""; Accessible.role: Accessible.StaticText; Accessible.name: text }
     }
     Flow { visible: !root.way; width: parent.width; spacing: 8
         Btn { height: 34; size: 14; sign: "refresh-cw"; iconSize: 16; text: "Turn direction"; hint: !root.edged ? "From the same start the other way" : root.ends.clockwise ? "It runs clockwise now, seen from above" : "It runs counterclockwise now, seen from above"; onClicked: K.turnRound() }

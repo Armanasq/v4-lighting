@@ -420,6 +420,17 @@ def around(now, device, length):
             "length": round(length, 2), "bends": [round(b, 2) for b in bends]}
 
 
+def beside(now, device, entry):
+    """How many mm outside the edge of the desk fill() laid a strip around it, as others are there already. 0 for any other one."""
+    if parts(entry):
+        return 0
+    for apart in range(BESIDE, BESIDE * len(now["devices"]) + 1, BESIDE):
+        laid = around({**now, "width": now["width"] + 2 * apart, "depth": now["depth"] + 2 * apart}, device, entry.get("length", device.width))
+        if len(_where(laid)) == len(_where(entry)) and max(abs(a - b) for a, b in zip(_where(laid), _where(entry))) < .05:
+            return apart
+    return 0
+
+
 def along(now, device, length, what):
     """The same along one of EDGES: its middle is at the middle of the back. It stays there when the desk gets another size, see below."""
     line = Edge(now, device, what)

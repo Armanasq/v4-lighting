@@ -40,8 +40,8 @@ Item {
             Number_ { label: "To the right"; key: "x" }
             Number_ { label: "Toward you"; key: "y" }
             Number_ { label: "Above the floor"; key: "z" }
-            Row { visible: !root.one.wall; spacing: 6
-                Field { width: 186; labelWidth: 112; label: "Turned"; value: root.texts.angle || ""; unit: "°"; onEntered: t => R.setNumber("angle", t) }
+            Row { visible: !root.one.wall; spacing: 4
+                Field { width: 176; labelWidth: 112; label: "Turned"; value: root.texts.angle || ""; unit: "°"; onEntered: t => R.setNumber("angle", t) }
                 Btn { width: 34; height: 34; sign: "rotate-ccw"; hint: "Turn left by 90 degrees"; onClicked: R.turn(-90) }
                 Btn { width: 34; height: 34; sign: "rotate-cw"; hint: "Turn right by 90 degrees"; onClicked: R.turn(90) }
             }

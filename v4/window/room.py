@@ -650,8 +650,10 @@ class Room(QObject):
             self._room(SIDES[key], {key: value})
             outside(self.bridge, self.unit, value, SIDES[key], furniture.ROOM[key][:2])
         elif key in ("x", "y", "z"):
-            x, y, z, _ = room.world(self.now)[self.chosen]
-            self._shift(*((value - at) * (key == name) for name, at in (("x", x), ("y", y), ("z", z))), f"Move {self._name()}")
+            here, axis, one = room.world(self.now)[self.chosen], "xyz".index(key), self._find(self.now)
+            ends = [room.settle(self.now, one, *(far if i == axis else at for i, at in enumerate(here)))[axis] for far in (-1e6, 1e6)]
+            self._shift(*((value - at) * (i == axis) for i, at in enumerate(here[:3])), f"Move {self._name()}")
+            outside(self.bridge, self.unit, value, self._name(), ends, ("to the right of the middle", "toward you from the middle", "above the floor")[axis])
         elif key == "angle":
             self._put_turned(value)
         elif key in SIZES:

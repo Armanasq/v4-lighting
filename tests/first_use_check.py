@@ -11,6 +11,8 @@ first    the first strip that is added goes with the desk, also when the window 
 late     the answer about a new light counts at once also while other questions wait, and what the user chose meanwhile stays as chosen
 only     a strip that is the only light: it is on the Gear page within 1 s, not after the 10 s that a missing device is waited for
 back     the list of added lights has the names that the user gave. The one removed can be put back: same place in the list, same name, same length and supply
+again    a search found one light that is there and one that is not. "Added" is said of the first one only; after Remove it can be added again, and
+         after "Put it back" it is added. One that is added now, removed and added once more goes the same way
 popup    7 strips wait for an answer about their supply. At 1440 x 900 and at 820 x 520 the list behind the profile ends inside the window, and
          the last "Tell it" can be reached with Tab: then it is whole inside the window
 names    two keyboards of one model are "BlackWidow V4" and "BlackWidow V4 2", also on the page of each. A name that another device has gets " 2", with a message
@@ -22,9 +24,12 @@ silent   a profile that follows sound, 5 s without sound: the card and the bar s
          with an effect that moves by itself below it never says so
 studio   an effect that reaches every device which shows the profile, while one is on its own, says "On all 2 that use this profile"; without any effect it says where to pick one.
          "rain" in the search finds effects of several groups, each with rain in its name, its words or its group; "qqq" says that there is none; Escape brings all back
-desk     three strips that nobody has placed lie in paths of their own: 4 cm from one to the next. 999999 cm for a place ends at a wall, and a message says where
+desk     three strips that nobody has placed lie in paths of their own: 4 cm from one to the next, and the panel says so: one around the desk, the others 4 and 8 cm outside. One that is
+         moved by hand lies free. 999999 cm for a place ends at a wall, and a message says where
 room     a second monitor: nothing of it is where the first is. Width 0 gives 6.1 cm and 999999 gives 400 cm, the walls' length (a monitor is 61 cm wide: a tenth, and ten times are
          610), each with a message that says these two numbers
+walls    999999 and -999999 typed as each of the three numbers for the place of that monitor, 61 cm wide, in a room 4 m wide and 3.5 m deep: it stays in the room, and each time a message says
+         from where to where it can be: 200 less half of 61, so 169.5 cm to the right. The field shows one of the two ends then. A number inside changes the place without a word
 amps     what is wrong with the amperes is said, and goes away once they are right
 tab      the buttons over the Gear page get the focus in the order in which they are read, from left to right. Every "With the others again" has the name of its device
 """
@@ -54,7 +59,7 @@ ipc.start_service = lambda: None  # a service of a check would still drive the r
 from PySide6 import QtCore, QtGui, QtTest  # noqa: E402
 
 from v4.devices import catalog, detect  # noqa: E402
-from v4.devices.network import light, store  # noqa: E402
+from v4.devices.network import discovery, light, manage, store  # noqa: E402
 from v4.devices.network.__main__ import answer as helper  # noqa: E402
 from v4.window import app, bridge as module, lamps  # noqa: E402
 
@@ -264,6 +269,44 @@ def back():
           f"{listed}, without {gone}, then {[one['name'] for one in A.net['added']]}; {[(one['id'][-2:], one.get('length'), one.get('amps')) for one in after]}")
 
 
+def again():
+    clear(KEYBOARD)
+    add(IDS[0])
+    A.enter()
+    go("adding")
+    near = [(module, module.nearby) for module in manage.FAMILIES.values() if hasattr(module, "nearby")]
+    before, said = (discovery.search, store.ident), []
+
+    def look(do, id):
+        do()
+        spin(5, lambda: not A.net["busy"])
+        spin(.3)
+        said.append(([one["added"] for one in A.net["found"]], sum(name == "Add SP548E" for name in names()), id in bridge.lamps.known))
+
+    def fresh():
+        A.fill("banlanx", IDS[1], 0)
+        A.add(IDS[1], {})
+    try:
+        for module, _ in near:
+            module.nearby = lambda seconds, own=module is manage.FAMILIES["banlanx"]: [{"serial": id, "address": id, "name": "SP548E"} for id in IDS[:2]] if own else []
+        discovery.search, store.ident = lambda families: [], lambda family, serial: serial
+        look(A.search, IDS[0])
+        shot("found")
+        look(lambda: A.remove(IDS[0]), IDS[0])
+        shot("found-removed")
+        look(A.putBack, IDS[0])
+        look(fresh, IDS[1])
+        look(lambda: A.remove(IDS[1]), IDS[1])
+        look(fresh, IDS[1])
+    finally:
+        for module, nearby in near:
+            module.nearby = nearby
+        discovery.search, store.ident = before
+    said = [(sorted(added), buttons, known) for added, buttons, known in said]
+    check("again", said == [([False, True], 1, True), ([False, False], 2, False), ([False, True], 1, True), ([True, True], 0, True), ([False, True], 1, False), ([True, True], 0, True)],
+          f"(added, buttons to add, known) after search, remove, put back, add, remove, add: {said}")
+
+
 def popup():
     clear(KEYBOARD)
     for id in IDS:
@@ -431,11 +474,22 @@ def on_desk():
     go("desk")
     shot("desk")
     wide = sorted(next(t["width"] for t in K.things if t["id"] == id) for id in IDS[:3])
+    ways = []
+
+    def runs():
+        spin(.3)
+        ways.extend(name[9:] for name in names() if name.startswith("It runs: "))
+    for id in IDS[:3]:
+        K.select([id], "only")
+        runs()
+        shot(f"desk-{id[-2:]}")
+    K.nudge(30, 0)
+    runs()
     K.select([KEYBOARD.id], "only")
     bridge.say("")
     K.setNumber("x", "999999")
     said, x = bridge.message, K.one["texts"]["x"]
-    check("desk", [round(b - a) for a, b in zip(wide, wide[1:])] == [80, 80] and f"no further than {x} cm" in said, f"widths {wide} mm; {said!r}, x {x}")
+    check("desk", sorted(ways[:3]) + ways[3:] == ["Around the desk", "Around the desk, 4 cm outside", "Around the desk, 8 cm outside", "Lies free"] and [round(b - a) for a, b in zip(wide, wide[1:])] == [80, 80] and f"no further than {x} cm" in said, f"widths {wide} mm; {said!r}, x {x}; {ways}")
 
 
 def in_room():
@@ -453,6 +507,27 @@ def in_room():
         R.setNumber("wide", value)
         said.append((bridge.message, next(thing["size"][0] for thing in data()["rooms"]["rooms"][data()["rooms"]["current"]]["things"] if thing["id"] == two["id"])))
     check("room", apart and [round(wide, 1) for _, wide in said] == [61, 4000] and all("6.1 to 400 cm" in text for text, _ in said), f"at {one['x']:.0f} and {two['x']:.0f} mm, {one['size'][0]} wide; {said}")
+
+
+def walls():
+    clear(KEYBOARD)
+    go("room")
+    R.add("monitor")
+    spin(.5)
+    now = data()["rooms"]["rooms"][data()["rooms"]["current"]]
+    said, right = [], (now["width"], now["depth"]) == (4000, 3500)
+    for key in "xyz":
+        for value in ("-999999", "999999"):
+            bridge.say("")
+            R.setNumber(key, value)
+            spin(.2)
+            said.append((bridge.message, R.one["texts"][key]))
+        shot(f"walls-{key}")
+        low, high = (text for _, text in said[-2:])
+        right = right and low != high and all(f"can be {low} to {high} cm " in text for text, _ in said[-2:])
+    bridge.say("")
+    R.setNumber("x", "12")
+    check("walls", right and [text for _, text in said[:2]] == ["-169.5", "169.5"] and (bridge.message, R.one["texts"]["x"]) == ("", "12"), f"{said}; {bridge.message!r} {R.one['texts']['x']}")
 
 
 def amps():
@@ -482,8 +557,8 @@ def tab():
     check("tab", "Add lights" in order and order == sorted(order, key=places.get) and others == ["SP548E 2, with the others again", "SP548E 3, with the others again"], f"{order}; {others}")
 
 
-PARTS = {"first": first, "late": late, "only": only, "back": back, "popup": popup, "names": named, "gone": gone, "dark": dark, "single": single, "silent": silent, "studio": studio,
-         "desk": on_desk, "room": in_room, "amps": amps, "tab": tab}
+PARTS = {"first": first, "late": late, "only": only, "back": back, "again": again, "popup": popup, "names": named, "gone": gone, "dark": dark, "single": single, "silent": silent, "studio": studio,
+         "desk": on_desk, "room": in_room, "walls": walls, "amps": amps, "tab": tab}
 try:
     view.show()
     view.requestActivate()
