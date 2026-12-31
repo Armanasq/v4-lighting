@@ -47,7 +47,7 @@ Item {
         return Qt.point(view.width / 2 + v.dotProduct(axes.right) * k / far, view.height / 2 - v.dotProduct(axes.up) * k / far)
     }
     function sight(x, y) { return axes.back.times(-k).plus(axes.right.times(x - view.width / 2)).plus(axes.up.times(view.height / 2 - y)) }
-    function drag(x, y) { const way = sight(x, y); R.drag(eye.x, eye.y, eye.z, way.x, way.y, way.z, 9 * away / k) }
+    function drag(x, y, free) { const way = sight(x, y); R.drag(eye.x, eye.y, eye.z, way.x, way.y, way.z, free ? 0 : 9 * away / k) }
     function on(p) {                 // a place in the chosen thing, from the middle of its bottom, in the room
         const a = one.angle * Math.PI / 180
         return Qt.vector3d(one.x + p.x * Math.cos(a) - p.y * Math.sin(a), one.y + p.x * Math.sin(a) + p.y * Math.cos(a), one.z + p.z)
@@ -263,18 +263,35 @@ Item {
                 readonly property vector3d there: root.one.id ? root.on(modelData === "turn" ? Qt.vector3d(0, -size[1] / 2 - 26 * root.away / root.k, 0) : modelData === "wide" ? Qt.vector3d(size[0] / 2, 0, size[2] / 2)
                                                                        : modelData === "deep" ? Qt.vector3d(0, size[1] / 2, size[2] / 2) : Qt.vector3d(0, 0, size[2])) : Qt.vector3d(0, 0, 0)
                 readonly property point place: root.seen(there)
-                x: place.x - 14; y: place.y - 14; width: 28; height: 28
-                Accessible.role: Accessible.Button; Accessible.name: "Drag to change the " + ({turn: "angle", wide: "width", deep: "depth", tall: "height"})[modelData]
+                readonly property string says: ({turn: "", wide: "Width ", deep: "Depth ", tall: "Height "})[modelData] + (root.one.texts || {})[modelData === "turn" ? "angle" : modelData] + (modelData === "turn" ? "°" : " " + K.unit)
+                x: place.x - 14; y: place.y - 14; width: 28; height: 28; z: pull.containsMouse || pull.pressed || activeFocus ? 1 : 0
+                activeFocusOnTab: true
+                property real value: modelData === "turn" ? root.one.angle || 0 : size[["wide", "deep", "tall"].indexOf(modelData)]   // a slider for screen readers
+                property real minimumValue: 0
+                property real maximumValue: modelData === "turn" ? 360 : 20000
+                Keys.onPressed: e => {
+                    const way = (e.key === Qt.Key_Right || e.key === Qt.Key_Up) - (e.key === Qt.Key_Left || e.key === Qt.Key_Down), far = e.modifiers & Qt.ShiftModifier
+                    if (!way || e.modifiers & Qt.ControlModifier) return
+                    if (modelData === "turn") R.turn(way * (far ? 15 : 1)); else R.grow(modelData, way * (far ? 100 : 10))
+                    e.accepted = true
+                }
+                Accessible.role: Accessible.Slider; Accessible.focusable: true; Accessible.description: says; Accessible.name: "Drag to change the " + ({turn: "angle", wide: "width", deep: "depth", tall: "height"})[modelData]
                 Rectangle {
                     anchors.centerIn: parent; width: knob.modelData === "turn" ? 26 : 16; height: width; radius: knob.modelData === "turn" ? 13 : 4
                     color: pull.containsMouse || pull.pressed ? T.lamp : "#e6101217"; border.width: 2; border.color: T.lamp
                     Icon { visible: knob.modelData === "turn"; anchors.centerIn: parent; name: "rotate-cw"; size: 14; ink: pull.containsMouse || pull.pressed ? T.lampInk : T.lamp }
+                    Rectangle { visible: knob.activeFocus; anchors.fill: parent; anchors.margins: -5; radius: parent.radius + 5; color: "transparent"; border.width: 2; border.color: "white" }
+                }
+                Rectangle {   // how large it is, beside what is pulled
+                    visible: pull.containsMouse || pull.pressed || knob.activeFocus
+                    x: knob.place.x + 34 + width > stage.width ? -width - 6 : 34; y: 1; width: number.implicitWidth + 20; height: 26; radius: 13; color: "#f0101217"; border.width: 1; border.color: T.lamp
+                    Txt { id: number; anchors.centerIn: parent; size: 14; strong: true; color: T.lamp; text: knob.says }
                 }
                 MouseArea {
                     id: pull
                     anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; preventStealing: true
-                    onPressed: { root.hold(); R.grabHandle(knob.modelData) }
-                    onPositionChanged: e => { if (pressed) { const p = mapToItem(view, e.x, e.y); root.drag(p.x, p.y) } }
+                    onPressed: e => { const p = mapToItem(view, e.x, e.y); root.hold(); R.grabHandle(knob.modelData); root.drag(p.x, p.y); R.taken() }
+                    onPositionChanged: e => { if (pressed) { const p = mapToItem(view, e.x, e.y); root.drag(p.x, p.y, e.modifiers & Qt.AltModifier) } }
                     onReleased: R.drop()
                     onCanceled: R.drop()
                 }
@@ -359,7 +376,7 @@ Item {
                 id: said
                 anchors.centerIn: parent; spacing: 10
                 Txt { height: 34; size: 14; color: D.message && D.messageIsTrouble ? T.warn : T.muted
-                    text: D.message || (root.editing ? zones.help() : root.preview ? "Click anywhere to start a wave, drag to look around" : N.on ? (K.calm ? "This profile does not answer clicks" : N.says) : R.choice ? "Arrow keys move it by 1 cm, with Shift by 10" : "Drag a thing to move it, the empty room to look around" + (view.width > 640 ? ". The right button shifts the view" : "")) }
+                    text: D.message || (root.editing ? zones.help() : root.preview ? "Click anywhere to start a wave, drag to look around" : N.on ? (K.calm ? "This profile does not answer clicks" : N.says) : hand.what === "move" || R.pulling ? "Escape puts it back" + (K.snap ? ". With Alt it does not snap" : "") : R.choice ? "Arrow keys move it by 1 cm, with Shift by 10" : "Drag a thing to move it, the empty room to look around" + (view.width > 640 ? ". The right button shifts the view" : "")) }
                 Btn { visible: N.on && K.calm && !D.message; anchors.verticalCenter: parent.verticalCenter; height: 26; size: 14; text: "Add waves"; hint: "Water over " + K.calm; onClicked: K.addWaves() }
             }
         }

@@ -438,6 +438,11 @@ class Room(QObject):
         """turn, wide, deep or tall."""
         self._grab(what, self.chosen)
 
+    @Slot()
+    def taken(self):
+        """The line of sight that drag() was given just now is where the mouse took the handle. It may be beside its middle, and nothing jumps."""
+        self._carry()
+
     @Slot(float, float, float, float, float, float, float)
     def drag(self, x, y, z, a, b, c, distance):
         """The line of sight through the mouse: from the eye at x, y, z in the direction a, b, c. The change follows with the
@@ -509,7 +514,8 @@ class Room(QObject):
             on = on if z != hangs else None
             half = max(now["width"], now["depth"]) * 2
             x, y = min(max(x, -half), half), min(max(y, -half), half)
-            if self.data["desk"]["snap"]:
+            self.lines = []
+            if self.data["desk"]["snap"] and near:
                 x, y, self.lines = self._snapped(now, one, x, y, angle, on, near)
 
         def change(now, _):
@@ -566,7 +572,11 @@ class Room(QObject):
         if point is None or math.dist(point[:2], (x, y)) < 20:
             return
         angle = math.degrees(math.atan2(point[0] - x, y - point[1]))
-        self._put_turned(round(angle / 15) * 15 if self.data["desk"]["snap"] else round(angle), held["drag"])
+        if "taken" not in held:
+            held["taken"] = angle
+            return
+        angle += held["start"][3] - held["taken"]
+        self._put_turned(round(angle / 15) * 15 if self.data["desk"]["snap"] and near else round(angle), held["drag"])
 
     def _put_turned(self, angle, drag=None):
         def change(now, _):
@@ -584,8 +594,12 @@ class Room(QObject):
         else:
             line = np.array([*room.turned(*((1, 0), (0, 1))[axis], angle), 0.])
             point = np.array([x, y, z + size[2] / 2]) + line * size[axis] / 2
-        long = size[axis] + along(origin, way, point, line)
-        long = round(long / 10) * 10 if self.data["desk"]["snap"] else round(long)
+        pulled = along(origin, way, point, line)
+        if "taken" not in held:
+            held["taken"] = pulled
+            return
+        long = size[axis] + pulled - held["taken"]
+        long = round(long / 10) * 10 if self.data["desk"]["snap"] and near else round(long)
         self._resize(axis, max(10, long), held["drag"], (x, y, z, angle), size)
 
     def _limits(self, axis):
@@ -645,6 +659,13 @@ class Room(QObject):
     def turn(self, by):
         if self.chosen and not self.held:
             self._put_turned(room.world(self.now)[self.chosen][3] + by, self._again("turn") if abs(by) < 90 else None)
+
+    @Slot(str, float)
+    def grow(self, what, by):
+        """The size wide, deep or tall by so many mm."""
+        if self.chosen and not self.held:
+            axis = SIZES.index(what)
+            self._resize(axis, self._find(self.now)["size"][axis] + by, self._again(what))
 
     @Slot(str, str)
     def setNumber(self, key, text):
