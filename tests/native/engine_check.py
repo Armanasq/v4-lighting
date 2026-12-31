@@ -504,9 +504,9 @@ def crossing():
 
 
 def first():
-    """What is pressed before the first frame, or together with a new look, must show. Not in The Sealed Letter: it follows how several keys come after each other."""
+    """What is pressed before the first frame, or together with a new look, must show. Not in The Sealed Letter: it follows how several keys come after each other. Nor in the dream: a key only wakes it, see dream_check.py."""
     lost = [[], []]
-    for name in (n for n, p in native.patterns().items() if "keys" in p.hears and n != "sealed"):
+    for name in (n for n, p in native.patterns().items() if "keys" in p.hears and n not in ("sealed", "dream")):
         for change in (0, 1):
             pressed, quiet = native.Engine([KEYBOARD], {}), native.Engine([KEYBOARD], {})
             for engine in (pressed, quiet):

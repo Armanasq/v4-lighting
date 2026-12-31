@@ -1963,6 +1963,13 @@ static const struct v4e_parameter PARAMETERS[V4E_PARAMETERS] = {
     [V4E_KEEP] = {"keep", "Keep the last songs", "", V4E_SWITCH},
     [V4E_PLACE] = {"place", "Set out from", "Another each day|A glacier|A deep forest|A desert at night|The ocean floor|A city from the air", V4E_CHOICE},
     [V4E_CALLS] = {"calls", "Time between two calls", "s", V4E_NUMBER},
+    [V4E_NATURE] = {"nature", "How it is with you", "As it grows|Shy|Curious|At home", V4E_CHOICE},
+    [V4E_COMPANY] = {"company", "A second one", "When it comes by itself|Never|From the start", V4E_CHOICE},
+    [V4E_LASTS] = {"lasts", "Length of the dream", "min", V4E_WHOLE},
+    [V4E_AFTER] = {"after_rest", "Begins after a rest of", "min", V4E_WHOLE},
+    [V4E_NIGHTS] = {"nights", "It dreams", "When it is dark outside|At any hour", V4E_CHOICE},
+    [V4E_DAWN] = {"dawn", "Tomorrow's dawn", "At the end of the dream|Also when the sun rises", V4E_CHOICE},
+    [V4E_LIGHT] = {"light", "Brightness", "", V4E_NUMBER},
 };
 
 /* Order is the pattern's number while running. Save names, not numbers. */
@@ -2199,6 +2206,11 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
       {R(PLACE, 0, 5, 0), R(PACE, .25, 1.5, 1)}}, picture, ENDLESS},
     {{"sealed", "The Sealed Letter", "The blue light follows something that your hands do. Bring it to the amber one.",
       V4E_TO_POINTER | V4E_AND_KEYS, V4E_UNUSED, COLORS(0xFFFFFF), {R(CALLS, 20, 3600, 240)}}, picture, ENDLESS},
+    {{"being", "Someone Small", "A small being of light lives here. It hides when you hammer on the keys, leaps through the dark from lamp to lamp, and comes nearer when it is quiet.",
+      V4E_AND_KEYS | V4E_AND_SOUND | V4E_AND_POINTER | V4E_AND_SCREEN, V4E_RAMP, COLORS(0xFFE6B4, 0xFF9628, 0xE6321E),
+      {R(NATURE, 0, 3, 0), R(COMPANY, 0, 2, 0), R(WEIGHT, .3, 3, 1)}}, picture, ENDLESS},
+    {{"dream", "Dream", "When the computer rests in the evening, the lights dream of your day: backward, mixed with older days, until the colors of tomorrow's dawn.",
+      V4E_AND_KEYS | V4E_AND_SCREEN, V4E_UNUSED, COLORS(0xFFFFFF), {R(LASTS, 1, 30, 8), R(AFTER, 1, 120, 10), R(NIGHTS, 0, 1, 0), R(DAWN, 0, 1, 0), R(LIGHT, .02, 1, .12)}}, picture, ENDLESS},
 };
 enum { PATTERN_COUNT = sizeof PATTERNS / sizeof *PATTERNS };
 
@@ -2737,7 +2749,7 @@ static void see_touches(struct v4e *e, struct frame *f, double before)
 {
     const double *v = e->look.value;
     const double life = (v[V4E_SECONDS] > 0 ? v[V4E_SECONDS] : 6 * v[V4E_DECAY]) + (f->room > 0 ? 2 * f->room / f->speed : 0);
-    const int reacts = PATTERNS[e->look.pattern].info.reacts, keys = reacts == V4E_TO_KEYS || reacts == V4E_AND_KEYS, wet = is_water(e) && keys;
+    const int reacts = PATTERNS[e->look.pattern].info.reacts, keys = reacts == V4E_TO_KEYS || reacts & V4E_AND_KEYS, wet = is_water(e) && keys;
     const int kept = keys && (PATTERNS[e->look.pattern].draw == chemical || PATTERNS[e->look.pattern].draw == marbles);
     const int stormy = PATTERNS[e->look.pattern].draw == storm;
     for (int i = 0; i < TOUCHES; i++) {

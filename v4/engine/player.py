@@ -35,6 +35,7 @@ class Player:
         self.leader = None
         self.touches = collections.deque(maxlen=8)  # the latest: ((x, y, z) in mm from the middle of the desk's top, when)
         self.runs, self.happened, self.last = {}, [], math.inf  # runs: {(name of a look, id of a layer): timelines.Run}. happened: events since the last frame
+        self.pressed = 0  # how many keys were pressed, as far as an effect listens to them
         self.locked = False  # whether the screen is, as the service says
         self.told = True  # whether the system says how long there was no key and no mouse
         self.afresh = False  # another look starts without the engine's own fade, as service/change.py moves it over the desk
@@ -224,6 +225,15 @@ class Player:
         for engine in self.engines.values():
             engine.ask(message)
 
+    @property
+    def looking(self):
+        """Whether anything that shows needs the screen now."""
+        return any(self.engines[key].looking for key in self.watching if key in self.engines)
+
+    def shows(self, what):
+        """Whether a pattern of engine/made.py that shows `wants` something or is `awake`, see there."""
+        return any(engine.shows(what) for engine in self.engines.values())
+
     def play(self, passed, idle, readings):
         """Let the timelines go on."""
         for key, (look, layer) in self.timed.items():
@@ -287,6 +297,7 @@ class Player:
         keys, sound = self.sources.get("keys"), self.sources.get("sound")
         while keys and keys.pressed:
             self.press(*keys.pressed.popleft())
+            self.pressed += 1
         found = {name: bytes(3 * device.rows * device.columns) for name, (device, _) in self.places.items()}
         found.update({one.id: bytes(3) for one in self.ones.values()})
         if self.leader:
@@ -312,7 +323,7 @@ class Player:
                     look["layers"] = look["layers"][:looks.LAYERS - 1] + [taken(painted)]
                 self.drawn[key] = said, look, now
                 for kind, some in (("pointer", self.pointed), ("screen", self.watching)):
-                    follows = any(self.patterns[layer["pattern"]].reacts == kind and engine.reached(layer) for layer in look["layers"] if layer["pattern"] in self.patterns)
+                    follows = any(kind in self.patterns[layer["pattern"]].hears and engine.reached(layer) for layer in look["layers"] if layer["pattern"] in self.patterns)
                     (some.add if follows else some.discard)(key)
                 self.meant.update({name: self.meaning(name, engine, alone) for name in self.stage[key][1] if name in self.places})
                 self.meant.update({name: {**self.meant[name], "pattern": ""} for name in painted if name in self.meant})

@@ -10,7 +10,10 @@ Each is a class Show in a module of its own, loaded when it is first shown and g
     show.point((x, y) or None, now)       where the mouse pointer is, 0 to 1 over all screens. Only if the pattern reacts to it
     show.hands(idle, now)                 seconds without a key or the mouse, None if this desktop does not say
     show.ask(message)                     what the user asks for on the page of the effect, see window/wonders.py
+    show.see(seen, stands)                the screens as Engine.see() has them, only while show.wants is true: otherwise nobody reads them
     show.colors(now, locked)              (lights, 4): red, green and blue as sent to the light, and how much of the light it covers, all 0 to 1
+
+It says `awake` while it needs the lights although nobody is there.
 """
 import importlib
 from dataclasses import dataclass
@@ -19,7 +22,7 @@ import numpy as np
 
 from ..core import pictures, scene
 
-SHOWS = {name: name for name in ("sea", "drummer", "unsent", "silence", "elsewhere", "sealed")}  # pattern: its module
+SHOWS = {name: name for name in ("sea", "drummer", "unsent", "silence", "elsewhere", "sealed", "being", "dream")}  # pattern: its module
 WALL, RING, FLOOR, DESK = "wall", "ring", "floor", "desk"  # where a light shines: from the desk at the wall behind it, from a monitor at that wall, at the floor, or it lies on the desk
 AWAY, NEAR = "away", 300.  # a strip somewhere else in the room: so many mm beyond the desk
 
@@ -54,18 +57,18 @@ class Stage:
     depth: float
 
     def __post_init__(self):
-        self.shines = np.array([self._shines(kind, *spot) for kind, spot in zip(self.kinds, self.spots.tolist())])
+        x, y, z = self.spots.T
+        far = (np.maximum(abs(x) - self.width / 2, abs(y) - self.depth / 2) > NEAR) | (z > 1000)
+        self.shines = np.where(np.array(self.kinds) != "strip", DESK, np.where(far, AWAY, np.where(z > 40, RING, np.where(y <= -self.depth / 2 + 1, WALL, FLOOR))))
         # What is not on the desk shows what the edge of the desk nearest to it does, and changes nothing there
         out = np.isin(self.shines, (DESK, AWAY))
         out[[n for board in self.boards() for n in board]] = False
-        self.spots = np.where(out[:, None], np.clip(self.spots, (-self.width / 2, -self.depth / 2, -np.inf), (self.width / 2, self.depth / 2, np.inf)), self.spots)
-
-    def _shines(self, kind, x, y, z):
-        if kind != "strip":
-            return DESK
-        if max(abs(x) - self.width / 2, abs(y) - self.depth / 2) > NEAR or z > 1000:
-            return AWAY
-        return RING if z > 40 else WALL if y <= -self.depth / 2 + 1 else FLOOR
+        there = self.spots
+        self.spots = np.where(out[:, None], np.clip(there, (-self.width / 2, -self.depth / 2, -np.inf), (self.width / 2, self.depth / 2, np.inf)), there)
+        # False for what is somewhere else, for the nodes of the mesh and for the corners of player.fitting(). They show what is at their place, and what all of the place shows must not depend on them
+        self.lights = np.array([not id.startswith("/") for id in self.ids]) & (self.spots == there).all(axis=1)
+        if not self.lights.any():
+            self.lights[:] = True
 
     def on(self, place):
         """The numbers of the lights that shine there. Those of a strip somewhere else in the room count to the desk."""
@@ -85,6 +88,7 @@ class Stage:
 class Base:
     """What all of them have, and most need no more of."""
     locks = False  # whether it answers when the screen is locked: only then anybody looks for that
+    wants, awake = False, False  # whether it needs a picture of the screen, and the lights although nobody is there
     real = False  # whether these are the lights of the user, and not a small picture in the window: only then anything is remembered
     def __init__(self, stage):
         self.arrange(stage)
@@ -112,6 +116,9 @@ class Base:
 
     def hands(self, idle, now):
         """Seconds without a key or the mouse, or None."""
+
+    def see(self, seen, stands):
+        """The screens, while it wants them."""
 
     def ask(self, message):
         """A dict from the window."""

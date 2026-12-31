@@ -10,9 +10,10 @@ v4/
   core/              settings, colors, key and desk geometry, messages between processes. signals.py: numbers that effects follow. timelines.py: effects that change by themselves or when something happens. switching.py: profiles that come by themselves
                      keepsakes.py: the one private file of what the wonders remember
                      pictures.py: a picture on the desk, its file and what each light sees of it
+                     kept.py: what two patterns remember of the days, off until chosen. sun.py: when and where the sun rises, without the network
   engine/            settings + time + keys + sound -> colors for every light. inputs.py: keys and what the computer plays.
                      made.py: patterns that Python works out for the whole place: sea.py, drummer.py, unsent.py,
-                     silence.py, elsewhere.py, sealed.py
+                     silence.py, elsewhere.py, sealed.py, being.py: the small being of light, dream.py: the desk dreams of the day
                      music.py: the drums, beat, notes and sides in it, found by native/music.c
                      samples.py: the ready-made profiles. kinds.py: those for ambient light, see KINDS.md
   devices/           base.py: the interface of every light. detect.py: finds hardware, sends nothing
@@ -26,7 +27,7 @@ v4/
                      HID LampArray standard. serial.py: strips that the user has named on a serial port. kernel.py: lights that Linux drives itself
     network/         lights on the local network and over Bluetooth: one module per family
   service/           the background process. loop.py: what it does all the time, see Resting. sleep.py: the lights are given back before the computer sleeps
-                     programs.py: the interface for other programs
+                     programs.py: the interface for other programs. diary.py: a row of 13 colors a minute, if the user chose that
   window/            app.py: opens the window. bridge.py: the only part that knows the data, `D` in QML
                      testing.py: the key test, from the presses that this window gets
                      laying.py: the pictures on the desk, `W` in QML. decoding.py: reads a file that the user chose, in a process of its own
@@ -68,6 +69,8 @@ tests/
   signals_check.py   effects that follow the computer and other programs, from /proc down to the bytes, and programs that misbehave
   timeline_check.py  timelines, conditions, events and profiles that switch on by themselves, with colors at moments worked out by hand, down to the bytes
   pointer_check.py   effects that follow the mouse, from a screen of their own to the bytes, their delay, and that nothing is read without need
+  being_check.py     the small being: leaps and ways by hand, what it notices, who it belongs to, and that it remembers only what it may
+  dream_check.py     what is kept of a day and what the lights make of it at night: files, times, the sun, brightness and waking
   screen_check.py    light from the screen: from the pixels to a light, with colors worked out by hand, delay and cost. SCREEN.md says what was compared
   focus_check.py     the profile Ambient Focus: where its sun is, how slowly it changes, the wave of a key by true distances, and that a film that fills the screen covers it
   kinds_check.py     the kinds of ambient light: how fast, how strong, how colorful, in which places, and how far one is from the next. KINDS.md says why

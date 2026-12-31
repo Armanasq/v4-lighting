@@ -16,7 +16,7 @@ from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices, QGuiApplication, QKeySequence
 
 from .. import __version__
-from ..core import ipc, looks, pictures, scene, settings
+from ..core import ipc, kept, looks, pictures, scene, settings
 from ..devices import detect
 from ..system import battery, chroma_connect, desktop, focus, gamefiles
 from .inside import WHEEL, minutes, resolution
@@ -35,7 +35,7 @@ LINKS = {"project": PROJECT, "documentation": PROJECT + "#readme", "releases": P
          "problem": PROJECT + "/issues/new?template=bug_report.yml", "device": PROJECT + "/issues/new?template=device_report.yml"}
 LARGEST = 50_000_000  # bytes of a settings file that is read
 # What this computer's user has agreed to for its own hardware: a file from elsewhere, or an older one, does not change it
-AGREED = ("lights", "untried"), ("lights", "moving"), ("lights", "stores"), ("seen",), ("app", "programs"), ("app", "games")
+AGREED = ("lights", "untried"), ("lights", "moving"), ("lights", "stores"), ("seen",), ("app", "programs"), ("app", "games"), ("app", "remember")
 
 
 def read_settings(path):
@@ -88,7 +88,7 @@ def _take(data, found):
 def _defaults(data):
     """What the Settings page sets, as on a new installation. Profiles, desk, room and devices stay."""
     data["app"].update(idle_minutes=0, shortcuts=True, tray=True)
-    for key in "battery", "battery_minutes", "programs", "games":
+    for key in "battery", "battery_minutes", "programs", "games", "remember":
         data["app"].pop(key, None)
     data["change"].update(looks.CHANGE)
     data["desk"].update(unit="cm")
@@ -128,6 +128,7 @@ class Settings(QObject):
                 "tray": data["app"].get("tray", True) is not False, "unit": data["desk"]["unit"],
                 "programs": data["app"].get("programs") is True, "programsTrouble": (self.bridge.frame or {}).get("interface", ""),
                 "games": data["app"].get("games") is True, "gamesTrouble": (self.bridge.frame or {}).get("games", ""),
+                "remember": data["app"].get("remember") is True, "kept": kept.any_kept(),
                 "version": __version__, "shortcuts": data["app"].get("shortcuts", True), "taken": ", ".join((self.bridge.frame or {}).get("shortcuts_taken", ())),
                 "backups": [time.strftime("%d %b %Y, %H:%M:%S", time.localtime(at)) for at, _ in self.bridge.store.backups()]}
 
@@ -181,6 +182,19 @@ class Settings(QObject):
             except OSError as error:
                 return self.bridge.say(f"Could not save: {error.strerror or error}")
         self.bridge._edit("Let games send their values" if on else "Games send nothing", lambda data: data["app"].update(games=on))
+
+    @Slot(bool)
+    def setRemember(self, on):
+        self.bridge._edit("The lights remember the days" if on else "The lights remember nothing new", lambda data: data["app"].update(remember=on))
+
+    @Slot()
+    def forgetDays(self):
+        try:
+            kept.forget()
+            self.bridge.say("All of it is deleted")
+        except OSError as error:
+            self.bridge.say(f"Could not delete it: {error.strerror or error}")
+        self.changed.emit()
 
     def _switched(self):
         on = self.bridge.store.data["app"].get("games") is True

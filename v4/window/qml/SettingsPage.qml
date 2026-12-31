@@ -209,6 +209,15 @@ Item {
                     }
                 }
                 Group {
+                    title: "What the lights remember"
+                    Setting {
+                        label: "Let the lights remember your days"
+                        about: "For the effects Dream and Someone Small. Once a minute they keep 13 colors of the screen, how many keys you pressed and whether music played, for 14 days, and what the small being lived through. No text, no picture and no name, and it never leaves this computer."
+                        Toggle { say: "Let the lights remember your days"; checked: root.all.remember; onToggled: O.setRemember(checked) }
+                    }
+                    Btn { visible: root.all.kept; sign: "trash-2"; text: "Forget all of it"; hint: "Delete everything that the lights remember"; onClicked: O.forgetDays() }
+                }
+                Group {
                     title: "Games"
                     Setting {
                         label: "Effects can follow Counter-Strike 2 and Dota 2"

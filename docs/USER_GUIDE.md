@@ -411,6 +411,24 @@ amber light calls: bring the blue one there, by whatever you do, and hold it for
   Which key you press is never part of it.
 - This is a game. Studies found that people learn to steer such a light without being told how, but nobody has tested this one, and it gives you no new sense.
 
+**Someone Small** is a being of light that lives at your desk. Hammer on the keys and it hides under the desk. When it is quiet it comes out, leaps through the dark to the monitor and
+sits down near your hands. It follows the pointer behind the monitor, drinks a color from your screen and wears it for a while, and sleeps when you leave. It needs nothing from you.
+
+- *How it is with you*: as it grows, or always shy, curious or at home. *A second one*: when it comes by itself, never, or from the start.
+- It looks at your screen for a moment about every two minutes, for one color, where the screen can be read (X11 or Windows).
+
+**The Desk Dreams** shows your screen on the lights by day. In the evening, when nobody has used the computer for 10 minutes and it is dark outside, the lights dream for 8 minutes: the
+colors of your day come back, backward, and run into the dark monitor; at the end the sun of tomorrow rises. Then the lights stay dark until you come back. A key wakes them softly.
+
+- It dreams only while the computer is on. A locked screen or a screen that is off is fine; a computer that sleeps does not dream. While a film plays on the screen it waits.
+  Some Linux desktops do not tell apps when nobody uses the computer; there it cannot dream.
+- You can put the effect **Dream** above the effects of any profile of yours. By day it shows nothing.
+- When the sun rises is worked out from the time zone of your computer, so it can be some minutes wrong; on Windows an hour.
+
+At first the lights remember nothing for these two: the small being is new each time, and the dream is of a made-up day. **Settings**, **Apps**, *Let the lights remember your days* changes that. Then once a
+minute 13 colors of your screen are kept, with how many keys you pressed and whether music played while an effect listens to it, for 14 days and less than 1 MB, and what the small being
+lived through. No text, no picture and no name is kept, and nothing leaves this computer. **Forget all of it** deletes everything.
+
 ### Lights that go on where the screen ends
 
 **Screen** lets your lights show what is at the edge of your screen. A strip behind the monitor lights the wall in the colors of the picture next to it, and lights farther away
@@ -534,7 +552,7 @@ good. **The other lights keep to it** makes one device the measure for the other
 |---|---|
 | **General** | Start at sign-in, the icon in the notification area, the units of the desk and room, and Quit |
 | **Lights** | When the lights go off (nobody at the computer, a device or the computer on battery), how a change of profile spreads over the desk, and on Windows who controls Razer devices (V4 Lighting or Synapse), the Goliathus through Chroma Link, and SteelSeries GG for the laptop during Aurora |
-| **Apps** | A profile for an app: it shows while that app is in front. And whether other programs on this computer may use the lights, and whether Counter-Strike 2 and Dota 2 send their numbers, both off at first |
+| **Apps** | A profile for an app: it shows while that app is in front. And whether other programs on this computer may use the lights, and whether Counter-Strike 2 and Dota 2 send their numbers, both off at first. And whether the lights may remember your days, off at first too |
 | **Shortcuts** | The keys that work in every app, which can be switched off on Windows, and those of this window |
 | **Backup** | Export and import all profiles and settings in one file, restore one of the backups the app makes, restore the default settings, and open the data folder |
 | **About** | Version, license and third-party notices, a problem report to copy, and links to the project |

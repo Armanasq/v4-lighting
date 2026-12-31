@@ -24,7 +24,7 @@ from ..engine import inputs, keytest
 from ..engine.native import EngineError
 from ..engine.player import Player
 from ..system import battery, focus, former, pointer, screen, sensors, setup, steelseries_gg
-from . import games, keeper, power_windows, programs, sleep, tray
+from . import diary, games, keeper, power_windows, programs, sleep, tray
 from .change import Change
 
 OVERRIDE = ipc.RUNTIME / "override"
@@ -122,7 +122,7 @@ class Service:
         self.lock, self.shut = None, False  # who says whether the screen is locked, only while a pattern asks, and what Windows says by itself
         self.sensors, self.readings, self.lit = sensors.Sensors(), {}, frozenset()  # lit: the ids of the lights that the hub has
         self.programs = programs.Programs(lambda: ([device for device in self.devices if device.id in self.lit], self.single, self.data, self.readings))
-        self.games = games.Games()
+        self.games, self.diary = games.Games(), diary.Diary()
         self.store = Store()
         self.data, self.app, self.by = self.store.data, "", ""  # the app whose rule applies, and the profile that comes by itself
         self.switching, self.held, self.deaf = switching.Switching(), None, ""  # held: gives the keys that are down. deaf: why it can't
@@ -502,6 +502,7 @@ class Service:
         if off and not (self.hub and spreads):
             self.release()
             ipc.collect("identify"), ipc.collect(calibration.REQUEST), ipc.collect("adjust"), ipc.collect("wonder")  # nothing lights up now, and later it would come as a surprise
+            self.diary.step(now, self.data["app"].get("remember") is True, self.idle() if self.idle else 0., self.engine, self.screen)
             self.live.publish({**frame, "status": "Released"})
             return self.calm()
         self.connect()
@@ -515,7 +516,7 @@ class Service:
         playing = bool(sound) and now - self.heard < QUIET  # an effect that hears nothing is no reason to stay lit
         idle = self.left = self.idle() if self.idle else 0.
         limit = self.data["app"]["idle_minutes"] * 60
-        self.asleep = bool(limit and not playing and idle > limit and not testing)
+        self.asleep = bool(limit and not playing and idle > limit and not testing and not self.engine.shows("awake"))
         # For the Devices page. Serial numbers in "devices" are private: never log them.
         lights = self.hub.lights()
         self.lit = frozenset(lights)
@@ -535,7 +536,8 @@ class Service:
         pointed = bool(self.engine.pointed) and not self.asleep
         if not pointed:
             self.pointer.close()
-        self.screen.want(bool(self.engine.watching) and not self.asleep)
+        self.diary.step(now, self.data["app"].get("remember") is True, idle, self.engine, self.screen, frames)
+        self.screen.want(self.engine.looking and not self.asleep or self.diary.looks)
         frame["pointer"], frame["screen"] = self.pointer.trouble, self.screen.trouble
         # The light whose rainbow all others keep to, instead of to the seconds of their look: {"device", "name", "seconds", "assumed"} or None
         frame["follows"] = follows if self.engine.led else None

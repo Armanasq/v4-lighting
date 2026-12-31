@@ -34,7 +34,9 @@ places on the desk, never from the engine:
             it was dragged there from the other side of the desk, and the keyboard goes on as if nothing had moved. A strip around the desk is
             there too. Only "zones" is left out: its colors belong to numbered parts of a device. (Since 31 Dec 2026 also ON_THEIR_WAY below, in "same",
             "net" and "pixels": they run along each device, by the mm that its lights are from its start, so two devices at one place are two ways, and a
-            node lies on none and stays dark. tests/strips_check.py says what they have to show. The planes of native/strips.h are not left out)
+            node lies on none and stays dark. tests/strips_check.py says what they have to show. The planes of native/strips.h are not left out.
+            "being" and "dream" need not go on as if nothing had moved: the being lives in the place and has other ways to go when something moves in it, and the
+            dream lies as one picture over all boards)
   net       the nodes of the mesh shown live, which Arman asked for ("see what is happening on our own mesh and nodes while see on the devices"):
             switching that on and off again in the middle leaves every byte of every real light as it is without, in all patterns, with
             presses, sound and a layer that covers only some lights. A node exactly where a key is shows what that key shows (at most 1
@@ -631,7 +633,7 @@ def same():
                     at = 3 * (led.row * keys.columns + led.column)
                     far = max(far, *(abs(a - b) for a, b in zip(frame["other"][3 * i:3 * i + 3], frame[keys.id][at:at + 3])))
         beside = max(abs(a - b) for one, two in zip(still, moved) for a, b in zip(one[keys.id], two[keys.id]))
-        if far > 1 or beside > 1:
+        if far > 1 or beside > 1 and name not in ("being", "dream"):
             wrong[name] = far, beside
     check("same", not wrong, f"{len(native.patterns()) - 3 - len(ON_THEIR_WAY)} patterns; wrong (apart at one place, changed by the move): {wrong}")
 

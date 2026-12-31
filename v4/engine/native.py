@@ -60,6 +60,7 @@ SHIPPED = "-target", "x86_64-windows-gnu", "-mcpu=x86_64_v2", "-s"  # for 64-bit
 COLORS, VALUES, LAYERS, DEVICES, POINTS = 64, 96, 16, 32, 4096  # VALUES: room for parameters, V4E_VALUES of engine.h. The library says how many there are
 FARTHEST = 30000  # mm from the middle of the desk. A light farther away counts as there
 BLENDS = "normal", "add", "lighten", "multiply", "screen"
+SENSES = (16, "keys"), (32, "sound"), (64, "pointer"), (128, "screen")  # V4E_AND_KEYS and so on
 SHOWN, BELOW = -1, -2  # on a light: the pattern, or what is below
 
 
@@ -237,7 +238,7 @@ class Pattern:
     palette: str    # unused, loop (back to the first), ramp (first to last) or any
     colors: tuple
     parameters: dict
-    hears: tuple    # what it answers, () or some of "keys" and "sound". One that moves by itself can answer keys too, which `reacts` doesn't say
+    hears: tuple    # what it answers, () or some of these. One that moves by itself can answer them too, which `reacts` doesn't say
 
 
 @functools.lru_cache(maxsize=1)
@@ -292,7 +293,7 @@ def patterns():
         name = p.name.decode()
         reacts = ("", "keys", "sound", "pointer", "screen")[p.reacts & 15]
         found[name] = Pattern(len(found), name, p.label.decode(), p.about.decode(), reacts,
-                              ("unused", "loop", "ramp", "any")[p.palette], tuple(p.colors[:p.count]), parameters, (*((reacts,) if reacts else ()), *(("keys",) if p.reacts & 16 else ())))
+                              ("unused", "loop", "ramp", "any")[p.palette], tuple(p.colors[:p.count]), parameters, (*((reacts,) if reacts else ()), *(kind for bit, kind in SENSES if p.reacts & bit)))
     return found
 
 
@@ -409,8 +410,7 @@ class Engine:
                                                 for r in range(device.rows) for c in range(device.columns)], np.intp) for device in devices}
             self._ours = [device.id for device in devices if _has_our_keys(device)]
             self.devices, self._given, self._masks = list(devices), None, {}  # masks: {slot: what overlay it has}, while timelines run
-        for _, show in self._made.values():
-            show.arrange(self.stage())
+        self._moved = bool(self._made)
 
     def press(self, device, row, column, now):
         """A key went down."""
@@ -449,6 +449,18 @@ class Engine:
     def see(self, seen, stands):
         """What the screens show: system.screen.Seen, or None if nobody knows. `stands` gives where they stand for a choice of them, as ambient.placed() does."""
         self._seen, self._stands = seen, stands
+        for _, show in self._made.values():
+            if show.wants:
+                show.see(seen, stands)
+
+    @property
+    def looking(self):
+        """Whether anything that it draws needs the screen now."""
+        return bool(self._screens) or self.shows("wants")
+
+    def shows(self, what):
+        """Whether one of the patterns of made.py `wants` something or is `awake`, see there."""
+        return any(getattr(show, what) for _, show in self._made.values())
 
     def bands(self, levels):
         """The latest sound levels, 0 to 1, low to high notes. The last ones given stay until the next."""
@@ -463,6 +475,10 @@ class Engine:
     def render(self, look, now, brightness=1., leader=None):
         """One frame: {device id: bytes, rows x columns x 3}. `leader` is the clock of another light, see engine/leader.py: layers that go
         through a rainbow together keep to it and not to their own time. `led` says whether there is one."""
+        if self._moved:  # once for each frame, however often something moved since the last
+            for _, show in self._made.values():
+                show.arrange(self.stage())
+            self._moved = False
         if look != self._given:
             self._take(look)
         self.led = False
@@ -553,7 +569,9 @@ class Engine:
     def stage(self):
         """Where all lights are, for the patterns of made.py."""
         numbers = [number for number, device in enumerate(self.devices) for _ in device.leds]
-        return made.Stage([self.devices[n].kind for n in numbers], [self.devices[n].id for n in numbers], np.array([[sum(way) / len(spot) for way in zip(*(p[:3] for p in spot))] for spot in self.spots]),
+        many = np.array([len(spot) for spot in self.spots])
+        middles = np.add.reduceat(np.array([point[:3] for spot in self.spots for point in spot], float), np.cumsum(many) - many) / many[:, None]
+        return made.Stage([self.devices[n].kind for n in numbers], [self.devices[n].id for n in numbers], middles,
                           np.array([self._early[n] for n in numbers]), self._desk.get("width", 0.) or 1200., self._desk.get("height", 0.) or 600.)
 
     def _show(self, now, tempo):

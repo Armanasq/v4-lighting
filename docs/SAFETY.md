@@ -126,6 +126,11 @@ On Windows the app needs no administrator rights, and it refuses to run as admin
   kept, logged or sent. The lights get their colors, so somebody who sees them sees those.
 - **What the Music Leaves** keeps nothing unless you switch *Keep the last songs* on: then eleven levels and colors for each of the last 24 songs, no title, no time, no sound. **The Sealed Letter** keeps
   the name of what it follows, its day and two counts. Both are in `wonders.json`, which only your user can read, and never in an exported profile. A button deletes each of them.
+- The lights can remember your days, for **The Desk Dreams** and **Someone Small**, only if you switch it on in **Settings → Apps**. It is off at first. Then the app looks at that small
+  picture of the screen for a moment once a minute, also while another effect shows, and keeps 13 colors of it, how many keys were pressed, not which, and whether music played while an
+  effect listens to it. Files older than 14 days are deleted. What the small being lived through is a second file. Somebody who can read your files could tell from them when you were at the
+  computer. They are readable by your user only, are in no exported file, and **Forget all of it** deletes them. While the screen is locked or nobody is there nothing is written.
+- **Someone Small** looks at the same small picture for a moment about every two minutes, for one color.
 - Serial numbers and network keys are never logged or exported.
 - Other programs can set lights and signals only while you allow it in **Settings → Apps**. It is off at first, open to your own user only, and never
   reachable from the network.
@@ -136,7 +141,7 @@ On Windows the app needs no administrator rights, and it refuses to run as admin
 
 ## Where your things are
 
-| | Profiles, history, backups and log | Keys of network lights |
+| | Profiles, history, backups and log | Keys of network lights, and what the lights remember |
 |---|---|---|
 | Windows | `%LOCALAPPDATA%\V4 Lighting` | the same folder |
 | Linux | beside the app if that folder can be written, else `~/.config/v4-lighting` | `~/.config/v4-lighting` |
@@ -162,7 +167,7 @@ python3 v4lighting.py --uninstall
 ```
 
 This removes the menu entry, the shortcuts, the system rule, the programs for the mouse and for Bluetooth, and the app's own copy of Qt.
-Then delete the folder of the app: your looks are in it, in `looks.json`. Keys of network lights are in `~/.config/v4-lighting`. Packages of
+Then delete the folder of the app: your looks are in it, in `looks.json`. Keys of network lights and what the lights remember are in `~/.config/v4-lighting`. Packages of
 your system stay. For the Linux package, see [Install on Linux](INSTALL_LINUX.md).
 
 ## Report a security problem

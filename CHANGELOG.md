@@ -17,7 +17,10 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
   slow strips too, in music with a steady beat. **The Color Nobody Sent**: one minute, begun by you, in which you may see a green light that no lamp sends. **What the Music Leaves**: a song takes
   the light out of the room, and when it ends it stands on the wall as its own negative. **Somewhere Else**: a glacier, a forest, a desert, the ocean floor or a city, and it moves on
   only while your hands are busy, more slowly than people notice. **The Sealed Letter**: a light follows something that your hands do, and a letter that opens on a set day says what.
-  None of the six was tried on real strips yet.
+  **Someone Small**: a being of light that lives at your desk. It hides when you hammer on the keys, leaps from lamp to lamp through the dark, drinks a color from your screen and
+  sits down near your hands when it is quiet. **The Desk Dreams**: in the evening, when you have left, the lights dream of your day, backward, until the sun of tomorrow rises. A key wakes them.
+  None of the eight was tried on real strips yet.
+- For the last two the lights can remember your days: 13 colors a minute, for 14 days, on this computer only. Off until you switch it on in **Settings → Apps**. One button deletes all of it.
 - A strip can run on the upright edge of the desk top on some sides and below the desk on the others.
 - A strip can lie behind a monitor: its size, how far the strip is from its edge, where it starts and which way it runs, all as seen from the front. The app works out the
   length and the place of every light. Say how far the wall is and which color it has. Behind a monitor of your room, the strip moves with it.

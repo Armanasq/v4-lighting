@@ -40,6 +40,10 @@ SEALED = "It takes only the moment of each key, not which one, and the place of 
 POINTED = "Only the place of the pointer is read, and only while this shows. Keyboards and strips show it best: a mousepad of one light only says that it is there."
 SCREENED = "While this shows, a small blurred copy of your screen is read many times a second. It stays in this computer's memory, and is never saved or sent. " \
            "The lights show what is nearest to them, so place them on the Desk page first, and a strip behind a monitor there too."
+NOTES = {"being": "It notices keys, the pointer and how loud the sound is. About every two minutes it looks at a small blurred copy of your screen for a moment, for one color to drink. "
+                  "It changes over weeks only if you let the lights remember your days, in Settings under Apps.",
+         "dream": "It dreams of your own days only if you let the lights remember them, in Settings under Apps. Else it dreams of a made-up day. By day this effect shows nothing, so put it above "
+                  "the effect that you want then. It dreams only while the computer is on: the screen may be locked or off."}
 BLENDS = {"normal": "Cover", "lighten": "Brighter wins", "add": "Add light", "screen": "Soft add", "multiply": "Tint"}
 SELECTIONS = {"Movement": ("W A S D", ["W", "A", "S", "D"]), "Arrows": ("Arrows", ["↑", "←", "↓", "→"]),
               "Function": ("F keys", [f"F{i}" for i in range(1, 13)]),
@@ -47,7 +51,7 @@ SELECTIONS = {"Movement": ("W A S D", ["W", "A", "S", "D"]), "Arrows": ("Arrows"
 WHITE, LAMP = [0xFFFFFF], 0xFFDF9E
 # How the effects are sorted where one is picked. What is in none of them comes last, see effects()
 GROUPS = {
-    "Wonders": ("sea", "drummer", "unsent", "silence", "elsewhere", "sealed"),  # those of engine/made.py: the whole place plays one piece
+    "Wonders": ("sea", "drummer", "unsent", "silence", "elsewhere", "sealed", "being", "dream"),  # those of engine/made.py: the whole place plays one piece
     "Colors": (STILL, "sync", "gradient", "picture", "screen", "drift", "cycle", "steps", "fixed"),
     "Movement": ("wave", "radial", "spiral", "plasma", "wipe", "checker", "breathe", "heartbeat", "scanner", "comets", "radar", "helix", "traffic"),
     "Made for strips": ("line", "turning", "level", "typed", "runners", "meet", "fill", "stack", "grower", "parts", "crossing", "timer"),
@@ -1435,7 +1439,7 @@ class Bridge(QObject):
         unused = () if layer.get("heading", 0) == 3 or "heading" not in pattern.parameters else ("direction", "tilt")  # they count for "Turned"
         return {"id": layer["id"], "others": next((l["others"] for l in self._layers(self.device) if l["id"] == layer["id"]), "") if self.device else "",
                 "label": self.labels(look)[layer["id"]], "about": STILL_ABOUT if still else pattern.about, "pattern": STILL if still else pattern.name, "reacts": pattern.reacts,
-                "note": trouble or SEALED * (pattern.name == "sealed") or {"pointer": POINTED, "screen": SCREENED}.get(pattern.reacts, ""), "trouble": bool(trouble),
+                "note": trouble or SEALED * (pattern.name == "sealed") or {"pointer": POINTED, "screen": SCREENED}.get(pattern.reacts) or NOTES.get(pattern.name, ""), "trouble": bool(trouble),
                 "colors": [hexed(c) for c in colors], "usesColors": pattern.palette != "unused", "opacity": layer.get("opacity", 1.),
                 "blend": layer.get("blend", "normal"), "after": round(layer.get("after", looks.IDLE) / 60),
                 "parameters": [{"name": p.name, "label": "Speed" if self._pace(pattern, p) else p.label, "pace": self._pace(pattern, p), "unit": p.unit, "kind": p.kind, "low": p.low, "high": p.high, "usual": p.default,
