@@ -47,7 +47,7 @@ Item {
             StripWay { visible: root.single && root.one.kind === "strip" && Y.now.way === ""; width: parent.width }
             Loader { active: Y.now.way === "segments"; visible: active; width: parent.width; sourceComponent: StripParts {} }
             Head { text: "Place" }
-            Txt { visible: root.edged; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: (Y.now.way === "place" ? "It lies at a ready-made place." : "It lies along the edge.") + " Pull it away from there to lay it freely." }
+            Txt { visible: root.edged; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: "It lies here: " + Y.now.card.label + ". Pull it away from there to lay it freely." }
             Field { visible: !root.edged; width: parent.width; label: "To the right"; value: (root.one.texts || {}).x || ""; unit: K.unit; onEntered: t => K.setNumber("x", t) }
             Field { visible: !root.edged; width: parent.width; label: "Toward you"; value: (root.one.texts || {}).y || ""; unit: K.unit; onEntered: t => K.setNumber("y", t) }
             Row { visible: !root.edged; spacing: 6

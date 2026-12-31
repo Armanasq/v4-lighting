@@ -41,8 +41,16 @@ from its start. z is measured from the top of the desk.
             as points_check.py has it. With and without a room
   light     in the room no emitter has lights that shine different ways, each light is in exactly one, and the lumens add up to those of the strip
   wall      70 mm to a white wall, 0xFFFFFF, where nobody said, also in a file without the two. 80 mm and 0xC8B496 are kept. A distance of 0, below it, over
-            1000, None, text or NaN is 70 again, and a color of -1, 0x1000000, text, a list or True is white, and both are told as a problem. Of a strip that
-            had a typed length of 5000 only the way counts behind a monitor: 1706
+            1000, None, text or NaN is 70 again, and a color of -1, 0x1000000, text, a list or True is white, and both are told as a problem
+  length    how long a strip is and how many lights it has is said about the strip, never about its place. One of 1500 mm goes around the desk, below it, behind
+            a monitor whose way is 1706, in two segments of 1000, to each ready-made place and to one of the user's own that was saved from a strip of 4350, in
+            200 random orders: it is 1500 after each, and fits() says by how much the way is longer: 206 behind the monitor, 500 in the segments. One whose length
+            nobody said has none anywhere, and its lights are spread over the way. (Up to commit bee98968 it went behind a monitor and lost its length there,
+            and was as long as its segments)
+  past      a strip 150 mm from a wall of 0xC8B496, 46 inside the edges of a monitor of 34 inches, three sides from the top left, clockwise, that goes to the ceiling
+            200 below it from the front left corner, and then below the desk with its start 300 from the front right corner the other way: what it said about
+            each place is there after saving and reading, and laid there again it says the same. The wall stays 150 and 0xC8B496 at each of them. Damaged, what is
+            kept of a place is left out and told as a problem, and the strip stays
   damaged   what is saved passes through JSON and cleaning unchanged. 300 kinds of damage never raise, what comes out is clean, and the good strip beside it stays. A
             file with such a strip has version 2, which version 0.1.0 shows and refuses to save, and version 1 again without it
 """
@@ -57,7 +65,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
 sys.dont_write_bytecode = True
-from v4.core import convert, desk, looks, room, scene, segments, settings  # noqa: E402
+from v4.core import convert, desk, looks, places, room, scene, segments, settings  # noqa: E402
 from v4.core.scene import Device, Led  # noqa: E402
 
 ONLY, bad = sys.argv[1:], []
@@ -246,7 +254,7 @@ def segments_():
     for angle in (0, 30):  # the angle that the whole strip had before changes nothing
         entry = in_segments(one, UNDER, RIGHT, LEFT, angle=angle)
         wrong.update(off(where(looks_with(entry), one), HAND))
-        wrong.update({} if ways(one, entry) == ["down"] * 22 + ["right"] * 10 + ["left"] * 10 and abs(entry["length"] - 2100) < .05 and entry["angle"] == angle else {"aims": (ways(one, entry), entry)})
+        wrong.update({} if ways(one, entry) == ["down"] * 22 + ["right"] * 10 + ["left"] * 10 and "length" not in entry and abs(desk.fits(entry)["way"] - 2100) < .05 and entry["angle"] == angle else {"aims": (ways(one, entry), entry)})
     wrong.update({} if segments.numbers(one, entry["segments"]) == [(0, 22), (22, 32), (32, 42)] else {"numbers": segments.numbers(one, entry["segments"])})
     entry = {**in_segments(one, UNDER, RIGHT, LEFT), "angle": 90}  # turned as a whole: around the middle of the box, which is (0, -7.5)
     wrong.update(off(where(looks_with(entry), one), {0: (257.5, -532.5, -45)}))
@@ -374,12 +382,82 @@ def wall():
         cleaned, problems = looks.clean(data)
         found = cleaned["desk"]["arrangements"]["A"]["devices"][0]
         return found["screen"]["wall"], found["screen"]["wall_color"], bool(problems)
-    wrong.update({} if desk.measured(entry) == 1706 and "length" not in entry else {"length": entry})
     wrong.update({} if read() == (80, 0xC8B496, False) else {"kept": read()})
     wrong.update({} if read(wall="missing", wall_color="missing") == (70, 0xFFFFFF, False) else {"old file": read(wall="missing", wall_color="missing")})
     wrong.update({repr(value): read(wall=value) for value in (0, -5, 1001, None, "80", float("nan")) if read(wall=value) != (70, 0xC8B496, True)})
     wrong.update({repr(value): read(wall_color=value) for value in (-1, 0x1000000, "white", [1, 2, 3], True) if read(wall_color=value) != (80, 0xFFFFFF, True)})
     check("wall", wrong, "70 mm and white where nobody said it right")
+
+
+def places_of(device):
+    """{name: a call that lays the strip there}, each as the window does it: `data` is all of looks.json, and `entry` the one of the strip."""
+    own = desk.way_of({**behind(length=4350), "length": 4350})
+    found = {what: lambda data, e, now, what=what: e.update(desk.along(now, device, e.get("length", device.width), what)) for what in desk.EDGES[:2]}
+    found = {what: lambda data, e, now, lay=lay: ([e.pop(key, None) for key in desk.WAY], lay(data, e, now)) for what, lay in found.items()}
+    return {**found, "monitor": lambda data, e, now: desk.take_way(e, desk.behind_screen(now, device, size=(597, 336))),
+            "segments": lambda data, e, now: desk.part(e, [UNDER | {"points": [[-500, -265], [500, -265]]}, UNDER | {"points": [[-500, 265], [500, 265]]}]),
+            "own": lambda data, e, now: desk.take_place(now, device, e, own),
+            **{kind: lambda data, e, now, kind=kind: room.lay(data, e, {"kind": kind}) for kind in places.KINDS}}
+
+
+def length():
+    one, wrong, dice, seen = strip(90, 1500), {}, random.Random(5), set()
+    ways, extra = places_of(one), {"monitor": 206, "segments": 500}
+    for number in range(200):
+        typed = {} if number % 4 == 3 else {"length": 1500}
+        data = looks_with({"id": one.id, "x": 0, "y": 0, "angle": 0, "on": True, **typed}, things=[] if number % 2 else None)
+        now = data["desk"]["arrangements"]["A"]
+        entry, been = now["devices"][0], []
+        for name in dice.sample([*ways], 5):
+            before = copy.deepcopy(entry)
+            ways[name](data, entry, now)
+            desk.remember(before, entry)
+            been.append(name)
+            seen.add(name)
+            fits = desk.fits(entry)["off"] if desk.parts(entry) else None
+            if entry.get("length") != typed.get("length") or name in extra and abs(fits - (extra[name] if typed else 0)) > .02:
+                wrong[number, str(been)] = entry.get("length"), fits
+        again, problems = looks.clean(json.loads(json.dumps(data)))
+        if problems or again["desk"]["arrangements"]["A"]["devices"][0].get("length") != typed.get("length"):
+            wrong[number, "saved"] = problems
+    wrong.update({} if seen == {*ways} else {"never": {*ways} - seen})
+    check("length", wrong, f"1500 mm at {len(ways)} places")
+
+
+def past():
+    one, wrong = strip(90, 1500), {}
+    data = looks_with({"id": one.id, "x": 0, "y": 0, "angle": 0, "on": True, "length": 1500}, things=[])
+    entry = data["desk"]["arrangements"]["A"]["devices"][0]
+
+    def go(lay):
+        nonlocal data, entry
+        before = copy.deepcopy(entry)
+        lay(data["desk"]["arrangements"]["A"])
+        desk.remember(before, entry)
+        said, problems = looks.clean(json.loads(json.dumps(data)))
+        found = said["desk"]["arrangements"]["A"]["devices"]  # of the rest, the arrangement gets the walls of its room only here
+        wrong.update({} if not problems and found == [entry] else {len(wrong): (problems, found, entry)})
+        data, entry = said, said["desk"]["arrangements"]["A"]["devices"][0]
+    size, ceiling = segments.screen(34, 21, 9), {"kind": "ceiling", "below": 200, "start": "front left"}
+    go(lambda now: desk.take_way(entry, desk.behind_screen(now, one, size=size, y=-250, inset=46, corner="top left", clockwise=True, sides=3, wall=150, wall_color=0xC8B496)))
+    screen = copy.deepcopy(entry["screen"])
+    go(lambda now: room.lay(data, entry, ceiling))
+    wrong.update({} if entry["past"].keys() == {"screen"} and entry["wall"] == [150, 0xC8B496] else {"first": entry})
+    go(lambda now: ([entry.pop(key, None) for key in desk.WAY], desk.lay(now, one, entry, {"edge": "under", "clockwise": False, "start": ["front right", 300]})))
+    kept = entry["past"]
+    wrong.update({} if kept.keys() == {"screen", "ceiling"} and kept["screen"]["screen"] == screen and kept["screen"]["y"] == -250 and kept["ceiling"]["place"] == ceiling and entry["wall"] == [150, 0xC8B496]
+                 and not any("length" in way for way in kept.values()) else {"kept": entry})
+    go(lambda now: desk.take_place(now, one, entry, entry["past"]["screen"]))
+    wrong.update({} if entry["screen"] == screen and entry["length"] == 1500 else {"back": entry})
+    go(lambda now: desk.take_place(now, one, entry, entry["past"]["under"]))
+    wrong.update({} if entry["run"]["start"] == ["front right", 300] and not entry["run"]["clockwise"] else {"under": entry})
+    for junk in (None, 5, "x", [], {"screen": 5}, {"moon": kept["screen"]}, {"ceiling": kept["screen"]}, {"screen": {**kept["screen"], "x": "a"}}, {"screen": {**kept["screen"], "past": kept}}):
+        raw = copy.deepcopy(data)
+        raw["desk"]["arrangements"]["A"]["devices"][0]["past"] = junk
+        said, problems = looks.clean(raw)
+        found = said["desk"]["arrangements"]["A"]["devices"][0]
+        wrong.update({} if bool(problems) == (junk is not None) and found["run"] == entry["run"] and looks.clean(copy.deepcopy(said)) == (said, []) else {str(junk)[:60]: (problems, found)})
+    check("past", wrong, "each place keeps what was said about it")
 
 
 def damaged():
@@ -413,7 +491,7 @@ def damaged():
 
 
 CHECKS = {"same": same, "desk": desk_, "ends": ends, "user": user, "monitor": monitor, "room": room_, "segments": segments_, "angle": angle, "gap": gap, "counts": counts,
-          "split": split, "wave": wave, "light": light, "wall": wall, "damaged": damaged}
+          "split": split, "wave": wave, "light": light, "wall": wall, "length": length, "past": past, "damaged": damaged}
 if __name__ == "__main__":
     for name, run in CHECKS.items():
         if not ONLY or name in ONLY:

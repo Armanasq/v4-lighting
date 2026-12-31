@@ -11,10 +11,11 @@ Pass criteria, written before the first run, worked out by hand. The desk is 120
   screen    one click on "Behind a monitor": 27 inches, from the bottom right up, left, down, right. The picture says "Seen from the front" and the line goes from
             (278.5, 148) first up, then to the left (y down from the middle of the picture, 296 high). The way is 1706 mm, so 1700 are 6 mm too short, 0.6 cm, and the last
             light ends 272.5 right of the middle and 130 above the desk, 27.25 and 13 cm. With 1800 it is 94 too long. A button takes the way as the length and nothing is
-            said any more. In the common case nothing is typed: the way is the length, also after its inset changed from 20 to 30, which is 80 mm less. 80 mm to the wall and a
+            said any more; an inset of 30 instead of 20 makes the way 80 mm shorter. 80 mm to the wall and a
             wall of #C8B496 are saved, one step of Undo each. A click on the top left corner in the picture starts it there, and its first way is then down
   parts     "Divide into segments" makes one segment of each straight part, and no light moves by more than .05 mm. The rows can be chosen, moved, turned round, split and
-            removed by keyboard and by mouse. Lights said by the user that do not add up to those of the controller are said in words
+            removed by keyboard and by mouse. Lights said by the user that do not add up to those of the controller are said in words. Of the
+            3400 mm 460 are left over when half of a segment is gone, as the strip has not become shorter by that: said too, but not while the user says how many lights are on each
   drag      a corner of a segment pulled with the mouse goes as far as the mouse, within half a pixel of the picture, and does not jump to it first (it did until 31 Dec 2026), as one step of Undo; an arrow key moves it by 10 mm.
             The next segment, which began at this corner, still does. Snapped, a point near the back edge goes beside it, 5 mm outside. Escape during a drag leaves all as it was
   blink     the eye button asks for the lights of this segment alone, "id" and "44-65" on the next line; the service lights exactly these
@@ -28,6 +29,14 @@ Pass criteria, written before the first run, worked out by hand. The desk is 120
             one that is pulled from a door, all through the drag. Escape brings it back, and that is not said any more
   own       saved under a name with the keyboard, it is a card. The other strip lies there with every corner at the same place and keeps its 1700 mm. A second one of that name is refused in
             words; renamed and deleted with one step each, and Undo brings it back
+  length    a strip of 1500 mm with 90 LEDs, as its light says that its user measured, and whose place on the desk says no length, as after "Later" or in a file of before: at each of the 18
+            places, in segments and in one piece again it is 1500 mm, and its light is told nothing. Until commit bee98968 it was told 14200 at the ceiling, and 1706 at the monitor.
+            Typed as 2000 the light is told so once, and Undo tells it 1500 again. The button takes the way as the length once: 1706 stays when the inset changes, which is said
+  again     behind the monitor, 150 mm from a wall of #C8B496, 46 inside its edges and from the top left; then around the ceiling, 30 cm below it; and back to each: all of it as it was, where 70,
+            white, 20 and bottom right came back until then. A side on the upright edge of the desk is there again as well
+  said      the list of the Desk page says "Around the ceiling" and "Under the edge of the desk", as the cards do
+  rings     in the picture of the monitor no corner has a ring to pull: the three others have a button in words, "Start here", at least 24 pixels high and inside the picture, and a real click
+            on each starts it there. They cover neither each other nor the words Start and End
   names     every control that can have the keyboard has a name, in each of these states, at 1440 x 900 and at 820 x 520, and nothing in QML complains
 """
 import json
@@ -214,6 +223,83 @@ def pages(state):
     return found
 
 
+def facts():
+    """What is so wherever a strip lies, and what each place remembers."""
+    id, told, wrong = SCREEN.id, [], []
+    real, bridge.lamps.ask = bridge.lamps.ask, lambda **question: told.append(question)
+    bridge.lamps.known[id] = {"id": id, "family": "banlanx", "name": "Screen strip", "kind": "strip", "count": 90, "length": 1500, "measured": True, "spacing": None, "supply": {"volts": 5}, "own": None}
+
+    def forget(data):
+        data.pop("rooms", None)
+        now = data["desk"]["arrangements"][data["desk"]["current"]]
+        now["devices"] = [e for e in now["devices"] if e["id"] != id] + [{"id": id, "x": 0, "y": 0, "angle": 0, "on": True}]
+    bridge._edit("test", forget)
+    turn_to(SCREEN)
+    for card in [card["key"] for card in Y.property("cards") if not card["own"]]:
+        Y.choosePlace(card)
+        spin(.05)
+        wrong += [] if entry(id).get("length") == 1500 and not told and Y.property("now")["card"]["key"] == card else [(card, entry(id).get("length"), told[:])]
+        told.clear()
+    for change in (Y.toSegments, Y.onePiece, Y.toScreen):
+        change()
+        spin(.05)
+        wrong += [] if entry(id).get("length") == 1500 and not told else [(change, entry(id).get("length"), told[:])]
+    K.setNumber("length", "200")
+    spin()
+    asked = [(one["id"], one["length"]) for one in told]
+    bridge.lamps.known[id]["length"] = 2000
+    told.clear(), bridge.undo()
+    spin()
+    wrong += [] if asked == [(id, 2000)] and [(one["id"], one["length"]) for one in told] == [(id, 1500)] else [("typed", asked, "undone", told[:])]
+    bridge.lamps.known[id]["length"] = 1500
+    Y.setScreen("wide", "59.7"), Y.setScreen("high", "33.6"), Y.setScreen("inset", "2")
+    Y.fitLength(), Y.setScreen("inset", "3")
+    wrong += [] if entry(id).get("length") == 1706 and "8 cm longer" in Y.property("now")["trouble"] else [("button", entry(id).get("length"), Y.property("now")["trouble"])]
+    check("length", wrong, "1500 mm at 18 places")
+
+    Y.setScreen("wall", "15"), Y.setWallColor("#ffC8B496", ""), Y.setScreen("inset", "4.6"), Y.setCorner("Top left")
+    screen = entry(id)["screen"]
+    Y.choosePlace("ceiling"), Y.answerPlace("below", "30")
+    ceiling = entry(id)["place"]
+    lists = [next(thing for thing in K.property("things") if thing["id"] == id)["where"]]
+    Y.choosePlace("faces"), Y.choosePlace("under")
+    lists.append(next(thing for thing in K.property("things") if thing["id"] == id)["where"])
+    K.setTip("start", "Front left", True, "12")
+    Y.setFace("right", True)
+    under = entry(id)["run"]
+    Y.choosePlace("screen")
+    wrong = [] if entry(id)["screen"] == screen and (screen["wall"], screen["wall_color"], screen["inset"], screen["corner"]) == (150, 0xC8B496, 46, "top left") else [screen, entry(id)["screen"]]
+    Y.choosePlace("ceiling")
+    wrong += [] if entry(id)["place"] == ceiling == {"kind": "ceiling", "below": 300} else [ceiling, entry(id)["place"]]
+    Y.choosePlace("under")
+    wrong += [] if entry(id)["run"] == under and under["faces"] == ["right"] and under["start"] == ["front left", 120] else [under, entry(id)["run"]]
+    check("again", wrong, "each place as it was left")
+    check("said", [] if lists == ["Around the ceiling", "Under the edge of the desk"] else lists, ", ".join(lists))
+
+    Y.choosePlace("screen")
+    spin()
+    wrong, where = [], QtCore.QRectF(0, 0, view.width(), view.height())
+    for corner in ("Bottom left", "Bottom right", "Top right", "Top left"):
+        texts, todo = {}, [view.contentItem()]
+        for item in todo:
+            todo.extend(child for child in item.childItems() if child.isVisible())
+            if item.property("text") in ("Start here", "Start", "End"):
+                box = item.parentItem()
+                texts.setdefault(item.property("text"), []).append(box.mapRectToScene(QtCore.QRectF(0, 0, box.width(), box.height())))
+        all_ = [(text, rect) for text, rects in texts.items() for rect in rects]
+        wrong += [] if len(texts.get("Start here", ())) == 3 and all(rect.height() >= 24 and where.contains(rect) for rect in texts["Start here"]) else [(corner, all_)]
+        wrong += [(corner, a, b) for i, a in enumerate(all_) for b in all_[i + 1:] if a[1].intersects(b[1])]
+        shot(f"rings-{corner.replace(' ', '-').lower()}")
+        button = next((face for face in faces() if face.text(QtGui.QAccessible.Name) == "Start in the picture: " + corner), None)
+        if button:
+            test.mouseClick(view, Qt.LeftButton, Qt.NoModifier, view.mapFromGlobal(button.rect().center()))
+            spin()
+        wrong += [] if entry(id)["screen"]["corner"] == corner.lower() else [(corner, entry(id)["screen"]["corner"])]
+    check("rings", wrong, "three buttons in words")
+    bridge.lamps.ask = real
+    return []
+
+
 def window():
     view.show()
     view.resize(1440, 900)
@@ -267,7 +353,7 @@ def window():
     spin()
     wrong += [] if "9.4 cm longer" in Y.property("now")["trouble"] else [Y.property("now")["trouble"]]
     click("Use 170.6")
-    wrong += [] if "length" not in entry(SCREEN.id) and not Y.property("now")["trouble"] else [entry(SCREEN.id), Y.property("now")["trouble"]]
+    wrong += [] if entry(SCREEN.id)["length"] == 1706 and not Y.property("now")["trouble"] else [entry(SCREEN.id), Y.property("now")["trouble"]]
     ways = [Y.property("now")["wayText"]]
     Y.setScreen("inset", "3")
     ways.append(Y.property("now")["wayText"])
@@ -318,7 +404,7 @@ def window():
     spin()
     wrong += [] if "3 lights more" in Y.property("now")["trouble"] else [Y.property("now")["trouble"]]
     click("Share the lights by length")
-    wrong += [] if not Y.property("now")["trouble"] and sum(p["lights"] for p in parts()) == 87 else ["Share"]
+    wrong += [] if "46 cm longer than its segments" in Y.property("now")["trouble"] and sum(p["lights"] for p in parts()) == 87 else ["Share"]
     check("parts", wrong, f"{count} segments")
 
     # On the page of the strip, the desk is drawn at `scale` pixels per mm in the middle of its stage
@@ -410,7 +496,7 @@ def window():
     write("Below the ceiling in cm", "99999")
     wrong += [] if "can be 0 cm to 500 cm" in bridge.message else ["Limit", bridge.message]
     click("Use 1420")
-    wrong += [] if "length" not in entry(DESK.id) and not Y.property("now")["trouble"] else ["Use", entry(DESK.id)]
+    wrong += [] if entry(DESK.id)["length"] == 14200 and not Y.property("now")["trouble"] else ["Use", entry(DESK.id)]
     wrong += undo(5)
     wrong += [] if "place" not in entry(DESK.id) and entry(DESK.id)["run"]["edge"] == "under" else ["undone", entry(DESK.id)]
 
@@ -501,6 +587,7 @@ def window():
     wrong += [] if list(bridge.store.data["places"]) == ["Steps"] else ["Undo"]
     key(Qt.Key_Escape)
     check("own", wrong, "saved, used, renamed, deleted")
+    calls += facts()
     view.rootObject().setProperty("place", "room"), bridge.open("")
     spin()
     calls += unnamed("room")

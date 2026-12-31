@@ -7,7 +7,7 @@ StripFront (how it runs there).
 from itertools import pairwise
 from types import SimpleNamespace
 
-from ..core import places, room, segments
+from ..core import desk, places, room, segments
 from .desk import measure, read
 
 OWN = "own:"  # before the name of a place that the user made
@@ -21,19 +21,7 @@ def cards(data):
     found += [{"key": key, "label": kind.label, "hint": kind.hint, "group": "Monitor and desk" if kind.frame == "desk" else "Room and furniture"} for key, kind in places.KINDS.items()]
     found.sort(key=lambda card: card["group"])
     return [*({**card, "picture": "place-" + card["key"], "own": False} for card in found),
-            *({"key": OWN + name, "label": name, "hint": "Your own place", "group": "Your own", "picture": "place-" + _picture(way), "own": True} for name, way in data.get("places", {}).items())]
-
-
-def key_of(way):
-    """The card of how a strip lies, as desk.way_of() says it, or ""."""
-    if "place" in way:
-        return way["place"]["kind"]
-    run = way.get("run", {"edge": ""})
-    return "screen" if "screen" in way else "faces" if run.get("faces") == ["back"] else {"room": "walls"}.get(run["edge"], run["edge"])
-
-
-def _picture(way):
-    return key_of(way) or "line"
+            *({"key": OWN + name, "label": name, "hint": "Your own place", "group": "Your own", "picture": "place-" + (desk.key_of(way) or "line"), "own": True} for name, way in data.get("places", {}).items())]
 
 
 def fresh(data, kind):

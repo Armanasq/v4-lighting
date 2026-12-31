@@ -23,6 +23,9 @@ What must always hold, written before the first run. Lengths, angles and places 
   let go    after an action nothing is held: the mouse moves without its button and nothing changes. No other button and no key can leave something behind
   escape    Escape during a drag leaves all as it was before, whatever the mouse does afterwards
   steps     one action is one step of Undo if it changed something, else none. At the end as many Undos as steps bring back exactly the first state, and as many Redos the last
+  places    a strip that gets another place, a ready-made one or one of the user's own, keeps the length that was typed, and has none if none was. Laid at an own place just after that
+            was saved from another strip behind a monitor, at a ready-made place or in segments, it has every corner where that one has it. A name that is taken or empty is refused in words, a
+            place that is renamed or deleted moves no strip, and each of these is one step
   reach     after "Whole desk" the middle of every device that stands on the desk is in the picture, and the handle of the chosen one too
   time      a picture during a drag takes 33 ms at most, usually: that is the clock of the window. It is said, and only fails above 250, as other checks may run beside this one
 """
@@ -803,12 +806,48 @@ class User:
             return
         K.select([one.id], "only")
         card = rng.choice(list(Y.property("cards")))
+        if rng.random() < .4:
+            return self.do_mine(one, rng)
         self.say(f"{one.name}: place {card['label']!r}")
-        before, count = state(), steps()
-        Y.choosePlace(card["key"])
+        self.once(lambda: Y.choosePlace(card["key"]), one)
+
+    def once(self, what, *kept):
+        """Something about places is one step, and these strips keep their length."""
+        before, count, long = state(), steps(), [entry(one.id).get("length") for one in kept]
+        what()
         step()
         if steps()[0] - count[0] != (state() != before):
             raise Breach("steps", f"a place is {steps()[0] - count[0]} steps")
+        now = [entry(one.id).get("length") for one in kept]
+        if now != long:
+            raise Breach("places", f"another place made a strip of {long} mm one of {now}")
+
+    def do_mine(self, one, rng):
+        """The user's own places: saved, used for another strip, renamed and deleted."""
+        own, name = list(data().get("places", {})), rng.choice(["Mine", "Behind the TV", " Mine ", "", "x" * 90, "Regal ü 書", "own:Mine"])
+        what, others = rng.choice(["keep", "keep", "lay", "rename", "delete"]), [d for d in plugged if d.kind == "strip" and d is not one]
+        self.say(f"{one.name}: {what} an own place {name!r}, there are {own}")
+        lies = {d.id: {k: v for k, v in entry(d.id).items() if k != "past"} for d in plugged}
+        if what == "keep":
+            count, tidy = steps()[0], desk.tidy_name(name)
+            self.once(lambda: Y.keepPlace(name), one)
+            if (steps()[0] > count) != (tidy not in ("", *own)) or steps()[0] == count and not bridge.message:
+                raise Breach("places", f"{name!r} beside {own}: {steps()[0] - count} steps, {bridge.message!r}")
+            if steps()[0] > count and others:
+                other = rng.choice(others)
+                K.select([other.id], "only")
+                self.say(f"  {other.name} there too")
+                self.once(lambda: Y.choosePlace("own:" + tidy), other)
+                a, b = lines(one, entry(one.id))[0], lines(other, entry(other.id))[0]
+                if entry(one.id).keys() & {"screen", "segments"} and ([*map(len, a)] != [*map(len, b)] or any(math.dist(p, q) > .1 for m, n in zip(a, b) for p, q in zip(m, n))):
+                    raise Breach("places", f"{one.name} lies along {a}, and {other.name} at the same place along {b}")
+        elif own and what == "lay":
+            self.once(lambda: Y.choosePlace("own:" + rng.choice(own)), one)
+        elif own:
+            which = rng.choice(own)
+            self.once((lambda: Y.renamePlace(which, name)) if what == "rename" else lambda: Y.deletePlace(which))
+            if {d.id: {k: v for k, v in entry(d.id).items() if k != "past"} for d in plugged} != lies:
+                raise Breach("places", f"{what} {which!r} moved a strip")
 
     def do_corner(self, rng):
         if len(K.property("ids")) != 1 or Y.property("now")["way"] or device(K.property("ids")[0]).kind != "strip":

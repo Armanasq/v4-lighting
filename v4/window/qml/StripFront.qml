@@ -63,12 +63,18 @@ Item {
                 required property int index
                 readonly property var one: (root.way.corners || [])[index] || {x: 0, y: 0, corner: "", start: false}
                 x: one.x * root.s - 9; y: one.y * root.s - 9; width: 18; height: 18; radius: 9
-                color: one.start ? T.lamp : "#101217"; border.width: over.containsMouse ? 3 : 2; border.color: one.start ? "#101217" : over.containsMouse ? T.lamp : T.muted
+                color: one.start ? T.lamp : "transparent"; border.width: one.start ? 2 : 0; border.color: "#101217"   // no ring at the others: that would look like something to drag
                 visible: one.start || root.placing && (over.containsMouse || !root.way.end || Math.hypot(one.x - root.way.end[0], one.y - root.way.end[1]) * root.s > 16)
+                Rectangle {   // what a click there does, in words
+                    id: here
+                    visible: !dot.one.start && over.enabled; width: does.implicitWidth + 16; height: 24; radius: 6; color: over.containsMouse ? T.lamp : "#23262d"
+                    x: dot.one.x > 0 ? 18 - width : 0; y: dot.one.y > 0 ? 20 : -26
+                    Txt { id: does; anchors.centerIn: parent; size: 13; color: over.containsMouse ? T.lampInk : T.muted; text: "Start here" }
+                }
                 MouseArea {
                     id: over
                     enabled: root.placing && dot.one.corner !== ""; visible: enabled
-                    anchors.fill: parent; anchors.margins: -8; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Y.setCorner(dot.one.corner)
+                    anchors.fill: here.visible ? here : parent; anchors.margins: here.visible ? -4 : -8; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Y.setCorner(dot.one.corner)
                     Accessible.role: Accessible.Button; Accessible.name: "Start in the picture: " + dot.one.corner; Accessible.onPressAction: Y.setCorner(dot.one.corner)
                 }
                 Rectangle {

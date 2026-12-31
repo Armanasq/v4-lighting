@@ -532,8 +532,8 @@ def answered(data, place):
 
 def lay(data, entry, place):
     """Lay a strip at a ready-made place, see places.py. `entry` is its one in the desk arrangement in use, and `place` what is said about the place. Its
-    typed length stays: desk.fits() says if it is another one than that of the way. Without a room a usual one is assumed, until there is one."""
-    room, desks, typed = now(data) or starter(data["desk"]), data["desk"], entry.get("length")
+    length stays: desk.fits() says if it is another one than that of the way. Without a room a usual one is assumed, until there is one."""
+    room, desks = now(data) or starter(data["desk"]), data["desk"]
     if places.KINDS[place["kind"]].frame == "desk":
         said, size = answered(data, place)
         entry.pop("in", None)
@@ -554,8 +554,7 @@ def lay(data, entry, place):
         if "room" not in arrangement:
             _walls(arrangement, room, left, back, turn)
     desk.part(entry, laid)
-    entry.pop("length")
-    entry.update({"place": dict(place), "at": [entry["x"], entry["y"], entry["angle"]], **({"length": typed} if typed else {})})
+    entry.update({"place": dict(place), "at": [entry["x"], entry["y"], entry["angle"]]})
 
 
 def desk_at(data):

@@ -62,7 +62,7 @@ class Desk(QObject):
         self.start, self.wish, self.lines = {}, None, []  # of a drag: where all began, where it is now, what it snaps to
         self.grip, self.gripped = time.time_ns(), (None, 0.)  # changes with the same grip are one step to undo, so no earlier window may have had it
         self.pressed, self.turned = 0., ((),)  # where the handle was taken; and of the last turn by keys ((step, revision), start, angle)
-        self.known, self.now, self.all, self.told = {}, {}, [], {}
+        self.known, self.now, self.all, self.told, self.first = {}, {}, [], {}, {}  # told, first: the length of each strip that its light was told last, and that it had before
         self.loose = None, ""  # the drag that took a strip from its monitor or its place, and what is said about that
         self.said = None  # what `one` gives until the next change: a page asks for it hundreds of times
         bridge.changed.connect(self._refresh)
@@ -95,10 +95,13 @@ class Desk(QObject):
         if self.held:
             return
         for e in self.data["desk"]["arrangements"][self.data["desk"]["current"]]["devices"]:  # how many chips a strip has follows from its length, and every chip must be lit where it is, also after an undo
-            lamp, long = self.bridge.lamps.known.get(e["id"]) or {}, round(desk.measured(e) or 0)
+            lamp = self.bridge.lamps.known.get(e["id"]) or {}
+            long = round(e.get("length") or self.first.get(e["id"], 0))  # only what its user said: the way around a room is not the length of a strip
             wants = lamp.get("spacing") and lamp["length"] != long or lamp.get("supply") is not None and lamp["kind"] == "strip" and (lamp["length"], lamp["measured"]) != (long, True)
             if long and wants and self.told.get(e["id"]) != long:  # its supply too: the shop tells the watts of one metre
                 self.told[e["id"]] = long  # once, in case it is refused
+                if lamp.get("measured"):
+                    self.first.setdefault(e["id"], lamp["length"])
                 self.bridge.lamps.ask(do="adjust", id=e["id"], length=long)
 
     def _lies(self, device, e):
@@ -108,7 +111,8 @@ class Desk(QObject):
         way = desk.kind_of(e)
         if way == "segments":
             return "In 1 segment" if len(e["segments"]) == 1 else f"In {len(e['segments'])} segments"
-        return places.NAMES[e["place"]["kind"] if way == "place" else way] if way else {"desk": places.NAMES["desk"], "under": "Under the edge", "room": "Along the walls"}.get(desk.ends(self.now, device, e)["edge"] or desk.beside(self.now, device, e) and "desk", "")  # not e["run"]: one that nobody has moved has none, and lies on its edge all the same
+        said = desk.key_of(e if way else {"run": desk.ends(self.now, device, e)})  # not e["run"]: one that nobody has moved has none, and lies on its edge all the same
+        return places.NAMES.get(said or desk.beside(self.now, device, e) and "desk", "")
 
     def _thing(self, level, e, placed, shown):
         """A device for the page. `line` is the middle of a strip, corner by corner, from the middle of its box, and `runs` are its straight parts
@@ -355,18 +359,29 @@ class Desk(QObject):
             saved = data["desk"]["arrangements"][data["desk"]["current"]]
             now, keep = copy.deepcopy(saved), {e["id"] for e in saved["devices"]} | set(self.chosen)
             desk.fill(now, devices)
-            change(now, [e for e in now["devices"] if e["id"] in self.chosen])
+            members, strips = [e for e in now["devices"] if e["id"] in self.chosen], self.bridge.serial(data)
+            for e in members:
+                self._know(e, strips)
+            was = {e["id"]: copy.deepcopy(e) for e in members}
+            change(now, members)
             desk.fill(now, devices)
             now["devices"] = [e for e in now["devices"] if e["id"] in keep]
             saved.clear()
             saved.update(now)
             if then:
                 then(data, [e for e in now["devices"] if e["id"] in self.chosen])
-            strips = self.bridge.serial(data)
             for e in now["devices"]:
-                if e["id"] in self.chosen and e["id"] in strips and desk.measured(e):
-                    strips[e["id"]]["length"] = desk.measured(e)
+                if e["id"] in was:
+                    desk.remember(was[e["id"]], e)
+                    if e["id"] in strips and "length" in e:
+                        strips[e["id"]]["length"] = e["length"]
         return self.bridge._edit(text, edit, drag)
+
+    def _know(self, e, strips):
+        """How long a strip is, as its user said it to the light before it had a place, or in a version that kept it only there."""
+        lamp = self.bridge.lamps.known.get(e["id"]) or {}
+        if self.known[e["id"]].kind == "strip" and "length" not in e and (long := strips[e["id"]].get("length") if e["id"] in strips else lamp.get("measured") and lamp["length"]):
+            e["length"] = desk.bounded(long, desk.LENGTHS)
 
     def _name(self):
         return self.bridge.together(self.chosen)
@@ -876,7 +891,10 @@ class Desk(QObject):
 
         def change(now, members):
             e = next(e for e in members if e["id"] == device.id)
-            was = desk.ends(now, device, e)
+            was, before = desk.ends(now, device, e), e.get("past", {}).get(desk.key_of({"run": {"edge": what, "faces": [*faces]}}), {})
+            if not was["edge"] and "run" in before:  # as it was there the last time
+                desk.take_place(now, device, e, before)
+                return
             for key in ("segments", "screen", "place", "at", "in"):
                 e.pop(key, None)
             e.update(desk.along(now, device, e.get("length", device.width), what))

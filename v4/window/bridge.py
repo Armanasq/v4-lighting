@@ -620,7 +620,7 @@ class Bridge(QObject):
         if said is None:
             return {}
         desk_ = self.store.data["desk"]
-        typed = next((desk.measured(e) for e in desk_["arrangements"][desk_["current"]]["devices"] if e["id"] == id), None)
+        typed = next((e.get("length") for e in desk_["arrangements"][desk_["current"]]["devices"] if e["id"] == id), None)
         length = typed or (strip.get("length") if strip else lamp["length"] if lamp["measured"] else None) or 0
         around = 2 * sum((self._behind(self.store.data, id) or {}).get("size", ()))
         lights = len(self.devices[id].leds) if id in self.devices else strip.get("count", 0) if strip else 0

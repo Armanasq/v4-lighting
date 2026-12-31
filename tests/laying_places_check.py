@@ -27,7 +27,7 @@ and 740 high, its middle at (0, -1400). Places are said from the middle of its t
   moments   a ripple of 1000 mm/s from the middle of the desk's top reaches light 0 of the ceiling after 2498.1 ms, light 245 of the door after 3031.5 and light 9 of the stairs after
             684.0, as in laying_check.py: from one picture before to .013 s and two after
   own       a strip round the desk with one side upright, one behind a monitor, one in the room, one free with corners, each kept and given to a strip with another number of
-            lights: its line is the same, and what was typed as its length stays. It passes through JSON and cleaning unchanged, in a file of version 2
+            lights: its line is the same for one as long, and a place gives no strip another length: what was typed stays, and where nothing was typed nothing is. It passes through JSON and cleaning unchanged, in a file of version 2
   damaged   300 kinds of damage never raise, and what comes out is clean. A place of an unknown kind or with an answer out of its limits is dropped or gets the usual answer, and told
   words     every kind can be laid with nothing said, in a room of 2 x 2 x 2 m and in one of 20 x 20 x 6, inside the room and below 40 segments; no name of one place is that of another
 """
@@ -203,7 +203,7 @@ def own():
         return [light[0][:3] for light in lifted] if lifted else [(*points[0], 0) for _, points in scene.on_desk(*desk.places(data["desk"], [device])[device.id])]
     wrong = {}
     for name, (data, device) in ways().items():
-        kept, other = desk.way_of(entry(data, device.id)), strip(10 * len(device.leds), 3000, "t:other")
+        kept, other = desk.way_of(entry(data, device.id)), strip(10 * len(device.leds), device.width, "t:other")
         data["places"] = {"Mine": kept}
         data, problems = looks.clean(json.loads(json.dumps(data)))
         wrong.update({} if not problems and data["places"]["Mine"] == kept and data["version"] == 2 else {(name, "kept"): problems or (kept, data["places"])})
@@ -214,7 +214,7 @@ def own():
             desk.take_place(arrangement, other, entry(data, other.id), data["places"]["Mine"])
             again, problems = looks.clean(data)
             now = entry(again, other.id)
-            wrong.update({} if not problems and now.get("length") in ((typed,) if name != "monitor" else (None,)) or not typed else {(name, typed): (problems, now)})
+            wrong.update({} if not problems and now.get("length") == typed else {(name, typed): (problems, now)})
             if not typed:  # ten lights where one was: their middle is where that was
                 first, second = lies(again, device), lies(again, other)
                 gaps = [math.dist(a, [sum(axis) / 10 for axis in zip(*second[10 * i:10 * i + 10])]) for i, a in enumerate(first)]

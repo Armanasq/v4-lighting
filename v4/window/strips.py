@@ -55,7 +55,7 @@ class Strips(QObject):
 
     def _look(self, device, entry):
         way, said = desk.kind_of(entry), desk.ends(self.table.now, device, entry)
-        faces, key = said["faces"], placing.key_of(entry if way else {"run": said})  # what it lies on now: one that is new has no "run" yet, and one pulled off its edge none any more
+        faces, key = said["faces"], desk.key_of(entry if way else {"run": said})  # what it lies on now: one that is new has no "run" yet, and one pulled off its edge none any more
         apart = 0 if key or way else desk.beside(self.table.now, device, entry)
         free = {"key": "", "label": {"segments": "In segments"}.get(way, f"Around the desk, {self._say(apart)} outside" if apart else "Lies free"), "hint": "", "picture": "place-desk" if apart else "place-line"}
         claims = next((thing["name"] for thing in (room.now(self.table.data) or {"things": []})["things"] if thing.get("device") == device.id), "")
@@ -150,7 +150,14 @@ class Strips(QObject):
             values = self.table.data["places"][name]
             self._edit(name, lambda now, device, e: desk.take_place(now, device, e, values), then=self._free)
         else:
-            self._lay("Place", placing.fresh(self.table.data, key))
+            was = self._past(key).get("place", {})
+            there = {thing["id"] for thing in (room.now(self.table.data) or {"things": []})["things"]}
+            self._lay("Place", was if was and was.get("of", "") in there | {""} else placing.fresh(self.table.data, key))
+
+    def _past(self, key):
+        """What desk.remember() kept of the chosen strip at this place, or {}."""
+        one = self._one()
+        return one[1].get("past", {}).get(key, {}) if one else {}
 
     def _free(self, data, _):
         room.release(data, self.which)
@@ -254,9 +261,17 @@ class Strips(QObject):
 
     @Slot()
     def toScreen(self):
-        """Behind the monitor of the room, or one of 27 inches at the back of the desk."""
-        one = next(iter(room.screens(self.table.data)), {})
-        self._edit("Monitor", lambda now, device, e: desk.take_way(e, desk.behind_screen(now, device, **{key: value for key, value in one.items() if key != "name"})), then=self._free)
+        """Behind the monitor of the room, or one of 27 inches at the back of the desk. A strip that was behind one before lies there as it did."""
+        was, monitors = self._past("screen"), room.screens(self.table.data)
+        said = was.get("screen", {})
+        one = next((one for one in monitors if one["on"] == said.get("on")), monitors[0] if monitors and ("on" in said or not said) else {})
+        if said:
+            one = {**{key: was[key] for key in ("x", "y", "angle")}, **{key: value for key, value in said.items() if key not in ("on", "at")}, **one}
+
+        def change(now, device, e):
+            wall = dict(zip(("wall", "wall_color"), e.get("wall", ())))
+            desk.take_way(e, desk.behind_screen(now, device, **{key: value for key, value in {**one, **wall}.items() if key != "name"}))
+        self._edit("Monitor", change, then=self._free)
 
     @Slot(str)
     def setMonitor(self, name):
@@ -314,8 +329,8 @@ class Strips(QObject):
 
     @Slot()
     def fitLength(self):
-        """As long as the way behind the screen, also when that changes."""
-        self._edit("Length", lambda now, device, e: e.pop("length", None))
+        """The strip is as long as its way is now."""
+        self._edit("Length", lambda now, device, e: e.update(length=desk.bounded(desk.fits(e)["way"], desk.LENGTHS)))
 
     # In several segments
 
@@ -339,9 +354,10 @@ class Strips(QObject):
         trouble = "" if abs(off_) < .5 else (f"The segments are said to have {round(off_)} lights more than its controller has, so the last of them have none." if off_ > 0 else
                                              f"The segments are said to have {round(-off_)} lights less than its controller has. These lie at the end of the last segment.")
         fits = desk.fits(entry)  # one that was pulled from a ready-made place still has the length that was typed
-        if not trouble and abs(fits["off"]) >= 1:
+        apart = abs(fits["off"]) >= 1 and all(segments.said(part) is None for part in parts)  # else the lights that were said decide where they are
+        if not trouble and apart:
             trouble = f"The strip is {self._say(fits['off'])} " + ("shorter than its segments, so the last lights are that far before their end." if fits["off"] > 0 else "longer than its segments, so the rest is at the end of the last one.")
-        return {"list": found, "row": self.row, "point": self.spot, "trouble": trouble, "wayText": self._say(fits["way"]) if abs(fits["off"]) >= 1 else "", "one": found[self.row], "able": len(device.leds) > 1 and not device.together,
+        return {"list": found, "row": self.row, "point": self.spot, "trouble": trouble, "wayText": self._say(fits["way"]) if apart else "", "one": found[self.row], "able": len(device.leds) > 1 and not device.together,
                 "texts": {"height": text(heights[0]) if len(set(heights)) == 1 else "", "x": text(x), "y": text(y), "z": text(z)}}
 
     def _parts(self, text, change, drag=None):
