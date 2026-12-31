@@ -25,14 +25,14 @@ Item {
         Segment { anchors.verticalCenter: parent.verticalCenter; value: root.shelf === "mine" ? "mine" : root.ambient ? "ambient" : "ready"; onPicked: n => { root.source = ""; root.shelf = n === "mine" ? "mine" : n === "ambient" ? "Ambient" : "" }
             options: [{name: "mine", label: "Yours, " + root.mine.length}, {name: "ambient", label: "Ambient"}, {name: "ready", label: "Ready-made, " + root.ready.length}] }
     }
-    Search { id: search; anchors.right: side.left; anchors.rightMargin: 38; y: 76; say: "Search for a profile"; onWordsChanged: root.words = words }
+    Search { id: search; anchors.right: side.left; anchors.rightMargin: 34; y: 76; say: "Search for a profile"; onWordsChanged: root.words = words }
     Shortcut { sequences: [StandardKey.Find]; onActivated: search.take() }
     readonly property var lit: { const all = D.devicesFound; return all.filter(d => d.lit && d.number >= 0) }
     Stage { id: setup; visible: false; width: 400; height: 220; ids: root.lit.map(d => d.id); away: [] }   // asks the desk once for all of the small pictures
     Flow {   // for the kinds of ambient light: back to what was, and on to one of the user's own
         id: ways
         visible: root.ambient
-        x: 24; y: 126; width: side.x - 62; spacing: 8
+        x: 24; y: 126; width: side.x - 58; spacing: 8
         Btn { visible: P.before !== ""; height: 32; size: 14; sign: "undo-2"; text: "Back to " + P.before; hint: "The profile that showed before you chose ambient light"; onClicked: P.back() }
         Btn { height: 32; size: 14; sign: "copy"; text: "Make it your own"; enabled: P.isAmbient; hint: "A copy that you can change and name, in this list. The ready-made one stays as it is"; onClicked: { P.own(); window.go("studio") } }
         Btn { height: 32; size: 14; sign: "layers"; text: "Show it with an app"; enabled: P.isAmbient; hint: "Such as Game while a game is in front, in the settings under Apps"; onClicked: { O.openSection("apps"); window.go("settings") } }
@@ -40,7 +40,7 @@ Item {
     Flow {
         id: kinds
         visible: !root.ambient
-        x: 24; y: 126; width: side.x - 62; spacing: 8
+        x: 24; y: 126; width: side.x - 58; spacing: 8
         Repeater {
             model: root.shelf === "mine" ? P.sources.length ? [""].concat(P.sources) : [] : [""].concat(P.categories)
             Btn {
@@ -57,7 +57,7 @@ Item {
     GridView {
         id: grid
         readonly property int across: Math.max(2, Math.floor(width / 250))
-        x: 24; y: ways.visible ? ways.y + ways.height + 14 : kinds.y + kinds.height + 14; width: side.x - 48; height: root.height - y - 20
+        x: 24; y: ways.visible ? ways.y + ways.height + 14 : kinds.y + kinds.height + 14; width: side.x - 44; height: root.height - y - 20
         clip: true; boundsBehavior: Flickable.StopAtBounds; cellWidth: Math.floor(width / across); cellHeight: cellWidth * .53 + (root.ambient ? 80 : 34)
         model: root.shown.length; cacheBuffer: 0; topMargin: 4
         // Each picture of an ambient light takes a tenth of a second to make: one after the other, so that the window answers in between
@@ -92,13 +92,13 @@ Item {
                 onClicked: { root.source = ""; root.shelf = root.shelf === "mine" ? "" : "mine" } }
         }
     }
-    Panel { x: side.x - 16; y: side.y - 14; width: side.width + 32; height: root.height - y - 20 }
+    Panel { x: side.x - 12; y: side.y - 14; width: side.width + 24; height: root.height - y - 20 }
     Scroll {
         id: side
-        x: root.width - width - 40; y: 90; width: 280; height: root.height - y - 34; contentHeight: about.height
+        x: root.width - width - 36; y: 90; width: 288; height: root.height - y - 34; contentHeight: about.height
         Column {
             id: about
-            width: side.width; spacing: 11
+            x: 4; width: side.width - 8; spacing: 11   // else the frame around what has the keyboard is cut off
             Txt { text: D.instead ? "Chosen" : "Showing now"; size: 14; color: T.muted; height: 20 }
             Field { width: parent.width; say: "Name of the profile"; value: root.one.name || ""; onEntered: t => P.rename(t) }
             Strip { width: parent.width; height: 6; colors: D.currentColors }
@@ -113,11 +113,11 @@ Item {
             }
             Txt { text: "Tempo of all its effects"; size: 14; color: T.muted; height: 24; verticalAlignment: Text.AlignBottom }
             Row { spacing: 8
-                Fader { width: side.width - 64; from: 25; to: 400; stepSize: 5; value: root.one.tempo || 100; say: "Tempo of all its effects"; onChanged: (v, drag) => P.setTempo(v, drag) }
+                Fader { width: about.width - 64; from: 25; to: 400; stepSize: 5; value: root.one.tempo || 100; say: "Tempo of all its effects"; onChanged: (v, drag) => P.setTempo(v, drag) }
                 Txt { width: 56; height: 28; strong: true; horizontalAlignment: Text.AlignRight; text: root.one.tempo + " %" }
             }
             Row { spacing: 6
-                component Act: Btn { width: (side.width - 18) / 4; height: 54; topPadding: 6; bottomPadding: 6; size: 13; property string label; contentItem: Item { Icon { anchors.horizontalCenter: parent.horizontalCenter; y: 2; name: parent.parent.sign; size: 17 } Txt { y: 23; height: 18; width: parent.width; horizontalAlignment: Text.AlignHCenter; size: 13; text: parent.parent.label } } }
+                component Act: Btn { width: (about.width - 18) / 4; height: 54; topPadding: 6; bottomPadding: 6; size: 13; property string label; contentItem: Item { Icon { anchors.horizontalCenter: parent.horizontalCenter; y: 2; name: parent.parent.sign; size: 17 } Txt { y: 23; height: 18; width: parent.width; horizontalAlignment: Text.AlignHCenter; size: 13; text: parent.parent.label } } }
                 Act { sign: "copy"; label: "Copy"; hint: "Copy it"; onClicked: { root.source = ""; P.copy() } }
                 Act { sign: "save"; label: "To file"; hint: "Save it to a file"; onClicked: { saving.selectedFile = saving.currentFolder + "/" + encodeURIComponent(P.fileName); saving.open() } }
                 Act { sign: "rotate-ccw"; label: "Reset"; hint: "Reset to default"; Accessible.description: "Effects and tempo as they were before any change. Undo brings your changes back"; enabled: root.one.changed === true; onClicked: P.reset() }
