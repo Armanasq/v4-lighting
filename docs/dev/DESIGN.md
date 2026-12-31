@@ -107,6 +107,12 @@ Its distance is typed, chosen from four usual ones, or follows from the number o
 - For a chosen device the panel begins with what is used often: test, on or off, its effects, brightness, profile. Then its place, and its size last.
 - The list of devices has live small pictures, so that a name and a thing on the desk are found by what they show.
 
+## Profiles
+
+- A small picture shows the whole setup in that profile, with the same drawing as on the first page and never with the light of now. All of them share a time budget for each picture, so many of
+  them move slower and don't cost more.
+- What adds a profile is above the list, what changes the chosen one is beside it. An answer has a place kept for it under the name, so that nothing moves under the pointer.
+
 ## Adding lights
 
 - One raised button, Search now. What was added is shown as it is lit, which is the proof that it works. The kinds that are added by their address are all in sight, and a form opens only for the chosen one.

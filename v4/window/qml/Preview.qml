@@ -19,9 +19,14 @@ Rectangle {
     onVisibleChanged: follow()
     Component.onCompleted: follow()
     Component.onDestruction: if (held) D.release(held)
+    property Item whole: null  // a Stage: it is shown on all devices as they stand there
     property var lying: null   // of StripMap, for a strip: it is shown as it lies. Worked out once for all of these, as every question to the desk costs
     Loader {
-        active: root.lying !== null; anchors.fill: parent
+        active: root.whole !== null; anchors.fill: parent
+        sourceComponent: Stage { like: root.whole; row: root.held ? root.row_ : -1; plain: true; away: root.whole.away; opacity: 1 - .4 * root.calm }
+    }
+    Loader {
+        active: root.lying !== null && !root.whole; anchors.fill: parent
         sourceComponent: Item {
             id: picture
             readonly property var laid: root.lying || {thing: {runs: [], first: 0, seen: 1, tape: 10}, frame: [0, 0], x: 0, y: 0, across: 0, down: 0, angle: 0}
@@ -34,7 +39,7 @@ Rectangle {
     }
     DeviceView {
         id: view
-        visible: root.lying === null
+        visible: root.lying === null && !root.whole
         anchors.centerIn: parent
         number: root.number; row: root.held ? root.row_ : -1; fill: .62; legend: 0; calm: root.calm
         mm: shape ? Math.min((root.width - 8) / shape.width, (root.height - 8) / shape.height) : 1

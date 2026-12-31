@@ -228,12 +228,13 @@ Drag the empty room to look around; the right button shifts the view. The page n
 
 ![The Profiles page: profiles with a strip of their colors.](images/screenshot-looks.jpg)
 
-**Yours** are the profiles on this computer, **Ready-made** are more to choose from, with a search and groups such as
+Each small picture shows your whole setup as that profile lights it. **Yours** are the profiles on this computer, **Ready-made** are more to choose from, with a search and groups such as
 Calm, Nature, Typing, Music, Pointer and Screen.
 
 For each you can change its effects in the Studio, mark it as a favorite, reorder it, set its tempo (25 to 400 %), copy it, reset or delete
-it, and save it to a `.json` file. **Load from a file** reads such a file, or a Razer `.ChromaEffects` export. **New, with one color** starts
-from scratch. A profile that was copied for a single device comes last, with the name of that device. The list at the top and its arrows leave it out, unless it is a favorite.
+it, and save it to a `.json` file. Above your profiles, **New, with one color** starts from scratch, and **Load from a file** reads such a
+file, or a Razer `.ChromaEffects` export. A profile that was copied for a single device comes last,
+with the name of that device. The list at the top and its arrows leave it out, unless it is a favorite.
 
 Some ready-made profiles are made for the whole place, and the panel at the right says **Uses all your lights**. They also take a light that is on its own. Nothing of that light is lost: it has its own profile
 back as soon as you choose another one.
@@ -284,7 +285,7 @@ On Linux the keys need an X11 session. On Wayland give a shortcut of your deskto
 
 ### Profiles of other programs
 
-**Refresh vendor profiles** brings in the lighting profiles that other programs keep on this computer, and keeps the layers you have edited.
+**Bring in those of other programs**, above your profiles, reads the lighting profiles that they keep on this computer, and keeps the layers you have edited.
 `--import-vendors` and `--import-chroma PATH` do the same from the [command line](COMMAND_LINE.md).
 
 | Source | What becomes a profile |

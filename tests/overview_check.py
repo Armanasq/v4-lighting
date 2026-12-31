@@ -33,6 +33,12 @@ Pass criteria, written before each page was rebuilt, at 1440 x 900 and 820 x 520
             - contrast and apart as above; kept: see ADDING
             - each light that was added is shown as it is lit now (before: only its name). "Search now" is in sight and starts the search with 1 click; a kind by its address is 1
               (before: 2, through a list)
+  profiles  the user's own and the ready-made ones:
+            - contrast and apart as above; kept: see PROFILES
+            - each small picture shows every device of the setup (before: one of them), and at least 4 of them are whole at 820 x 520 and 11 at 1440 x 900
+            - own colors: with Ice Blue in the picture and other lights on, no pixel of its picture is of another hue than Ice Blue: the light of now does not shine into it
+            - an answer, such as that a name is taken, stands less than 120 pixels below the field with the name (before: at the end of the panel) and moves no button
+            - a tick of the window with all small pictures in view takes at most twice what it does on Gear, plus the time that the previews may take
   quiet     Qt and QML report nothing during all of this
 """
 import sys
@@ -350,6 +356,11 @@ ROOM = ("# cm | # devices lit | # of # nodes have a light | # × # × # = # node
 ADDING = ("# devices lit | Add it | Address | All gear | All profiles | Anything can be behind such a port | Brightness of all lights | Cancel | Desk | Gear | "
           "Kind of light | Network and Bluetooth | Next profile | Previous profile | Profile Synced Rainbow | Remove ELK-BLEDOM | Remove SP#E | Room | Search now "
           "| Settings | Show ELK-BLEDOM | Show SP#E | Strip on a serial port | Turn the lights off | Undo")
+PROFILES = ("# devices lit | All | All profiles | Brightness of all lights | Calm | Change its effects | Classic | Copy it | Delete it | Desk | Ember | Favorite | "
+            "Focus | Games | Gaming | Gear | Ice Blue | Keys that bring the profile | Later in the list | Load from a file | Music | Music Spectrum | Name of the "
+            "profile | Nature | New | Next profile | Per-Key Aurora | Pointer | Previous profile | Profile Synced Rainbow | Ready-made | Bring in those of other "
+            "programs | Retro | Room | Save it to a file | Scenes | Screen | Search for a profile | Seasonal | Settings | Signal that brings the profile | "
+            "Simulated | Synced Rainbow | Tempo of all its effects | Traveling Wave | Turn the lights off | Typing | Undo | Vivid | Water Drop | Yours")  # "Bring in ..." was "Refresh vendor profiles"
 
 
 def kept(states, before):
@@ -446,11 +457,66 @@ def adding():
     check("adding", wrong, "everything is there, the added lights as they are lit")
 
 
+def profiles_states():
+    show()
+    page.opened("screen")
+    bridge.show("Synced Rainbow")
+    go("profiles")
+    yield "profiles"
+    click(next(name for name, _ in controls() if name.startswith("Ready-made, ")))
+    spin(.6)
+    yield "profiles, ready-made"
+
+
+def profiles():
+    looked(profiles_states)
+    wrong = []
+    view.resize(*SIZES[0])
+    wrong += kept(profiles_states, PROFILES)
+    for size, least in zip(SIZES, (11, 4)):
+        view.resize(*size)
+        for state in profiles_states():
+            tiles = [item for _, item in controls() if item.metaObject().className().startswith("Tile") and whole(item)]
+            wrong += [] if len(tiles) >= (least if "ready" in state else min(least, len(chooses("P").property("mine")))) else [f"{len(tiles)} profiles in sight at {size[0]}, {state}"]
+            stages = [one for one in items(tiles[0]) if one.metaObject().className().startswith("Stage")]
+            wrong += [] if stages and len(stages[0].property("things").toVariant()) == len(shown) else [f"a small picture does not show all devices, {state}"]
+    view.resize(*SIZES[0])
+    next(profiles_states())
+    spin(1.5)
+    pixels, scale = page.picture()
+    part = named("Ice Blue")
+    part = part.mapRectToScene(QtCore.QRectF(4, 4, part.width() - 8, part.height() - 34))
+    seen_ = pixels[round(part.top() * scale):round(part.bottom() * scale), round(part.left() * scale):round(part.right() * scale)].reshape(-1, 3).astype(int)
+    lit = seen_[(seen_.max(1) > 70) & (seen_.max(1) - seen_.min(1) > 30)]
+    wrong += [] if len(lit) > 100 and (lit[:, 2] >= lit[:, 0] + 20).all() else [f"{(lit[:, 2] < lit[:, 0] + 20).sum()} of {len(lit)} lit pixels of Ice Blue are of another color"]
+    where = {name: seen(named(name)) for name in ("Change its effects", "Delete it")}
+    P = chooses("P")
+    P.rename("Ember")
+    spin(.3)
+    told = next((part for item, part in page.settled() if "already" in item.property("text")), None)
+    field = seen(next(item for name, item in controls() if name == "Name of the profile"))
+    wrong += [] if told is not None and 0 <= told.top() - field.bottom() < 120 and where == {name: seen(named(name)) for name in where} else [f"the answer stands at {told}, the field at {field}"]
+    bridge.quiet()
+    check("profiles", wrong, "all devices in each, in its own colors, and the answer beside the field")
+    from v4.window import bridge as of
+    took = {}
+    for where_ in ("gear", "profiles"):
+        go(where_)
+        spin(1)
+        spent = []
+        for _ in range(20):
+            start = page.time.perf_counter()
+            beat()
+            spent.append(page.time.perf_counter() - start)
+        took[where_] = sorted(spent)[10]
+    check("ticks", [] if took["profiles"] < 2 * took["gear"] + of.PREVIEWS + .01 else [f"{took}"], f"{took['gear'] * 1000:.1f} ms on Gear, {took['profiles'] * 1000:.1f} ms with all small pictures")
+
+
 if __name__ == "__main__":
     view.show()
     spin(20, lambda: bridge.lamps.known and STRIP in {d["id"] for d in bridge.devicesFound})
     bridge.show("Synced Rainbow")
-    for part in (gear, away, studio, desk, room, adding):
+    for part in (gear, away, studio, desk, room, adding, profiles):
         if not parts or part.__name__ in parts:
             print(part.__name__)
             part()

@@ -1582,8 +1582,6 @@ class Bridge(QObject):
             lying, stage = source[3]
             devices, places = [device for device, _ in lying.values()], {id: place for id, (_, place) in lying.items()}
             devices.sort(key=lambda d: d.id != self._main())
-            if kind in ("look", "sample"):  # the page with all of them shows them on one device
-                devices = [d for d in devices if d.id == self.face()]
             try:
                 known = self.previews[what] = source, Arranged(self, light.Preview(self.store.data, layers, devices, places, source[2], stage), devices)
             except (ValueError, native.EngineError) as error:
