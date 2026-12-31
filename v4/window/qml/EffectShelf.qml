@@ -31,7 +31,7 @@ Scroll {
         for (let at = 0; at < entries.length; at += columns) {   // the groups share the rows: one with a single effect would push the others out of sight
             const row = entries.slice(at, at + columns), begun = titles.length
             row.forEach((e, i) => { if (named && e.group !== (entries[at + i - 1] || {}).group) titles.push({text: e.group, x: i * step, y: y}) })
-            if (!at && !(titles.length && titles[titles.length - 1].x < clear - 100)) { y = 32; titles.forEach(t => t.y = y) }
+            if (!at && !(titles.length && titles[titles.length - 1].x + words.advanceWidth(titles[titles.length - 1].text) + 12 < clear)) { y = 32; titles.forEach(t => t.y = y) }
             for (let i = begun; i < titles.length; i++) titles[i].room = (i + 1 < titles.length ? titles[i + 1].x : at || y ? width : clear) - titles[i].x - 10
             if (titles.length > begun) y += 26
             row.forEach((e, i) => spots.push({x: i * step, y: y}))
@@ -66,6 +66,7 @@ Scroll {
         tiles.itemAt(to).forceActiveFocus(Qt.TabFocusReason)
     }
     contentHeight: Math.max(laid.height, 70)
+    FontMetrics { id: words; font.family: family; font.pixelSize: 14; font.weight: Font.Medium }   // as Txt has them
     Search { id: search; z: 1; x: root.width - width - 10; width: 170; height: 22; size: 13; say: "Search for an effect" }
     Txt { visible: !root.entries.length; y: 40; width: root.width - 10; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: "No effect has these words"; Accessible.role: Accessible.StaticText; Accessible.name: text }
     FocusScope {
