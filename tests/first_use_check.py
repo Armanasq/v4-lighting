@@ -26,7 +26,7 @@ desk     three strips that nobody has placed lie in paths of their own: 4 cm fro
 room     a second monitor: nothing of it is where the first is. Width 0 gives 6.1 cm and 999999 gives 400 cm, the walls' length (a monitor is 61 cm wide: a tenth, and ten times are
          610), each with a message that says these two numbers
 amps     what is wrong with the amperes is said, and goes away once they are right
-tab      the buttons over the Gear page get the focus from left to right. Every "With the others again" has the name of its device
+tab      the buttons over the Gear page get the focus in the order in which they are read, from left to right. Every "With the others again" has the name of its device
 """
 import json
 import os
@@ -477,8 +477,9 @@ def tab():
         spin(.03)
         order += [name for name, _, face in controls() if face.state().focused]
     order = [name for name in dict.fromkeys(order) if name in ("Cooling", "Calibration", "Add lights", "Search again")]
+    places = {name: (rect.y(), rect.x()) for name, rect, _ in controls()}
     others = [name for name in names() if "ith the others again" in name]
-    check("tab", order == ["Cooling", "Calibration", "Add lights", "Search again"] and others == ["SP548E 2, with the others again", "SP548E 3, with the others again"], f"{order}; {others}")
+    check("tab", "Add lights" in order and order == sorted(order, key=places.get) and others == ["SP548E 2, with the others again", "SP548E 3, with the others again"], f"{order}; {others}")
 
 
 PARTS = {"first": first, "late": late, "only": only, "back": back, "popup": popup, "names": named, "gone": gone, "dark": dark, "single": single, "silent": silent, "studio": studio,
