@@ -32,7 +32,12 @@ Scroll {
             const row = entries.slice(at, at + columns), begun = titles.length
             row.forEach((e, i) => { if (named && e.group !== (entries[at + i - 1] || {}).group) titles.push({text: e.group, x: i * step, y: y}) })
             if (!at && !(titles.length && titles[titles.length - 1].x + words.advanceWidth(titles[titles.length - 1].text) + 12 < clear)) { y = 32; titles.forEach(t => t.y = y) }
-            for (let i = begun; i < titles.length; i++) titles[i].room = (i + 1 < titles.length ? titles[i + 1].x : at || y ? width : clear) - titles[i].x - 10
+            for (let i = titles.length - 1, end = at || y ? width : clear; i >= begun; i--) {   // one that is longer than its place begins further to the left
+                const t = titles[i]
+                t.x = Math.max(0, Math.min(t.x, end - 12 - Math.ceil(words.advanceWidth(t.text))))
+                t.room = end - t.x - 10
+                end = t.x
+            }
             if (titles.length > begun) y += 26
             row.forEach((e, i) => spots.push({x: i * step, y: y}))
             y += tall + 8
