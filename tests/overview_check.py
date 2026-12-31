@@ -29,6 +29,10 @@ Pass criteria, written before each page was rebuilt, at 1440 x 900 and 820 x 520
   room      with nothing chosen, a thing chosen, a strip chosen, and its other parts:
             - contrast and apart as above; kept: see ROOM
             - large: at 1440 x 900 everything that can be put into it is in sight, sorted into lights, furniture and walls
+  adding    the page as it opens, with a kind chosen that is entered by its address, and while it searches:
+            - contrast and apart as above; kept: see ADDING
+            - each light that was added is shown as it is lit now (before: only its name). "Search now" is in sight and starts the search with 1 click; a kind by its address is 1
+              (before: 2, through a list)
   quiet     Qt and QML report nothing during all of this
 """
 import sys
@@ -36,6 +40,8 @@ import sys
 import device_page_check as page
 from device_page_check import K, Y, bridge, check, click, complaints, controls, crossing, items, named, plain, press, qt, seen, shot, shown, spin, view  # noqa: F401
 from PySide6 import QtCore
+
+from v4.devices.network import manage  # noqa: E402
 
 parts, STRIP, SIZES = page.parts, page.STRIP, page.SIZES
 shown[-1] = page.light.place({"id": page.ONE, "family": "elk", "name": "Shelf lamp", "count": 1, "length": 60})  # as large as the app takes a lamp
@@ -341,6 +347,9 @@ ROOM = ("# cm | # devices lit | # of # nodes have a light | # × # × # = # node
         "Thickness of the back in cm | This mesh | To see and measure the room | To the right in cm | Together | Together shows | Together shows in | Top | "
         "Toward you in cm | Turn direction | Turn left by # degrees | Turn right by # degrees | Turn the lights off | Turned in degrees | Undo | Width of it in "
         "cm | Width of the arms in cm | Width of the room in cm | Work light in this picture | cm | inch | mm | the front | the right side")
+ADDING = ("# devices lit | Add it | Address | All gear | All profiles | Anything can be behind such a port | Brightness of all lights | Cancel | Desk | Gear | "
+          "Kind of light | Network and Bluetooth | Next profile | Previous profile | Profile Synced Rainbow | Remove ELK-BLEDOM | Remove SP#E | Room | Search now "
+          "| Settings | Show ELK-BLEDOM | Show SP#E | Strip on a serial port | Turn the lights off | Undo")
 
 
 def kept(states, before):
@@ -399,11 +408,49 @@ def room():
     check("room", wrong, "large, everything is there")
 
 
+def adding_states():
+    A = chooses("A")
+    page.told["families"] = {**manage.lights()["families"], **page.told["families"]}  # those that the app has
+    bridge.lamps.families = page.told["families"]
+    show()
+    page.opened("desk")
+    go("adding")
+    A.fillNothing()
+    spin(.3)
+    yield "adding"
+    A.fill("wled", "", 0)
+    spin(.3)
+    yield "adding, by its address"
+    A.fillNothing()
+    if A.property("canSerial"):
+        A.open("serial")
+        spin(.3)
+        yield "adding, serial"
+        A.open("network")
+
+
+def adding():
+    looked(adding_states)
+    view.resize(*SIZES[0])
+    wrong = kept(adding_states, ADDING)
+    for size in SIZES:
+        view.resize(*size)
+        next(adding_states())
+        lit = [item.property("number") for item in items() if item.metaObject().className().startswith("Portrait") and item.width() > 0]
+        wrong += [] if sorted(lit) == sorted(d["number"] for d in bridge.devicesFound if d["id"] in (STRIP, page.ONE)) else [f"the pictures are of {lit} at {size[0]}"]
+        wrong += [] if whole(named("Search now")) else [f"Search now is out of sight at {size[0]}"]
+        click("WLED")
+        wrong += [] if any(name == "Cancel" for name, _ in controls()) else ["one click on a kind does not open it"]
+        chooses("A").fillNothing()
+        spin(.3)
+    check("adding", wrong, "everything is there, the added lights as they are lit")
+
+
 if __name__ == "__main__":
     view.show()
     spin(20, lambda: bridge.lamps.known and STRIP in {d["id"] for d in bridge.devicesFound})
     bridge.show("Synced Rainbow")
-    for part in (gear, away, studio, desk, room):
+    for part in (gear, away, studio, desk, room, adding):
         if not parts or part.__name__ in parts:
             print(part.__name__)
             part()

@@ -1188,7 +1188,6 @@ def network():
     check("add", hint and sent == {"do": "add", "setup": True, "family": "wled", "address": "10.0.0.7", "port": 80} and "Add Shelf" not in rows and "Add SP548E" in rows, f"{sent}, still to add {rows}")
 
     def kind(name):
-        w.click("Kind of light: Choose the kind")
         w.click(name)
     kind("Philips Hue bridge")
     button = heard("Press the round button")
@@ -5087,7 +5086,6 @@ def sizes(page=""):
             else:
                 w.click("Cancel")
             for name in ("Philips Hue bridge", "Home Assistant", "Pixel controller"):
-                w.click("Kind of light: Choose the kind")
                 w.click(name)
                 if name == "Philips Hue bridge":
                     w.write("Address", "10.0.0.9")

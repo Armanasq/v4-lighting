@@ -106,7 +106,7 @@ which are stuck. You can light all keys red, green, blue or white to find a dead
 **Gear → Add lights** shows what is connected but not lit, and who could light it. **Try it** asks you afterwards whether you saw the colors.
 
 - **Network and Bluetooth**: **Search now** looks on your own network and over Bluetooth, and nothing goes to the internet. A light can also
-  be added by its address, or with a token where it wants one, and strips can be driven by DDP, E1.31 or Art-Net. Close any phone app that
+  be added by its address: choose its kind under **Add by its address**. Some want a token, and strips can be driven by DDP, E1.31 or Art-Net. Close any phone app that
   holds a Bluetooth strip. The first strip shows the profile of the desk, as your other devices do. A second one starts with a profile of its own, so that each can be
   set by itself; **With the others again** on its card ends that. A light that you removed there can be put back with **Put it back**, until you leave the page.
 - **Serial port** (Linux): strips on an Adalight, AWA, Skydimo or BlinkyTape controller. You say the speed and the number of lights. Only

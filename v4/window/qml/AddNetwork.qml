@@ -6,6 +6,7 @@ Scroll {
     property bool wide
     readonly property var net: A.net
     readonly property var form: net.form
+    readonly property var gear: D.devicesFound     // held: each question for it is answered anew
     readonly property bool open: !!form.family
     readonly property real half: wide ? (width - 10 - 16) / 2 : width - 10
     function needs(what) { return open && form.needs.indexOf(what) >= 0 }
@@ -23,10 +24,16 @@ Scroll {
             Column {
                 id: search
                 x: 18; y: 14; width: parent.width - 36; spacing: 8
-                Item { width: parent.width; height: 36
-                    Txt { height: 36; size: 17; strong: true; text: "Search" }
-                    Btn { id: seek; anchors.right: parent.right; primary: !root.net.searched; sign: "search"; enabled: !root.net.busy; text: root.net.busy === "search" ? "Searching" : "Search now"; onClicked: A.search() } }
-                Txt { width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: "Asks the local network and listens on Bluetooth for some seconds. Nothing goes to the internet." }
+                Item { width: parent.width; height: Math.max(64, what.height)
+                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 56; height: 56; radius: 28; color: "#1fffdf9e"; border.width: 1; border.color: "#66ffdf9e"
+                        Rectangle { anchors.centerIn: parent; width: 56; height: 56; radius: width / 2; color: "transparent"; border.width: 2; border.color: T.lamp; opacity: 0
+                            SequentialAnimation on width { running: root.net.busy === "search" && root.visible; loops: Animation.Infinite; alwaysRunToEnd: true; NumberAnimation { from: 40; to: 84; duration: 1200 } }
+                            SequentialAnimation on opacity { running: root.net.busy === "search" && root.visible; loops: Animation.Infinite; alwaysRunToEnd: true; NumberAnimation { from: .8; to: 0; duration: 1200 } } }
+                        Icon { anchors.centerIn: parent; name: "search"; size: 24; ink: T.lamp } }
+                    Column { id: what; x: 76; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - seek.width - 16; spacing: 2
+                        Txt { width: parent.width; wrapMode: Text.WordWrap; size: 19; strong: true; text: "Look for lights near you"; Accessible.role: Accessible.Heading; Accessible.name: text }
+                        Txt { width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: "In your network and over Bluetooth, for some seconds. Nothing goes to the internet." } }
+                    Btn { id: seek; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; height: 44; primary: !root.net.searched; sign: "search"; enabled: !root.net.busy; text: root.net.busy === "search" ? "Searching" : "Search now"; onClicked: A.search() } }
                 Txt { visible: root.net.problem !== ""; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.warn; text: root.net.problem; Accessible.role: Accessible.StaticText; Accessible.name: text }
                 Txt { visible: root.net.searched && !root.net.found.length; width: parent.width; wrapMode: Text.WordWrap; size: 14; text: "Nothing was found. Is it switched on and in the same network? You can also enter its address." }
                 Repeater { model: root.net.found
@@ -48,10 +55,16 @@ Scroll {
                     Txt { height: 36; width: parent.width - back.width - 12; size: 14; color: T.muted; text: root.net.removed + " is removed"; Accessible.role: Accessible.StaticText; Accessible.name: text }
                     Btn { id: back; anchors.right: parent.right; sign: "undo-2"; text: "Put it back"; hint: root.net.removed + " comes back as it was, with its length and its supply"; enabled: !root.net.busy; onClicked: A.putBack() } }
                 Repeater { model: root.net.added.length
-                    Item { id: lamp; required property int index; property var one: root.net.added[index] || one; property bool sure: false; width: added.width; height: 44
-                        Txt { width: parent.width - acts.width - 12; height: 24; strong: true; text: lamp.one.name }
-                        Txt { y: 22; width: parent.width - acts.width - 12; height: 20; size: 13; color: T.muted; text: lamp.one.kind }
-                        Row { id: acts; anchors.right: parent.right; y: 4; spacing: 8
+                    Item { id: lamp; required property int index; property var one: root.net.added[index] || one; property bool sure: false; width: added.width; height: Math.max(62, called.height + 12)
+                        readonly property var lit: root.gear.find(d => d.id === one.id && d.number >= 0) || null
+                        Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 86; height: 56; radius: 8; color: "#07080a"; border.width: 1; border.color: "#24ffffff"; clip: true     // as it is lit now
+                            Loader { active: lamp.lit !== null; anchors.fill: parent; sourceComponent: Portrait { number: lamp.lit ? lamp.lit.number : 0; aside: 9; most: .5; glow: lamp.lit && !lamp.lit.away ? .5 : 0
+                                lying: { const now = Y.now, how = lamp.lit && lamp.lit.kind === "Strip" ? Y.lying(lamp.one.id) : {}; return how.thing ? how : null } } }
+                            Icon { visible: !lamp.lit; anchors.centerIn: parent; name: "lightbulb"; size: 22; ink: T.muted } }
+                        Column { id: called; x: 100; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - acts.width - 12
+                            Txt { width: parent.width; wrapMode: Text.Wrap; strong: true; text: lamp.one.name }
+                            Txt { width: parent.width; wrapMode: Text.WordWrap; size: 13; color: T.muted; text: lamp.one.kind } }
+                        Row { id: acts; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 8
                             Btn { visible: !lamp.sure && lamp.one.strip; text: "Set up"; Accessible.name: "Set up " + lamp.one.name; hint: "Its length, LEDs, supply and place"; enabled: !root.net.busy; onClicked: A.change(lamp.one.id) }
                             Btn { visible: !lamp.sure; text: "Show"; Accessible.name: "Show " + lamp.one.name; hint: "It shows red, green and blue"; enabled: !root.net.busy; onClicked: A.show(lamp.one.id) }
                             Btn { visible: !lamp.sure; sign: "trash-2"; hint: "Remove " + lamp.one.name; enabled: !root.net.busy; onClicked: lamp.sure = true }
@@ -70,7 +83,11 @@ Scroll {
                 id: enter
                 x: 18; y: 14; width: parent.width - 36; spacing: 8
                 Txt { height: 26; size: 17; strong: true; text: root.open ? "Add " + root.form.name : "Add by its address" }
-                Choice { visible: !root.open || root.form.address === "" && root.needs("address"); width: parent.width; say: "Kind of light"; options: root.net.families.map(f => f.name); value: root.open ? root.form.name : "Choose the kind"
+                Txt { visible: !root.open; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: "For a light that the search does not find. Which kind is it?" }
+                Flow { visible: !root.open; width: parent.width; spacing: 6
+                    Repeater { model: root.net.families.length
+                        Btn { required property int index; readonly property var kind: root.net.families[index] || {name: "", id: ""}; height: 32; size: 14; text: kind.name; hint: "Add one of this kind by its address"; tip: false; onClicked: A.fill(kind.id, "", 0) } } }
+                Choice { visible: root.open && root.form.address === "" && root.needs("address"); width: parent.width; say: "Kind of light"; options: root.net.families.map(f => f.name); value: root.open ? root.form.name : "Choose the kind"
                     onPicked: name => A.fill(root.net.families.find(f => f.name === name).id, "", 0) }
                 Txt { visible: root.open; width: parent.width; wrapMode: Text.WordWrap; size: 14; text: root.open ? root.form.hint : "" }
                 Txt { visible: root.open && root.form.warning !== ""; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.warn; text: root.open ? root.form.warning : "" }

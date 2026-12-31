@@ -109,6 +109,7 @@ Its distance is typed, chosen from four usual ones, or follows from the number o
 
 ## Adding lights
 
+- One raised button, Search now. What was added is shown as it is lit, which is the proof that it works. The kinds that are added by their address are all in sight, and a form opens only for the chosen one.
 - Looking at a device sends it nothing. A driver that nobody has tried on a real device starts only with the switch "Try it", which says so first,
   together with what the user has to know about this kind of device, "warn" in its family. "danger" there is for developers and is not shown. "Switch on" and "Try it" on a card only lead to that page.
 - After some seconds the window asks if the colors can be seen. "No" switches it off again. "Yes" is kept on this computer only, and does not

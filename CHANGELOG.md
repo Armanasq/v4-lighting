@@ -110,6 +110,7 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 - Desk: the list shows each device as it is lit now, above what belongs to the mesh and the regions. The brightness of what you chose is always in sight, directly below its switch. Before,
   a long form for the place of a strip pushed it out of the window.
 - Room: what can be added is in three groups of small pictures, for lights, furniture and what is in the walls. The size of the room is one line at the right.
+- Add lights: the search for lights near you comes first, with one button. Lights that you added show how they are lit now, and the kinds that are added by their address are all in sight.
 - What you set once for a keyboard, mouse or mat is together in "Device settings", apart from its light. The seldom used settings of an
   effect are behind "More settings".
 - Cooling names what is measured in plain words, such as Processor, Graphics card and Drive, with the most important first, in two columns.
