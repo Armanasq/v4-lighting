@@ -4,7 +4,7 @@ Item {
     id: root
     readonly property var found: D.devicesFound     // held: each question for it is answered anew
     readonly property var lit: found.filter(d => d.lit)
-    readonly property var waiting: found.filter(d => !d.lit)
+    readonly property var waiting: [...found.filter(d => !d.lit && d.trying), ...found.filter(d => !d.lit && !d.trying)]     // what was just switched on and stays dark is looked for first
     property string pointed                          // the device under the mouse, in the picture or in the list
     Item {   // what the app can fix by itself
         id: help

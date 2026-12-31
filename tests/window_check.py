@@ -1488,6 +1488,7 @@ def keys():
     w.click("All")
     w.click("Profile " + w.bridge.current)
     w.click("Ice Blue")
+    w.focus("Cycle")  # what is made for keys stands above it, so it may be out of sight
     w.click("Cycle", last=True)
     turns = {}
     for name, across in (("slow", .3), ("fast", .9)):
@@ -1657,6 +1658,7 @@ def alone():
         w.spin(.3)
         w.click(option, last=True, seconds=.3)
     w.click("Open BlackWidow V4", seconds=.6)
+    w.click("Device settings")
     before, first, keep = ran(), heard("may store each change for good") and heard("What it holds now is not known"), heard("Keep in the device")
     choose("Light without this app", "Rainbow wave")
     choose("Way of this light", "To the left")
@@ -1686,7 +1688,7 @@ def alone():
         wrong.extend(f"{size[0]}: {item.property('text')!r}" for item in texts(w.view.contentItem()) if item.property("truncated"))
     w.view.resize(1440, 900)
     w.click("All gear", seconds=.6)
-    w.click("Open Goliathus Extended Chroma", seconds=.6)
+    w.click("Open Goliathus Extended Chroma", seconds=.6), w.click("Device settings")
     w.reach(next(text for text, *_ in w.controls() if text and text.startswith("Light without this app: ")))
     w.key("Return")
     w.spin(.3)
