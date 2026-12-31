@@ -98,6 +98,7 @@ class Room(QObject):
         self.devices = [d for d in self.bridge.there if d.id in self.bridge.devices]
         if self.chosen not in {t["id"] for t in self.now["things"]}:
             self.chosen = ""
+            self.held, self.wish, self.lines = None, None, []  # it went out of the user's hand
         self.light.arrange(self._drawn(), self.devices)
         self._shape()
         at = room.world(self.now)
@@ -383,7 +384,7 @@ class Room(QObject):
 
     @Slot()
     def remove(self):
-        if self.chosen:
+        if self.chosen and not self.held:
             name = self._name()
             self._change(f"Remove {name}", lambda now, _: room.remove(now, self.chosen))
 
@@ -401,7 +402,7 @@ class Room(QObject):
             if on and room.below(now, one["id"], x + a, y + b)[0] != on:
                 a = b = 0.
             room.put(now, one["id"], x + a, y + b, z, angle, on)
-        if self.chosen and self._change(f"Copy {self._name()}", change):
+        if self.chosen and not self.held and self._change(f"Copy {self._name()}", change):
             self.select(found[0])
 
     # Dragging: grab() what is under the mouse, drag() with every movement, drop() or cancel()
@@ -451,6 +452,9 @@ class Room(QObject):
 
     @Slot()
     def drop(self):
+        if not self.held:  # Escape has let go of it before the mouse, or the page is left and nobody may be told any more
+            self.wish = None
+            return
         self._carry()
         self.held, self.wish, self.lines = None, None, []
         self.guided.emit()
@@ -632,12 +636,12 @@ class Room(QObject):
 
     @Slot(float, float, float)
     def nudge(self, dx, dy, dz):
-        if self.chosen:
+        if self.chosen and not self.held:
             self._shift(dx, dy, dz, f"Move {self._name()}", self._again("move"))
 
     @Slot(float)
     def turn(self, by):
-        if self.chosen:
+        if self.chosen and not self.held:
             self._put_turned(room.world(self.now)[self.chosen][3] + by, self._again("turn") if abs(by) < 90 else None)
 
     @Slot(str, str)

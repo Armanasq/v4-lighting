@@ -7,6 +7,7 @@ Item {
     property real s: 1
     property rect bounds                     // where the name must stay
     property bool pulling: false
+    Component.onDestruction: if (pulling) K.drop()   // another page came by a key while the mouse held something
     readonly property var list: Y.now.list || []
     readonly property var spots: {           // the segments themselves, spot -1, and their corners
         const found = []

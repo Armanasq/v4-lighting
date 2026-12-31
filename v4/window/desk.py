@@ -82,6 +82,8 @@ class Desk(QObject):
         self.now, placed = copy.deepcopy(saved), {e["id"] for e in saved["devices"]}
         desk.fill(self.now, list(self.known.values()))
         self.chosen = [id for id in self.chosen if id in self.known]
+        if self.held and not self.start.keys() <= self.known.keys():  # it was unplugged in the user's hand
+            self.held, self.wish, self.lines = False, None, []
         shown = self.bridge._shown(on=True)
         self.all = [self._thing(level, e, e["id"] in placed, shown[e["id"]]) for level, e in enumerate(self.now["devices"]) if e["id"] in self.known]
         self.all.sort(key=lambda thing: thing["number"])
@@ -497,6 +499,8 @@ class Desk(QObject):
 
     @Slot(float, float)
     def nudge(self, dx, dy):
+        if self.held:  # by the mouse
+            return
         if len(self.chosen) == 1 and self.one["ends"].get("edge"):  # it stays there
             self.slideTip("start", dx, dy)
         elif self.chosen:
@@ -504,7 +508,7 @@ class Desk(QObject):
 
     @Slot(float)
     def turn(self, by):
-        if not self.chosen:
+        if not self.chosen or self.held:
             return
         grip = self._again("turn") if abs(by) < 90 else None
         # Presses in quick succession count from where they began, as a drag does: what a wall pushed away comes back
@@ -662,6 +666,8 @@ class Desk(QObject):
     @Slot(str, float, float)
     def slideTip(self, key, dx, dy):
         """Move an end this way, as far as its edge allows."""
+        if self.held:
+            return
         tip = self.one["ends"][key]
         self._strip(key.capitalize(), lambda now, device, e: (desk.set_start if key == "start" else desk.set_end)(now, device, e, (tip["x"] + dx, tip["y"] + dy)), self._again(key))
 

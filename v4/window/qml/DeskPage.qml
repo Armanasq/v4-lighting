@@ -83,6 +83,7 @@ Item {
         id: view
         anchors.fill: parent; focus: true
         Keys.onPressed: e => {
+            if (root.pulling) { e.accepted = true; return }   // the mouse has hold of something
             const far = e.modifiers & Qt.ShiftModifier ? 10 : 1, way = {[Qt.Key_Left]: [-1, 0], [Qt.Key_Right]: [1, 0], [Qt.Key_Up]: [0, -1], [Qt.Key_Down]: [0, 1]}[e.key]
             if (e.modifiers & Qt.ControlModifier) { if (e.key !== Qt.Key_A) return; const all = K.things; K.select(all.map(t => t.id), "only"); e.accepted = true; return }
             if (root.held && K.ids.indexOf(root.held) < 0 && (way || "[]Rr".indexOf(e.text) >= 0 && e.text)) K.select([root.held], "only")

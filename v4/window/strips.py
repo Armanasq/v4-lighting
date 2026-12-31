@@ -465,7 +465,7 @@ class Strips(QObject):
     @Slot()
     def removePoint(self):
         row, spot = self.row, self.spot
-        if spot >= 0 and len(self.shown["one"]["points"]) > 2:
+        if not self.table.held and spot >= 0 and len(self.shown["one"]["points"]) > 2:
             self.spot = -1
             self._parts("Corner", lambda parts, now, device: parts[row]["points"].pop(spot))
 
@@ -540,6 +540,8 @@ class Strips(QObject):
     @Slot(int, int, float, float)
     def nudge(self, row, spot, dx, dy):
         """The same by keyboard, by so many mm."""
+        if self.table.held:
+            return
         self.choose(row, spot)
 
         def change(parts, now, device):

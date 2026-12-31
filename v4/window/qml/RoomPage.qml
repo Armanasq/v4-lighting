@@ -99,7 +99,7 @@ Item {
         Vector3dAnimation { target: root; property: "middle"; to: fly.middle; duration: 320; easing.type: Easing.InOutCubic }
     }
     Component.onCompleted: { R.enter(); look("free"); shown = true; stage.forceActiveFocus() }
-    Component.onDestruction: { R.leave(); if (L.place === "room") L.place = "" }   // the next page may be there already
+    Component.onDestruction: { R.drop(); R.leave(); if (L.place === "room") L.place = "" }   // the next page may be there already
     Connections { target: L; property bool was: false; function onChanged() { if (L.shown !== was) { was = L.shown; if (root.seenFrom && !N.on) root.look(root.seenFrom) } } }
     Binding { target: L; property: "place"; value: root.Window.visibility === Window.Hidden || root.Window.visibility === Window.Minimized ? "" : "room" }
 
@@ -192,6 +192,7 @@ Item {
             id: hand
             property string hit: ""
             property string what: ""     // move, orbit or pan, once the mouse has moved
+            property int by: 0           // the button that began it. Another one does nothing until it is up
             property point from
             property point last
             property vector3d grip
@@ -199,6 +200,8 @@ Item {
             cursorShape: root.preview && !what ? Qt.CrossCursor : what === "pan" || what === "orbit" ? Qt.ClosedHandCursor : root.pointed ? Qt.SizeAllCursor : Qt.OpenHandCursor
             function under(e) { const way = root.sight(e.x, e.y), h = R.at(root.eye.x, root.eye.y, root.eye.z, way.x, way.y, way.z, 12 * root.away / root.k); if (h.id) grip = Qt.vector3d(h.point[0], h.point[1], h.point[2]); return h.id }
             onPressed: e => {
+                if (by) return
+                by = e.button
                 stage.forceActiveFocus(Qt.MouseFocusReason)
                 from = last = Qt.point(e.x, e.y); what = ""
                 hit = e.button === Qt.LeftButton && root.layout ? under(e) : ""
@@ -207,21 +210,23 @@ Item {
             onPositionChanged: e => {
                 if (!pressed) { root.pointed = root.layout ? under(e) : ""; return }
                 if (!what && Math.hypot(e.x - from.x, e.y - from.y) > 4) {
-                    what = hit ? "move" : pressedButtons & Qt.LeftButton ? "orbit" : "pan"
+                    what = hit ? "move" : by === Qt.LeftButton ? "orbit" : "pan"
                     if (hit) R.grab(hit, grip.x, grip.y, grip.z)
                 }
-                if (what === "move") root.drag(e.x, e.y)
+                if (what === "move") root.drag(e.x, e.y, e.modifiers & Qt.AltModifier)
                 else if (what === "orbit") root.orbit(e.x - last.x, e.y - last.y)
                 else if (what === "pan") root.pan(e.x - last.x, e.y - last.y)
                 last = Qt.point(e.x, e.y)
             }
             onReleased: e => {
+                if (e.button !== by) return
+                by = 0
                 if (what === "move") R.drop()
                 else if (!what && e.button === Qt.LeftButton && root.preview) { mark.at = Qt.point(e.x, e.y); ring.restart(); if (under(e)) N.press(grip.x, grip.y, grip.z); else { const way = root.sight(e.x, e.y); N.reach(root.eye.x, root.eye.y, root.eye.z, way.x, way.y, way.z) } }
                 else if (!what && e.button === Qt.LeftButton) { if (hit && R.press(hit, grip.x, grip.y)) { mark.at = Qt.point(e.x, e.y); ring.restart() } else { if (!hit) R.select(""); if (N.on) { const way = root.sight(e.x, e.y); hit ? N.press(grip.x, grip.y, grip.z) : N.reach(root.eye.x, root.eye.y, root.eye.z, way.x, way.y, way.z) } } }
                 what = ""
             }
-            onCanceled: { R.drop(); what = "" }
+            onCanceled: { R.drop(); what = ""; by = 0 }
             onDoubleClicked: e => { const t = R.things.find(t => t.id === hit); if (t && t.kind === "desk") window.go("desk") }
             onExited: root.pointed = ""
             onWheel: e => root.zoom(Math.pow(1.0015, e.angleDelta.y))
