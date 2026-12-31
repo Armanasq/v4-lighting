@@ -388,7 +388,7 @@ class Engine:
             more, way = around.get(device.id, ()), iter(path.ways if path else ())
             for led, where in lights:
                 zone = NODE if device.id == scene.NET else zones.get((led.row, led.column), 2 if zones and led.row == 0 else -5 if zones else 6 + numbers.get(device.id.removesuffix(scene.ONE), number))
-                ways += [next(way, -1.) for _ in (*where, *more)]  # below 0: on no way
+                ways += [next(way, -1.) for _ in (*where, *more)] if path else [-1.] * (len(where) + len(more))  # below 0: on no way
                 leds.append(_Led(number, led.row, led.column, zone, len(points) // 2, len(where), len(more)))
                 for point in (*where, *more):
                     points.extend(point[-2:])
