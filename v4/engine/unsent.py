@@ -38,18 +38,22 @@ class Show(made.Base):
 
     def arrange(self, stage):
         super().arrange(stage)
-        ring = stage.on(made.RING)
-        self.ring = ring if len(ring) else stage.on(made.DESK) if len(stage.on(made.DESK)) else np.arange(len(stage.spots))   # without a strip behind the monitor the keys are the ring
         x, y, z = stage.spots.T
-        up = z if len(ring) else -y
-        self.middle = (x[self.ring].min() + x[self.ring].max()) / 2 if len(self.ring) else 0.
-        self.side = 1 - ease(-60, 60, x - self.middle)        # 1 on the left, 0 on the right
-        across, high = x[self.ring] - self.middle, up[self.ring] - (up[self.ring].min() + up[self.ring].max()) / 2
-        self.along = np.arctan2(across, high) / (2 * math.pi) % 1   # 0 above the middle, then clockwise
-        if len(ring):                                         # by the way along the strip, so that the gap is everywhere as long
-            order = self.along.argsort()
-            way = np.r_[0, np.cumsum(np.hypot(np.diff(across[order]), np.diff(high[order])))]
-            self.along[order] = way / (way[-1] + way[-1] / max(1, len(way) - 1))
+        strip = stage.on(made.RING)
+        rings = [strip] if len(strip) else stage.boards() or [np.arange(len(x))]   # without a strip behind the monitor each keyboard is a ring
+        middle, self.along = np.full(len(x), (x[strip].min() + x[strip].max()) / 2 if len(strip) else 0.), np.zeros(len(x))
+        for ring in rings:
+            middle[ring] = middle[strip[0]] if len(strip) else (x[ring].min() + x[ring].max()) / 2
+            up = z[ring] if len(strip) else -y[ring]
+            across, high = x[ring] - middle[ring], up - (up.min() + up.max()) / 2
+            along = np.arctan2(across, high) / (2 * math.pi) % 1   # 0 above the middle, then clockwise
+            if len(strip):                                        # by the way along the strip, so that the gap is everywhere as long
+                order = along.argsort()
+                way = np.r_[0, np.cumsum(np.hypot(np.diff(across[order]), np.diff(high[order])))]
+                along[order] = way / (way[-1] + way[-1] / max(1, len(way) - 1))
+            self.along[ring] = along
+        self.ring = np.unique(np.concatenate(rings))
+        self.along, self.side = self.along[self.ring], 1 - ease(-60, 60, x - middle)   # side: 1 on the left, 0 on the right
 
     def ask(self, message):
         self.wanted = bool(message.get("begin"))

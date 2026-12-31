@@ -41,13 +41,14 @@ class Pattern:
         """Take in what music.c says at this moment."""
         gone = min(max(now - self.last, 0.), .25) if self.last is not None else 0.
         self.last, self.hits = now, []
-        self.silent = self.silent + gone if m.level < .01 else 0.
-        if m.tempo > 0:
+        steady = 30 <= m.tempo <= 400 and 0 <= m.beat <= 1 and 0 <= m.sure <= 1   # and no damaged number
+        self.silent = 0. if m.level >= .01 else self.silent + gone
+        if steady:
             if abs(self.tempo - m.tempo) > .08 * m.tempo:
                 self._forget()
             self.tempo = m.tempo
         self.beats += gone * self.tempo / 60
-        if m.tempo > 0:
+        if steady:
             off = (m.beat - self.beats + .5) % 1 - .5
             self.beats += off if abs(off) > .3 else off * min(1., 6 * gone)
         counts = {d: getattr(m, d + "s") for d in DRUMS}
@@ -67,7 +68,7 @@ class Pattern:
                     self.known[d][i] *= FORGETS
                 self.struck[d][(i + STEPS // 2) % STEPS] = False
         firm = [v for d in DRUMS[:2] for v in self.known[d] if v > .2]
-        self.trust = min(1., m.sure * 1.6) * (float(np.mean(firm)) if firm else 0.) if self.tempo else 0.
+        self.trust = min(1., m.sure * 1.6) * (float(np.mean(firm)) if firm else 0.) if self.tempo and steady else 0.
 
     def _forget(self):
         for d in DRUMS:

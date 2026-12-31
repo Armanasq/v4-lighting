@@ -46,12 +46,13 @@ sys.path[:0] = [str(ROOT), str(ROOT / "tests/support")]
 from made_music import Song  # noqa: E402
 from v4.core import scene  # noqa: E402
 from v4.core.scene import Device, Led, Place  # noqa: E402
-from v4.engine import native, samples  # noqa: E402
+from v4.engine import made, native, samples  # noqa: E402
 
 BAR = Device("bar", "Strip", "strip", 360, 8, 1, 24, tuple(Led(0, c, ((7.5 + 15 * c, 4),)) for c in range(24)))
 MOUSE = Device("mouse", "Mouse", "mouse", 72, 125, 1, 1, (Led(0, 0, ((36, 105),)),))
 DEVICES, PLACES = [scene.BLACKWIDOW_V4, scene.GOLIATHUS, BAR, MOUSE], {**scene.DESK, "bar": Place(-60, -210), "mouse": Place(250, -20)}
-PICTURES = [name for name, pattern in native.patterns().items() if pattern.reacts == "sound" and "gain" not in pattern.parameters]
+PICTURES = [name for name, pattern in native.patterns().items() if pattern.reacts == "sound" and "gain" not in pattern.parameters and name not in made.SHOWS]
+MADE = [name for name, pattern in native.patterns().items() if pattern.reacts == "sound" and name in made.SHOWS]  # those of engine/made.py have checks of their own: here only `hostile` and `preview`
 PROFILES = {s["name"]: s["look"] for s in samples.SAMPLES if s["look"].get("pattern") in PICTURES}
 LOOKS = {look["pattern"]: look for look in reversed(PROFILES.values())}  # the first one of each pattern
 PARTS_OF = (("quiet", 1), ("groove", 3), ("build", 1), ("loud", 2), ("silence", 1), ("groove", 2))
@@ -262,7 +263,7 @@ def gap():
 
 def hostile():
     values = [math.nan, math.inf, -math.inf, 1e300, -1e300, 5e-324, -1.]
-    for name in PICTURES:
+    for name in PICTURES + MADE:
         engine = native.Engine(DEVICES, PLACES)
 
         def spoil(music, turn=[0]):
@@ -278,7 +279,7 @@ def hostile():
         film(name, SONGS[0], 3, engine=engine, change=spoil)
         after = film(name, SONGS[0], 12, begin=10., engine=engine)[0]
         assert after.std(axis=0).max() > .05, f"{name}: stands still after bad values"
-    return f"{len(PICTURES)} patterns get over it"
+    return f"{len(PICTURES + MADE)} patterns get over it"
 
 
 def samples_():
@@ -291,13 +292,13 @@ def samples_():
 
 def preview():
     from v4.window import light
-    for name in PICTURES:
+    for name in PICTURES + MADE:
         shown = light.Preview({"groups": {}}, [{"pattern": name}], DEVICES[:2], scene.DESK)
         seen = np.array([shown.draw(i / 20) for i in range(100)], float)
         assert seen.std(axis=0).max() > .05 * max(1., seen.max()), f"{name} does not move"
         kicks = [light.test_music(i / 20).kicks for i in range(800)]
     assert set(np.diff(kicks)) == {0, 1}, "the drums of the preview jump"
-    return f"{len(PICTURES)} previews move"
+    return f"{len(PICTURES + MADE)} previews move"
 
 
 PARTS = {"drums": drums, "tied": tied, "flashes": flashes, "whole desk": whole_desk, "silence": silence, "no beat": no_beat, "dance": dance, "build": build, "keys": keys, "gap": gap, "hostile": hostile, "samples": samples_, "preview": preview}
