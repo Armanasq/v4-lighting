@@ -9,7 +9,9 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 
 - Kinds of ambient light, in a list of their own on the page Profiles: Cinema, Movie, Game, Competitive, Sport, Office, Ambient Focus, Coding at Night, Reading, Music and Picture, Party, Relax and
   Video Call. Each has a picture and a sentence. One click puts it on, and another one brings back the profile from before. Make one your own to change it and give it a name.
-- **Spatial Music**, in the list Ambient: each sound shines where you hear it, left or right, with the bass in front and high notes up the wall. Drums run over all devices as waves, on the beat where it is
+- **Living Score**: the music writes one piece of light for the whole place. Its tune climbs the wall behind the monitor note by note, bass and drums run round the desk, and the notes play over the keys. Another part
+  of the song brings another picture, and a chorus brings its own back. It is what **Spatial Music** shows now, and the first in both lists of music for a strip behind a monitor.
+- **Music in the Room**, which was Spatial Music at first: each sound shines where you hear it, left or right, with the bass in front and high notes up the wall. Drums run over all devices as waves, on the beat where it is
   steady. It has sliders for brightness, speed, and how much of the light each place gets. Not tried on real strips yet.
 - **Music behind the monitor**, five ready-made profiles laid out around a strip behind a screen: Sound Halo, Climbing Light, Orbit, Four Sides and Wheel of Harmony. From the lower side of the monitor the
   light runs on over the other strips. **Music on the whole desk** has the same five over the keyboard and all else too, and Music in the Room. Not tried on real strips yet.
@@ -197,6 +199,7 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 
 ### Fixed
 
+- Drums in the music around the monitor have the colors of the profile and are no longer pale. Sound Halo and Music in the Room look the same at 30 and at 60 pictures a second.
 - Light from the screen no longer goes out in dark scenes when *Brightness* is over 50 %: lights that were too dark for an LED were put out before they were made brighter. It also follows the picture closer,
   above all at a Speed of 100 %: by our measurements on three films the lights are off by about half as much as before, without the delay of the strip itself.
 - Center Out lit only a few lights of a strip around a monitor or a desk. Now each light is as bright as its tone is loud.

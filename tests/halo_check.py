@@ -245,7 +245,7 @@ def desk_():
         said.append(f"{sample['name']} {ring_:.2f} {strip_:.3f} {keys_:.3f}")
         if problems or ring_ < .05 or strip_ < .01 or (keys_ >= .01) != (sample["category"] == "Music on the whole desk"):
             wrong.append(sample["name"])
-    check("desk", not wrong and len(mine) == 11, f"not so: {wrong}; ring, strip, keyboard: {'; '.join(said)}")
+    check("desk", not wrong and len(mine) == 13, f"not so: {wrong}; ring, strip, keyboard: {'; '.join(said)}")
 
 
 def cost():

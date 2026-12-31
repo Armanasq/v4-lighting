@@ -4,7 +4,7 @@ import math
 
 DARKER = {"behind": "Darker: monitor", "desk": "Darker: desk", "gear": "Darker: keys", "room": "Darker: room"}
 
-HEARS = "spatial", "halo"    # effects of engine/made.py that follow the music
+HEARS = "spatial", "halo", "score"    # effects of engine/made.py that follow the music
 OWN = "screen", *HEARS      # those that have a brightness of their own, .5 as they are and 1 for all that the lights can give
 
 

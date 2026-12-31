@@ -41,8 +41,29 @@ Center Out, Bass Rings, Song Land and Spatial Music are nearly one color all rou
 A ring of 120 places is worked out whether there is a strip or not. All other lights show what the lower side in front of them showed a moment ago, by their distance: first the strips, then the desk.
 
 
+## Living Score: `engine/score.py`
+
+The user said, after all this, that the music is still shallow. So six patterns were played seven soundtracks and four songs for the first time, 30 s each, and drawn over time. What was wrong was plain to see: each kick was one
+pale bar over all lights, the strip and the keys copied the ring, nobody drew the tune, and quiet and loud parts looked alike, as `energy` is between .7 and 1 nearly always.
+
+`tests/score_check.py` has the criteria for made-up sounds. On real music, on the ring behind the monitor, for pieces that were not used while it was built (three soundtracks and the ends of three songs):
+
+| | develops: difference in OKLab of 4 s from the mean of the piece | hues at once | how alike ring, strip and keys are over time, the most alike two |
+| --- | --- | --- | --- |
+| the best of the six before | .059 (Sound Halo) | 3.9 (Sound Halo) | .50 (Orbit) |
+| Spatial Music as it was | .047 | 1.8 | .84 |
+| Living Score | .096 | 3.2 | .47 |
+
+A first verdict on five other pieces failed: 1.2 times the best, where 1.5 was asked for. The cause was that the notes moved one way for 28 s. Now that is 16 s, and the second verdict, on pieces never opened, is 1.6.
+
+**Parts of a song** (`Form`): in two made-up songs all 9 changes are heard, 4.2 s late, with nothing too much, and each part that comes back is known again. In four real songs what is found is nearer to the parts that
+librosa finds with the whole song at hand than as many at random in three, and in one it is not. So real parts are often missed. Networks do that better (SongFormer, arXiv 2510.02797) and want the whole song.
+
+**Learned light** was read about and left out: Skip-BART (arXiv 2506.01482, ICLR 2026) learned from lighting engineers and gives one color for all, ten times a second; SeqLight (arXiv 2605.03660) shares it among lamps.
+Neither knows places, notes or parts, which its authors name as what comes next.
+
 ## Not known
 
-- Nobody has seen it on real strips, or with real records. All sounds were made up.
+- Nobody has measured it on real strips. Real records were only played to Living Score and to the six before it, by calculation.
 - Strong strikes are at least .52 s apart, by the rule of at most three flashes a second. Over 115 beats a minute every second kick is a faint wave.
 - At more than the usual brightness the flash limiter may step in: then it is what keeps to three a second.

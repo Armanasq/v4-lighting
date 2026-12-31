@@ -310,7 +310,7 @@ Each of them uses all your lights, also one that is on its own.
 | **Coding at Night** | a little warm white, 2200 K | yes | dark | yes | dark |
 | **Reading** | all the light there is, warm white, 3000 K | yes | yes | less | yes |
 | **Music and Picture** | the colors of the screen, and rings with the bass of what plays | yes | yes | yes | yes |
-| **Spatial Music** | each sound shines where you hear it, and drums run over all devices as waves | yes | yes | yes | yes |
+| **Spatial Music** | the music writes one piece of light, and each place plays a part of its own in it | the tune | bass and drums | the notes | bass and drums |
 | **Party** | strong colors, and rings with the bass | yes | yes | yes | yes |
 | **Relax** | the colors of a sunset, once round in a minute | yes | less | less | less |
 | **Video Call** | bright neutral white from the lights in front of you | yes | dark | less | lamps in front |
@@ -322,7 +322,10 @@ Each of them uses all your lights, also one that is on its own.
 - **Make it your own** makes a copy, such as "My Movie", in the same list and opens it in the Studio. The ready-made one stays as it is. There the layers called *Darker* say how much less light a
   place gets: move their *Strength*. The name is changed at the right of the page Profiles.
 - **Show it with an app** opens **Settings → Apps**, where you can say that Game shows while a game is in front.
-- **Spatial Music** hears what the computer plays, left and right. Music in stereo says no more than that, so in front and high up is the pitch: bass at the front of the desk, high notes up the wall.
+- **Spatial Music** hears what the computer plays. Each note of the tune is born behind the monitor, the higher the higher up, and flows on while the next ones come. A kick bends that picture from below
+  instead of covering it, a snare opens on both sides, and bass and drums run round the desk. On the keyboard the same notes lie from left to right. When another part of the song begins, another picture runs
+  out over all lights, about 4 seconds later, as nobody can know it sooner. When a part comes back, its colors do too. That works best where the parts of a song really differ.
+- **Music in the Room**, in the list *Music on the whole desk*, is another one: there each sound shines where you hear it. Music in stereo says left and right, so in front and high up is the pitch.
   In the Studio you set how strong **Drums** and **Voices and tunes** are, how far apart **Left and right** are, and how fast the waves run. Songs with nearly the same sound on both sides stay in the middle.
 - For music on a strip behind a monitor there are two lists of ready-made profiles. **Music behind the monitor** plays round the screen and runs on over the other strips, and **Music on the whole
   desk** goes on over the keyboard, mouse and all else. Both have the sliders **Brightness** and **Speed**. In the Studio, **What it shows** changes the picture and **Plays on** where it goes.

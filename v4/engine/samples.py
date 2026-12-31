@@ -41,6 +41,15 @@ ROUND = [("Sound Halo", "The spectrum round your monitor: bass below, high notes
          ("Wheel of Harmony", "Each of the twelve notes has its place round your monitor, so every chord is a figure of its own.", (0xFF3CA0, 0xFFA000, 0x00C8A0, 0x1464FF, 0xA01EFF))]
 
 
+SCORE = "The music writes one piece of light: its tune climbs the wall, bass and drums run along the strips. Another part of the song brings another picture, and a chorus brings its own back."
+
+
+def _score(joins):
+    if joins == 1:
+        return _told(SCORE, {**_layered("Music behind the monitor", "Living Score", {"pattern": "sync", "colors": [0x0A0C14]}, {"pattern": "score", "joins": 1}), "whole_desk": True})
+    return _told(f"{SCORE} The keys play the notes.", {**_layered("Music on the whole desk", "Living Score, Whole Desk", {"pattern": "score", "joins": 2}), "whole_desk": True})
+
+
 def _round(scene, joins):
     name, about, colors = ROUND[scene]
     halo = {"pattern": "halo", "scene": scene, "joins": joins, "colors": list(colors)}
@@ -207,7 +216,7 @@ SAMPLES = [
               "Press a key and it strikes there."},
     {**_sample("Nature", "Behind the Clouds", "storm", kind=5, every=5, colors=[0x1E1464, 0x8C78FF, 0xFFF0E6], decay=1),
      "about": "Lightning that stays inside the clouds and lights them up from within. The clouds are drawn, not computed; the strokes come as far apart as measured in real storms."},
-    *(_round(scene, joins) for joins in (1, 2) for scene in range(len(ROUND))),
+    *(one for joins in (1, 2) for one in (_score(joins), *(_round(scene, joins) for scene in range(len(ROUND))))),
     _told("Each sound shines where you hear it, left or right, bass in front and high notes up the wall. Drums run over all devices as waves.",
           {**_sample("Music on the whole desk", "Music in the Room", "spatial"), "whole_desk": True}),
     # Pictures of music, see native/music.h

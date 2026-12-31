@@ -20,7 +20,7 @@ from . import made
 from .drummer import DRUMS, HEARD, LIFT, STEPS, Pattern, swells
 
 RANGES = 24                # of native/music.c, 30 Hz to 20 kHz, for each side
-KEEPS, EACH = .24, .012    # seconds of each range that are looked at, and from one look to the next
+KEEPS, EACH = 1 / 3, 1 / 60    # seconds of each range that are looked at, and from one look to the next, whatever the rate of the pictures is
 RANK = .25                 # held is what a range had for three quarters of them. The median lets twice as much of the drums through
 DEEP = 6.8                 # tens of decibels from 0 to 1 in v4e_music.left and .right
 FORGETS = 8.               # seconds in which the loudest of late falls to a third
@@ -83,7 +83,7 @@ class Show(made.Base):
         light, places = pictures.linear(self.palette), np.arange(96) * len(self.palette) / 96
         a, part = places.astype(int), (places % 1)[:, None]
         self.loop = light[a] * (1 - part) + light[(a + 1) % len(light)] * part     # the colors as a ring of 96
-        self.struck = {d: .7 * light[i * len(light) // 3] + .3 for i, d in enumerate(DRUMS)}
+        self.struck = {d: .88 * light[i * len(light) // 3] + .12 for i, d in enumerate(DRUMS)}     # with more white in it all drums look alike
         self.size, self.near = values["scale"] / 100, None
 
     def music(self, now):
@@ -92,9 +92,11 @@ class Show(made.Base):
     def _listen(self, now, passed):
         m, calm = self.fresh, self.values["smooth"]
         both = made.clip(np.nan_to_num(np.concatenate([np.frombuffer(m.left), np.frombuffer(m.right)])), 0, 1)
-        if now - self.looked >= EACH - .002:
-            self.kept, self.looked = np.roll(self.kept, -1, axis=0), now
-        before, self.kept[-1] = self.kept[-4], both
+        gone = min(round((now - self.looked) / EACH), len(self.kept))
+        if gone > 0:
+            self.kept, self.looked = np.roll(self.kept, -gone, axis=0), now
+        self.kept[-max(gone, 1):] = both
+        before = self.kept[-4]
         rank = int(len(self.kept) * RANK)
         steady = np.partition(self.kept, rank, axis=0)[rank]
         left, right = np.split(10 ** (DEEP * steady) - 1, 2)

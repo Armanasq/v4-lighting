@@ -2133,6 +2133,8 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
       COLORS(0xFF3CA0, 0xFFA000, 0x00C8A0, 0x1464FF, 0xA01EFF), {PART(LIGHT, .5), PART(HELD, 1), PART(STRUCK, .8), PART(SIDES, 1), PART(SMOOTH, .3), R(SPEED, 500, 8000, 3500), SCALE(40, 250, 100)}}, picture, ENDLESS},
     {{"halo", "Halo", "Music around the monitor, made for a strip behind it. From below it runs on over the other strips and the desk.", V4E_TO_SOUND, V4E_LOOP,
       COLORS(0xFF3CA0, 0xFFA000, 0x00C8A0, 0x1464FF, 0xA01EFF), {R(SCENE, 0, 4, 0), R(JOINS, 0, 2, 2), PART(LIGHT, .5), PART(STRUCK, .8), PART(SIDES, 1), PART(SMOOTH, .3), R(SPEED, 300, 8000, 1800)}}, picture, ENDLESS},
+    {{"score", "Living Score", "The music writes one piece of light: its tune on the wall, bass and drums along the strips, the notes over the keys. When a chorus comes back, its picture does too.", V4E_TO_SOUND, V4E_LOOP,
+      COLORS(0xFF2D87, 0xFF8C00, 0x00D28C, 0x1E6EFF, 0x9628FF), {R(JOINS, 0, 2, 2), PART(LIGHT, .5), PART(HELD, 1), PART(STRUCK, .8), PART(SIDES, 1), PART(SMOOTH, .3), R(SPEED, 300, 8000, 1800)}}, picture, ENDLESS},
     {{"unsent", "The Color Nobody Sent", "A piece of one minute that your eyes play themselves. Begin it with the button, and look at the dot.", 0, V4E_UNUSED,
       COLORS(0xD21EFF), {R(BALANCE, .5, 1.6, 1), SECONDS(1, 4, 1.3)}}, picture, ENDLESS},
     {{"screen", "Screen", "Your screen goes on over the lights: each shows what is on the edge next to it.", V4E_TO_SCREEN, V4E_UNUSED, COLORS(0xFFFFFF),

@@ -68,7 +68,7 @@ GROUPS = {
     "Simulated": ("swell", "chemical", "marbles"),
     "Scenes": ("car", "city", "street", "jungle"),
     "Self-playing games": ("blocks", "football", "hungry_snake", "wall", "rally"),
-    "Pictures of music": ("halo", "spatial", "flames", "fountain", "land", "face", "drums", "dancers", "boombox", "jaws", "grains", "piano", "sheet", "roll")}
+    "Pictures of music": ("score", "halo", "spatial", "flames", "fountain", "land", "face", "drums", "dancers", "boombox", "jaws", "grains", "piano", "sheet", "roll")}
 # What comes first where one light or strip is asked about, and what last: figures that need a field of keys. Nothing is left out
 APT = {"strip": (("Made for strips",), ("Scenes", "Self-playing games", "Pictures of music", "Made for keys")),
        "keys": (("Made for keys", "Colors", "Pictures of music"), ("Made for strips",))}

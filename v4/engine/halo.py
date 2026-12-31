@@ -143,25 +143,32 @@ class Show(spatial.Show):
         level = level * (1 - seam) + level[::-1] * seam
         return .9 * level[:, None] * self._around(turn + .6 * self.climb) + .5 * amount * kick[:, None] * self.struck["kick"]
 
+    def _lit(self, now):
+        light = (self._picture(now + self.lead) + spatial.IDLE * self.idle * self._around(self.climb)) * LIFT * self._gain()
+        return light / np.maximum(light.max(axis=1, keepdims=True), 1)
+
+    def _keep(self, light, steps):
+        if steps:
+            self.film = np.roll(self.film, -steps, axis=0)
+            self.film[-steps:] = light
+
     def colors(self, now, locked):
         passed, self.last = min(max(now - self.last, 0.), .25) if self.last is not None else 0., now
+        # What runs out is remembered in steps of 1 / 60 s, whatever the rate of the pictures is: at 30 a second also the one between two of them, from before this sound was heard
+        step = round(now * 60)
+        gone = min(max(step - self.at, 0), KEPT) if self.at is not None else KEPT
+        for back in range(min(gone, 3) - 1, 0, -1):
+            self._keep(self._lit(now - back / 60), 1)
         if self.fresh is not None:
             self._listen(now, passed)
             self._hear(now, passed)
-        light = self._picture(now + self.lead) + spatial.IDLE * self.idle * self._around(self.climb)
-        light = light * LIFT * self._gain()
-        light = light / np.maximum(light.max(axis=1, keepdims=True), 1)
+        light = self._lit(now)
+        self._keep(light, gone if gone > 3 else min(gone, 1))
+        self.at = step
         self._count(light @ spatial.BRIGHT, now)
         for d in DRUMS:
             self.heard[d] = [one for one in self.heard[d] if one[0] > now - 1.6]
         self.shares, self.full = {key: share for key, share in self.shares.items() if key[1] > now - 2}, {when for when in self.full if when > now - 2}
-        # Remember it in steps of 1 / 60 s, whatever the rate of the pictures is
-        step = int(now * 60)
-        gone = min(max(step - self.at, 0), KEPT) if self.at is not None else KEPT
-        if gone:
-            self.film = np.roll(self.film, -gone, axis=0)
-            self.film[-gone:] = light
-            self.at = step
         out, joins = self.out, int(self.values["joins"])
         late = np.maximum(self.far / self.values["speed"] + self.lead - out.early, 0) * 60
         a = np.minimum(late.astype(int), KEPT - 2)
