@@ -24,8 +24,10 @@ Somewhere Else
 still     hands at work for 10 minutes, then none: from 1.55 s after the last key every light has the same bytes for a minute. A key now and then, each 5 s: never one other byte. The same for 10 minutes of typing if nobody
           tells how long the hands rest
 slow      no area changes faster than .003 a second in OKLab at the usual speed, and at the fastest setting by less than .005. Both limits are our own choice, see elsewhere.py: no person was asked.
-          (New) counted on the wall, in the light of the LEDs, and a single step of an LED there is at most .033. It was .058. I first wrote .02, which one just
-          notices: that failed with .030, and needs every area at 5 % of the light or more, so that no place is dark. So the darkest areas can be seen to tick by who watches them while hands work
+          (New) counted on the wall, in the light of the LEDs, before it is cut into their steps
+steps     (new) no area jumps on the wall by more than .02, which one just notices, within .25 s of any moment: on all five ways, with and without the small light at their end or their start,
+          at the usual speed and the fastest. (.058 before.) And with its steps no area goes farther in 30 s than .003 a second and one step: .11 at the usual speed.
+          Night stays night: what got more light for that has at most 5 % of white
 arrive    after 15 minutes of work (within 5 %) it is the next place, to the byte; after five times that it is the first again
 apart     in no second do more than 60 % of the areas change by more than a third of the most
 caught    three looks up within 90 s: then 4 minutes of typing change nothing. In the next place there is one area more than usual that shines, and in the one after not
@@ -60,6 +62,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import types
 import wave
 from pathlib import Path
 
@@ -361,14 +364,13 @@ def still():
 
 
 def slow():
-    said, good, strips, jump = [], True, np.array(STAGE.kinds) == "strip", 0.
+    said, good, strips = [], True, np.array(STAGE.kinds) == "strip"
     lab = lambda colors: pictures.oklab(np.where(strips[:, None], pictures.linear(colors[:, :3]) @ chair.STRIP.T, pictures.linear(colors[:, :3])))  # noqa: E731
     for pace, limit in ((1., .003), (1.5, .005)):
-        one, before, fastest, busy, rows, steps = show(elsewhere, place=1., pace=pace), None, 0., 0., 0, None
+        one, before, fastest, busy, rows = show(elsewhere, place=1., pace=pace), None, 0., 0., 0
+        one.stepped = lambda areas, now: made.on_wall(np.clip(pictures.from_oklab(areas), 0, 1))
         for t, colors in work(one, 920 / pace, step=.25):
             rows = max(rows, runs(colors))
-            shown = pictures.oklab(chair.on_wall(colors[strips, :3]))
-            jump, steps = max(jump, float(np.linalg.norm(shown - (shown if steps is None else steps), axis=1).max())), shown
             if round(t / .25) % 4 == 0:
                 now = lab(colors)
                 if before is not None:
@@ -382,7 +384,29 @@ def slow():
         said.append(f"{fastest:.4f} a second at {pace:g} times")
         if pace == 1:
             check("apart", busy <= .6, f"at most {busy:.0%} of the areas at once")
-    check("slow", good and jump <= .033, ", ".join(said) + f"; {rows} areas; a step of an LED at most {jump:.3f}")
+    check("slow", good, ", ".join(said) + f"; {rows} areas")
+
+
+def steps():
+    jump, far, light, count = 0., 0., 0., elsewhere.COLUMNS + elsewhere.RING + 1
+    for pace in (1., 1.5):
+        one, now = show(elsewhere, place=1.), 0.
+        one.moving, one.area, one.lies = True, np.arange(count), np.zeros(count, bool)
+        one.stage = types.SimpleNamespace(shines=np.full(count, made.WALL))  # one light of a strip for each area
+        for way in range(15):                                         # three times around: each way without a small light, to one and from one
+            one.owed = way % 3 == 1
+            one.arrive() if way else None
+            wall = []
+            for one.done in np.arange(0, one.long, .125 * pace):
+                now += .125
+                wall.append(pictures.oklab(chair.on_wall(one.colors(now, False)[:, :3])))
+            wall = np.array(wall)
+            jump = max(jump, *(float(np.linalg.norm(wall[n:] - wall[:-n], axis=2).max()) for n in (1, 2)))
+            far = max(far, float(np.linalg.norm(wall[240:] - wall[:-240], axis=2).max()) / pace)
+    for place in elsewhere.PLACES.values():
+        found, was = elsewhere.areas(place, False), elsewhere.lab([*place["ground"], *place["low"], place["left"], place["right"], *place["top"], place["floor"]])
+        light = max(light, (pictures.from_oklab(found) @ (.2126, .7152, .0722))[found[:, 0] > was[:, 0] + 1e-6].max())
+    check("steps", jump <= .02 and far <= 30 * .003 + .02 and light <= .05, f"at most {jump:.4f} on 30 ways, {far:.3f} in 30 s; night has at most {light:.1%} of white")
 
 
 def arrive():
@@ -685,7 +709,7 @@ def tell():
 
 STAGE = stage()
 if __name__ == "__main__":
-    for name, part in {"over": over, "hand": by_hand, "known": known, "pause": pause, "endless": endless, "speech": speech, "ping": ping, "keep": keep, "still": still, "slow": slow, "arrive": arrive,
+    for name, part in {"over": over, "hand": by_hand, "known": known, "pause": pause, "endless": endless, "speech": speech, "ping": ping, "keep": keep, "still": still, "slow": slow, "steps": steps, "arrive": arrive,
                        "caught": caught, "hands": hands, "answer": answer, "which": which, "luck": luck, "learn": learn, "letter": letter, "areas": areas, "gone": gone, "note": note, "white": white, "tell": tell}.items():
         if not ONLY or name in ONLY:
             part()

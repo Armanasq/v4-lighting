@@ -28,8 +28,10 @@ SPEED = .003                 # see above
 WAY = 900.                   # seconds of work from one place to the next, at the usual speed
 STILL, BUSY = 1.5, .3        # seconds without a key or the pointer after which it stands; and the share of the last seconds with some that it needs to go on
 LOOKS, HUNT, WARY = 3, 90., 240.
-FAINT = .27                  # no area is darker than this in OKLab, 2 % of the light of white, also on the way. A strip goes in 255 steps, so in the dark a single one is a jump: up to .03 here,
-                             # where one just notices .02. With .36 none would be more than that, but then no place is dark any more
+JUMP = .02                   # An LED goes in 255 steps, so in the dark a single one is a jump, and one just notices .02 in OKLab. Each area gets the light that it needs to stay below that, and no
+                             # more: 2 to 5 % of white, by its hue
+DARK, APART = .45, .3        # below this lightness two LEDs that step at once would still be a jump: there only one of an area does, and the next one not before so many seconds
+ONE = np.linalg.inv(made.AS_SEEN) / 255  # what one step of each LED of a strip adds, as light of a screen
 STEP = .25                   # seconds at most that count between two pictures: the service rests longer, and then nothing was done anyway
 
 # Each place: what the wall above the desk shows from left to right, around the monitor the horizon below, the left, the right and the sky above; the floor; the keys as (color, share of them lit,
@@ -65,7 +67,8 @@ def areas(place, guest):
     if guest:
         ground[place["guest"][0]] = place["guest"][1]
     found = lab([*ground, *place["low"], place["left"], place["right"], *place["top"], place["floor"]])
-    return found * np.maximum(FAINT / np.maximum(found[:, :1], 1e-3), 1)
+    jump = np.linalg.norm(pictures.oklab(pictures.from_oklab(found)[:, None] + ONE / 1e3) - found[:, None], axis=2).max(axis=1) * 1e3
+    return found * np.maximum(jump / JUMP, 1)[:, None] ** .5  # OKLab goes with the cube root of light, so with k times the light a step is k ** (2 / 3) times smaller, and all of it k ** (1 / 3) larger
 
 
 class Show(made.Base):
@@ -82,6 +85,7 @@ class Show(made.Base):
             self.at = int(values["place"]) - 1 if values["place"] else keepsakes.today() % len(PLACES)
             self.now = areas(PLACES[self.names[self.at]], False)
             self.keys = self.keyed(self.at, self.key_of)
+            self.held = None
             self.go()
 
     def arrange(self, stage):
@@ -156,6 +160,18 @@ class Show(made.Base):
             self.end[area], self.need[area] = color, max(np.linalg.norm(color - self.start[area]) * math.pi / 2 / SPEED, 1.)
             self.long = float((self.begin + self.need).max())
 
+    def stepped(self, areas, now):
+        """The amounts of light to give to a strip for each area, see DARK."""
+        want = made.on_wall(np.clip(pictures.from_oklab(areas), 0, 1)) * 255
+        if self.held is None or not self.real:
+            self.held, self.last = np.round(want), np.full(len(want), -math.inf)
+        dark, off = areas[:, 0] < DARK, abs(want - self.held)
+        self.held[~dark] = np.round(want[~dark])
+        due = np.flatnonzero(dark & (off.max(axis=1) > .5) & (now - self.last > APART) & self.moving)
+        most = off[due].argmax(axis=1)
+        self.held[due, most], self.last[due] = np.round(want[due, most]), now
+        return np.where(dark[:, None], self.held, want) / 255
+
     def colors(self, now, locked):
         if not self.real:                                         # a small picture in the window: the way in fast motion
             passed, self.before = min(max(now - (now if self.before is None else self.before), 0), 1), now
@@ -169,5 +185,7 @@ class Show(made.Base):
         if self.lies.any():
             one = np.clip((self.done / self.long * 1.6 - self.key_of * .6), 0, 1)[:, None]
             shown[self.lies] = self.keys + (self.aim - self.keys) * one
-        return self.sent(np.clip(pictures.from_oklab(shown), 0, 1))
+        out, strips = self.sent(np.clip(pictures.from_oklab(shown), 0, 1)), self.stage.shines != made.DESK
+        out[strips, :3] = pictures.encoded(self.stepped(now_shown, now)[self.area[strips]])
+        return out
 
