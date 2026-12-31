@@ -14,10 +14,13 @@ Item {
     function go(step, keys) {
         if (!keys) root.forceActiveFocus(Qt.MouseFocusReason)   // else Qt gives the keyboard to the button beside one that goes, as if somebody used it
         A.go(step)
-        if (keys && !Object.keys(errors).length) Qt.callLater(start)
+        if (keys && !Object.keys(errors).length) after.then(start)
     }
+    Timer { id: after; interval: 0; property var what; function then(todo) { what = todo; restart() } onTriggered: what() }   // not Qt.callLater(), which would still call it when the page is gone
+    function gone(key) { if (leaving.running) A.left(leaving.key); leaving.key = key; leaving.restart() }   // a field was left
+    Timer { id: leaving; interval: 200; property string key; onTriggered: if (root.visible) A.left(key) }   // what is wrong comes below the field after the click that left it, else that would miss what moves
     readonly property int looks: one.looks || 0
-    onLooksChanged: if (looks) Qt.callLater(() => { const at = {screen: diagonal, length: length, leds: leds, chip: chip}[one.look]; if (at) at.take(); else if (one.look === "lies") first.take(Qt.TabFocusReason); else feeds.look(one.look) })
+    onLooksChanged: if (looks) after.then(() => { const at = {screen: diagonal, length: length, leds: leds, chip: chip}[one.look]; if (at) at.take(); else if (one.look === "lies") first.take(Qt.TabFocusReason); else feeds.look(one.look) })
     readonly property string shown: (one.id || "") + step
     onShownChanged: page.contentY = 0
     component Says: Txt { width: parent.width; wrapMode: Text.WordWrap; size: 13; color: T.muted; Accessible.role: Accessible.StaticText; Accessible.name: text }
@@ -50,7 +53,7 @@ Item {
         function take() { field.take() }
         width: parent.width; spacing: 3
         Item { width: parent.width; height: 34
-            Field { id: field; width: parent.width - (num.open ? never.width + 8 : 0); labelWidth: 100; typed: true; onEntered: t => A.tell(num.key, t); onGone: Qt.callLater(() => { if (root.visible) A.left(num.key) }) }
+            Field { id: field; width: parent.width - (num.open ? never.width + 8 : 0); labelWidth: 100; typed: true; onEntered: t => A.tell(num.key, t); onGone: root.gone(num.key) }
             Btn { id: never; visible: num.open; anchors.right: parent.right; height: 34; size: 13; text: "I don't know"; checked: root.dark(num.key); Accessible.role: Accessible.CheckBox; Accessible.checked: checked; Accessible.name: field.say + ": " + text; hint: "The app is careful then"
                 onClicked: A.tell(num.key, checked ? "" : "?") } }
         Wrong { key: num.key; visible: text !== "" && text !== (root.one.doubt || {}).text }
@@ -84,12 +87,12 @@ Item {
             }
             Part {
                 visible: root.step === 0 && (picture.line.length > 0 || !!root.one.needs)
-                StripFront { visible: !!root.one.needs; placing: false; way: visible ? root.one.front : ({}); width: parent.width; height: root.small ? 120 : 170 }
+                StripFront { visible: !!root.one.needs; placing: false; way: visible ? root.one.front : ({}); width: parent.width; height: root.small ? 106 : 170 }
                 Canvas {   // which way it runs, from its first LED, the dot, along its first side, the arrow
                     id: picture
                     readonly property var line: root.one.line || []
                     readonly property var box: root.one.box || [0, 0, 1, 1]
-                    visible: !root.one.needs; width: parent.width; height: root.small ? 120 : 190
+                    visible: !root.one.needs; width: parent.width; height: root.small ? 106 : 190
                     Accessible.role: Accessible.Graphic; Accessible.name: "How the strip runs. " + (root.one.way || "")
                     onLineChanged: requestPaint(); onBoxChanged: requestPaint(); onWidthChanged: requestPaint(); onHeightChanged: requestPaint()
                     onPaint: {
@@ -126,7 +129,7 @@ Item {
             }
             Part {
                 visible: root.step === 2 && root.asks("supply")
-                Feeds { id: feeds; width: parent.width; part: true; topPadding: 0; bottomPadding: 0; put: (key, text) => A.tell(key, text); gone: key => { if (root.visible) A.left(key) }
+                Feeds { id: feeds; width: parent.width; part: true; topPadding: 0; bottomPadding: 0; put: (key, text) => A.tell(key, text); gone: key => root.gone(key)
                     errors: root.errors; unsure: root.one.unsure || []
                     device: ({id: root.one.id || "", name: root.one.name || "", feeds: root.one.feeds || {}, power: root.errors.volts || root.one.clash || ""}) }
             }

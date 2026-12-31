@@ -39,7 +39,7 @@ Column {
         Item { width: parent.width; height: 34
             Btn { id: never; visible: root.part; anchors.right: parent.right; height: 34; size: 13; text: "I don't know"; checked: root.unsure.indexOf("amps") >= 0; Accessible.role: Accessible.CheckBox; Accessible.checked: checked; Accessible.name: "Amperes of the supply: " + text; hint: "The app is careful then"
                 onClicked: root.put("amps", checked ? "" : "?") }
-        Field { id: amperes; width: parent.width - (root.part ? never.width + 8 : 0); onGone: Qt.callLater(root.gone, "amps"); label: "Its amperes"; say: "Amperes of the supply"; unit: "A"; value: root.its.amps || ""; onEntered: t => root.put("amps", t) } }
+        Field { id: amperes; width: parent.width - (root.part ? never.width + 8 : 0); onGone: root.gone("amps"); label: "Its amperes"; say: "Amperes of the supply"; unit: "A"; value: root.its.amps || ""; onEntered: t => root.put("amps", t) } }
         Wrong { text: root.errors.amps || "" }
         Repeater { model: root.odd.length
             Column { id: again; required property int index; readonly property var one: root.odd[index] || ({}); width: root.width; spacing: 6

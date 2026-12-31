@@ -436,6 +436,7 @@ def beside():
                 box.setProperty("text", text)
                 if how == "Tab":
                     key(QtCore.Qt.Key_Tab)
+                    spin(.25)
                 else:
                     view.rootObject().forceActiveFocus(QtCore.Qt.MouseFocusReason)
                     spin(.25)

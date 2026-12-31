@@ -2,7 +2,8 @@ import QtQuick
 // What is connected but not lit. Opening this page or a device on it sends nothing: only the switches do something.
 Item {
     id: root
-    Component.onCompleted: { A.enter(); if (window.byKeys) Qt.callLater(start) }
+    Component.onCompleted: { A.enter(); if (window.byKeys) begin.start() }
+    Timer { id: begin; interval: 0; onTriggered: root.start() }   // not Qt.callLater(), which would still call it when the page is gone
     function start() { if (described) setUp.start(); else if (next.visible) light.forceActiveFocus(Qt.TabFocusReason); else if (A.at === "network") network.start(); else back.forceActiveFocus(Qt.TabFocusReason) }
     readonly property var all: A.waiting
     readonly property var setup: A.setup
