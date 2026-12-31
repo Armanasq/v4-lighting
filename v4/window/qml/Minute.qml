@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Window
 // The page of "The Color Nobody Sent", see engine/unsent.py: a sentence before, one dark minute with a dot to look at, and after it what was really sent.
 // It goes to the largest screen, as that is the one with the light behind it.
 Window {
