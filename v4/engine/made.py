@@ -12,7 +12,8 @@ Each is a class Show in a module of its own, loaded when it is first shown and g
     show.hands(idle, now)                 seconds without a key or the mouse, None if this desktop does not say
     show.ask(message)                     what the user asks for on the page of the effect, see window/wonders.py
     show.see(seen, stands)                the screens as Engine.see() has them, only while show.wants is true: otherwise nobody reads them
-    show.colors(now, locked)              (lights, 4): red, green and blue as sent to the light, and how much of the light it covers, all 0 to 1
+    show.colors(now, locked)              (lights, 4): red, green and blue as sent to the light, and how much of the light it covers, all 0 to 1.
+                                          All of them work with the light of a screen, and give it to Base.sent() or given() at the end, once: only there it becomes that of a strip
 
 It says `awake` while it needs the lights although nobody is there.
 """
@@ -42,6 +43,12 @@ def on_wall(light):
     light = np.maximum(light @ AS_SEEN, 0)
     most = light.max(axis=1, keepdims=True, initial=0)
     return light / np.maximum(most, 1) * np.clip(most / FEW - 1, 0, 1)
+
+
+def as_screen(sent):
+    """The way back: what a screen would show to look like a strip that was sent these amounts of light, (lights, 3). As bright as 1 at the most, and then darker with its color kept."""
+    light = np.maximum(sent @ np.linalg.inv(AS_SEEN), 0)
+    return light / np.maximum(light.max(axis=1, keepdims=True, initial=0), 1)
 
 
 def show(pattern, stage):
@@ -100,10 +107,14 @@ class Base:
     def tell(self, values, colors, tempo):
         self.values, self.palette, self.tempo = values, np.array([[c >> 16 & 255, c >> 8 & 255, c & 255] for c in colors]) / 255, tempo
 
+    def given(self, light):
+        """The amounts of light to give to each light, from those of a screen, (lights, 3): strips shine at something and have LEDs of their own, see on_wall(). They may be given more than 1."""
+        return np.where((self.stage.shines == DESK)[:, None], light, on_wall(light))
+
     def sent(self, light):
-        """What colors() gives back, from amounts of light as a screen has them, (lights, 3). A strip may be given more than 1, see on_wall()."""
+        """What colors() gives back, from amounts of light as a screen has them: given(), as colors, over all that lies below."""
         out = np.ones((len(light), 4))
-        out[:, :3] = pictures.encoded(np.where((self.stage.shines == DESK)[:, None], light, on_wall(light)))
+        out[:, :3] = pictures.encoded(self.given(light))
         return out
 
     def touch(self, x, y, z, strength, now):

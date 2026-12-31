@@ -426,7 +426,7 @@ class Show(made.Base):
             cover *= 1 - float(smooth((now - self.woke) / AWAKE[1]))
         light = np.clip(light * (self.values["light"] if self.real else 1.), 0, 1)  # a small picture in the window is no light in a bedroom
         light *= smooth((light.max(axis=1, keepdims=True) - .0015) / .002)  # fainter than that a light has only one or two steps of each color, and green or blue ones at that
-        out[:, :3] = pictures.encoded(light)[self.group]
+        out[:, :3] = self.sent(light[self.group])[:, :3]
         out[:, 3] = cover[self.group]
         return out
 

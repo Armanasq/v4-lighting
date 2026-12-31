@@ -212,7 +212,7 @@ class Show(made.Base):
                                     for at in (x[::2], x))
             self.state, self.since = "after", now - now % (self.values["seconds"] + 1)
         light = self.after(now - self.since) if self.state == "after" else self.during(now)
-        return np.concatenate([pictures.encoded(np.clip(light, 0, 1)), np.ones((len(light), 1))], axis=1)
+        return self.sent(light)
 
     def ask(self, message):
         """Show a song that was kept once more, {"again": its number}."""

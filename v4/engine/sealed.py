@@ -13,7 +13,7 @@ import os
 
 import numpy as np
 
-from ..core import keepsakes, pictures
+from ..core import keepsakes
 from . import made
 from .silence import smooth
 
@@ -22,6 +22,9 @@ ANSWER = .16                 # seconds, the time constant of the light: 88 % of 
 NEAR, HOLD = .055, 1.8       # how near, as a share of the wall, and how many seconds, until it counts
 CALLING, BLOOM = 60., 5.     # seconds that a call waits, and that the bloom takes
 BLUE, AMBER, DARK = (np.array(c) for c in ((.0, .30, 1.), (1., .36, .02), (.004, .003, .012)))
+WHITE = np.array((1., .82, .62))
+# The same two hues as full as the LEDs of a strip can make them, fuller than a screen can, so less than 0 of its red or blue: .55 in OKLab from each other on the wall, and .35 as on a screen
+FULL_BLUE, FULL_AMBER = np.array((-.203, .239, 2.71)), np.array((1.41, .446, -.026))
 GOLD, RED, VIOLET = (np.array(c) for c in ((1., .42, .05), (1., .06, .02), (.35, .03, .7)))   # with BLUE above: a morning
 
 
@@ -83,6 +86,7 @@ class Show(made.Base):
         super().arrange(stage)
         x, y, z = stage.spots.T
         wall, ring = stage.shines == made.WALL, stage.shines == made.RING
+        self.blue, self.amber = (FULL_BLUE, FULL_AMBER) if wall.any() else (BLUE, AMBER)
         wide = max(stage.width, 2 * abs(x[wall]).max(initial=0)) or 1.
         self.column = np.clip((x / wide + .5) * COLUMNS, 0, COLUMNS - 1).astype(int)
         for board in stage.boards() if not wall.any() else ():      # nothing shines at the wall: then it is on the keys
@@ -170,22 +174,24 @@ class Show(made.Base):
     def colors(self, now, locked):
         self.step(now)
         middle = (np.arange(COLUMNS) + .5) / COLUMNS
-        blue = np.exp(-((middle - self.p) / .085) ** 2)[:, None] * BLUE * .75
+        blue = np.exp(-((middle - self.p) / .085) ** 2)[:, None] * self.blue * .75
         calls = 0. if self.call is None else smooth((now - self.since) / 1.5) * smooth((CALLING - now + self.since) / 3)
         near = 0. if self.call is None else math.exp(-((self.p - self.call) / .16) ** 2) * calls
         areas = DARK + blue
         if calls:
-            areas = areas + np.exp(-((middle - self.call) / .06) ** 2)[:, None] * AMBER * .8 * calls
+            areas = areas + np.exp(-((middle - self.call) / .06) ** 2)[:, None] * self.amber * .8 * calls
+            if self.blue is FULL_BLUE:                             # as full as these are they would be violet together. What both have in common is white, as bright as the two
+                both = np.minimum(np.exp(-((middle - self.p) / .085) ** 2), np.exp(-((middle - self.call) / .06) ** 2) * calls)[:, None]
+                areas = areas + both * (.77 * WHITE - .75 * self.blue - .8 * self.amber)
         light, steps = np.zeros((COLUMNS + 7, 3)), np.arange(6) / 5
         light[:COLUMNS] = areas
         climbed = min(self.held / HOLD, 1.) if self.call is not None or now - self.bloomed < 1 else 0.                        # the two are together: it climbs around the monitor and closes above
-        white = np.array((1., .82, .62))
         up = smooth((climbed * 1.25 - steps) / .25)
-        light[COLUMNS:-1] = DARK + (.05 * near * (1 - steps) ** 2)[:, None] * AMBER + up[:, None] * white * .6
-        light[-1] = DARK * 2 + near * .05 * AMBER + climbed * .12 * white
+        light[COLUMNS:-1] = DARK + (.05 * near * (1 - steps) ** 2)[:, None] * self.amber + up[:, None] * WHITE * .6
+        light[-1] = DARK * 2 + near * .05 * AMBER + climbed * .12 * WHITE
         after = now - self.bloomed
         if after < BLOOM:                                          # white falls apart into its two colors: a morning, that opens from the middle and sinks back
             front = smooth((after * 1.4 - self.far) / .3) * smooth((BLOOM - after) / 3.2)
             light = light[self.place] * (1 - front[:, None]) + self.morning * front[:, None]
-            return np.concatenate([pictures.encoded(np.clip(light, 0, 1)), np.ones((len(light), 1))], axis=1)
-        return np.concatenate([pictures.encoded(np.clip(light, 0, 1)), np.ones((len(light), 1))], axis=1)[self.place]
+            return self.sent(light)
+        return self.sent(light[self.place])

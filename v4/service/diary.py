@@ -8,7 +8,8 @@ import time
 
 import numpy as np
 
-from ..core import kept, pictures
+from ..core import kept, pictures, scene
+from ..engine import made
 
 EVERY, WAITS = 60, 4      # seconds between two rows, and how long the first picture of the screen may take
 THERE = 90                # seconds without a key or the mouse after which nobody is taken to be there. A film goes on longer than that, see step()
@@ -58,7 +59,9 @@ class Diary:
             columns, rows = seen.monitors[number].grid
             colors, marks = thirteen(pictures.linear(np.frombuffer(seen.pictures[number], np.uint8).reshape(rows, columns, 4)[..., 2::-1] / 255)), 0
         elif screen.trouble:  # it can't be read here: what the lights showed. ponytail: in the order of the lights, not where they are
-            colors, marks = thirteen(pictures.linear(np.concatenate([np.frombuffer(one, np.uint8).reshape(-1, 3) for one in frames.values()]) / 255)[None]), kept.LIGHTS
+            strips = {id for id, (device, _) in player.places.items() if device.kind == "strip"}   # they are sent other colors than one sees, and a dream turns what it shows into those again
+            light = {id: pictures.linear(np.frombuffer(one, np.uint8).reshape(-1, 3) / 255) for id, one in frames.items()}
+            colors, marks = thirteen(np.concatenate([made.as_screen(one) if id.removesuffix(scene.ONE) in strips else one for id, one in light.items()])[None]), kept.LIGHTS
         else:  # locked
             return
         same, self.before = self.before is not None and np.abs(colors.astype(int) - self.before).max() < 3, colors

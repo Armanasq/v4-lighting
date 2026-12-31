@@ -28,6 +28,8 @@ SPEED = .003                 # see above
 WAY = 900.                   # seconds of work from one place to the next, at the usual speed
 STILL, BUSY = 1.5, .3        # seconds without a key or the pointer after which it stands; and the share of the last seconds with some that it needs to go on
 LOOKS, HUNT, WARY = 3, 90., 240.
+FAINT = .27                  # no area is darker than this in OKLab, 2 % of the light of white, also on the way. A strip goes in 255 steps, so in the dark a single one is a jump: up to .03 here,
+                             # where one just notices .02. With .36 none would be more than that, but then no place is dark any more
 STEP = .25                   # seconds at most that count between two pictures: the service rests longer, and then nothing was done anyway
 
 # Each place: what the wall above the desk shows from left to right, around the monitor the horizon below, the left, the right and the sky above; the floor; the keys as (color, share of them lit,
@@ -62,7 +64,8 @@ def areas(place, guest):
     ground = list(place["ground"])
     if guest:
         ground[place["guest"][0]] = place["guest"][1]
-    return lab([*ground, *place["low"], place["left"], place["right"], *place["top"], place["floor"]])
+    found = lab([*ground, *place["low"], place["left"], place["right"], *place["top"], place["floor"]])
+    return found * np.maximum(FAINT / np.maximum(found[:, :1], 1e-3), 1)
 
 
 class Show(made.Base):
@@ -166,5 +169,5 @@ class Show(made.Base):
         if self.lies.any():
             one = np.clip((self.done / self.long * 1.6 - self.key_of * .6), 0, 1)[:, None]
             shown[self.lies] = self.keys + (self.aim - self.keys) * one
-        return np.concatenate([np.clip(pictures.encoded(np.clip(pictures.from_oklab(shown), 0, 1)), 0, 1), np.ones((len(shown), 1))], axis=1)
+        return self.sent(np.clip(pictures.from_oklab(shown), 0, 1))
 

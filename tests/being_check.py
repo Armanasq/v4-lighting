@@ -26,6 +26,8 @@ flash     hammering, bangs and leaps for a minute: at most 3 flashes a second on
 rests     another profile: none of it is there. While it shows, the screen is asked for in less than a tenth of 10 minutes
 any       on other desks, for half a minute with keys and no error, some light each time: a mouse alone, a keyboard alone, a strip alone, two keyboards, a mousepad of one light, no key pressed on
           a desk without keys; and with the mesh of the whole desk, whose nodes show it where it is and are no place for it
+white     (new, 31 Dec) one that is white: through the engine, which lays it over black, each light of a strip that it lights well shows D65 on a white wall, .1978, .4683 in the u'v' diagram, within
+          .005, by the LEDs of the strips (support/chair.py)
 time      a picture for these 323 lights takes less than 1.5 ms on the mean, two beings less than 3
 """
 import json
@@ -44,6 +46,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "tests"), str(ROOT / "tests/native"), str(
 TMP = tempfile.TemporaryDirectory(prefix="v4being-")
 os.environ.update(V4_DATA=TMP.name + "/data", LOCALAPPDATA=TMP.name + "/local", XDG_CONFIG_HOME=TMP.name + "/config")
 
+import chair  # noqa: E402
 import desk_with_strips as place  # noqa: E402
 from v4.core import kept, pictures, secrets  # noqa: E402
 from v4.devices.network import banlanx  # noqa: E402
@@ -440,6 +443,13 @@ def any_():
     check("any", inside == 300 and "/net" in frame and (time.process_time() - begun) / 300 < .02, f"with a mesh of {len(frame['/net']) // 3} nodes: {(time.process_time() - begun) / 300 * 1e3:.1f} ms a picture")
 
 
+def white():
+    frames = minute(30., ({"pattern": "being", "colors": [0xFFFFFF] * 3},), wild=False)
+    lit = np.concatenate([np.frombuffer(f[d.id], np.uint8).reshape(-1, 3) for f in frames[::10] for d in (place.DESK, place.RING)])
+    count, far = chair.off_white(lit / 255.)
+    check("white", count > 50 and far < .005, f"{far:.4f} off, {count} lights in {len(frames) // 10} pictures")
+
+
 def time_():
     for company, most in ((1, 1.5), (2, 3.)):
         player, engine = place.playing({"pattern": "being", "company": company})
@@ -453,7 +463,7 @@ def time_():
         check("time", np.mean(spent) / 1e6 < most, f"{len(show._all())}: {np.mean(spent) / 1e6:.2f} ms")
 
 
-PARTS = {f.__name__.rstrip("_"): f for f in (leap, dark, walk, hide, beside, bang, pointer, drink, sleep, alive, grows, memory, areas, flash, rests, any_, time_)}
+PARTS = {f.__name__.rstrip("_"): f for f in (leap, dark, walk, hide, beside, bang, pointer, drink, sleep, alive, grows, memory, areas, flash, rests, any_, white, time_)}
 if __name__ == "__main__":
     for name in sys.argv[1:] or PARTS:
         PARTS[name]()

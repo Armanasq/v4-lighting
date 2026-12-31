@@ -23,6 +23,9 @@ dawn      half an hour before the sun it is blue above and red at the horizon; w
 areas     each strip has at most 13 colors before the driver has done anything
 flash     two dreams, one with much typing and music, at full brightness: at most 3 flashes a second
 service   the lights would go off after 1 minute: they stay on while it dreams, and go off after it. The window's small picture reads no file
+white     (new, 31 Dec) what was gray on the screen, at an hour whose daylight is taken as white: on a white wall it is D65, .1978, .4683 in the u'v' diagram, within .005, by the LEDs of the strips
+          (support/chair.py). The same for a day of which the screen could not be read and a strip showed that white: what was sent to it is not what is kept, but what a screen would show, gray
+          within 3 of 255, and it is turned into what a strip needs once
 time      a picture takes less than 3 ms
 """
 import colorsys
@@ -45,6 +48,7 @@ os.environ.update(V4_DATA=TMP.name + "/data", LOCALAPPDATA=TMP.name + "/config",
 for name in ("DISPLAY", "WAYLAND_DISPLAY"):
     os.environ.pop(name, None)
 
+import chair  # noqa: E402
 import desk_with_strips as place  # noqa: E402
 from v4.core import kept, pictures, secrets, sun  # noqa: E402
 from v4.engine import dream, made, native  # noqa: E402
@@ -169,7 +173,7 @@ class Reader:
 
 def diary_():
     first, real = begin() + 5 * 3600, time.time
-    player = type("P", (), {"pressed": 0, "sources": {}})()
+    player = type("P", (), {"pressed": 0, "sources": {}, "places": {}})()
     found = {}
     try:
         for name, on, reader, idle, frames in (("not chosen", False, Reader(), 0., {"a": bytes(30)}), ("an hour", True, Reader(), 0., {"a": bytes(30)}), ("locked", True, Reader(locked=True), 0., {"a": bytes(30)}),
@@ -438,6 +442,40 @@ def service():
     kept.forget()
 
 
+def white():
+    """From what the screen or the lights showed over the file of the day to the wall."""
+    strip, keys = place.DESK, place.KEYS
+    full = bytes([255] * 3 * strip.columns)
+    lit = bytes(np.tile(np.round(255 * pictures.encoded(np.array((.8431, 1., .5038)))).astype(np.uint8), strip.columns))   # by hand: the amounts of .30, .55 and .15 LEDs that make D65
+    player = type("P", (), {"pressed": 0, "sources": {}, "places": {strip.id: (strip, ()), keys.id: (keys, ())}})()
+    monitor = screen.Monitor(0, 0, 1920, 1080, 597, 336)
+    cells = monitor.grid[0] * monitor.grid[1] * 4
+    page = type("R", (), {"seen": screen.Seen((monitor,), (b"\xff" * cells,), 0., 1), "trouble": ""})()
+    blind, real, said, good = type("R", (), {"seen": None, "trouble": "Wayland"})(), dream.daylight, [], True
+    dream.daylight = lambda hour: np.ones((*np.shape(hour), 3))
+    try:
+        for name, reader, frames in (("a white page", page, {strip.id: full}), ("a strip that shows white", blind, {strip.id: lit}), ("white keys", blind, {keys.id: bytes([255] * 3 * keys.rows * keys.columns)})):
+            kept.forget()
+            book = diary.Diary()
+            for now in (0., 5.):
+                book.step(now, True, 0., player, reader, frames)
+            rows = kept.days()[kept.today()]
+            row = rows["colors"][0].astype(int)
+            one = dream.Dream(STAGE, {1: np.repeat(rows, 60)}, 1, 480., 3)
+            show = dream.Show(STAGE)
+            show.real, show.idle = True, 700.
+            show.tell({"lasts": 8, "after_rest": 10, "nights": 1, "dawn": 0, "light": 1.}, [0xFFFFFF], 1.)
+            show.dream, show.begun, show.group, show.told = one, 0., one.group, 200.
+            found = [chair.off_white(show.colors(t, False)[np.array(STAGE.kinds) == "strip", :3]) for t in np.arange(200., 260., 2.)]
+            count, far = sum(n for n, _ in found), max((f for n, f in found if n), default=9.)
+            good &= int(np.ptp(row, axis=1).max()) <= 3 and row.max() > 180 and count > 100 and far < .005
+            said.append(f"{name}: kept {row[0].tolist()}, on the wall {far:.4f} off ({count} lights)")
+    finally:
+        dream.daylight, kept.on = real, False
+        kept.forget()
+    check("white", good, "; ".join(said))
+
+
 def time_():
     film = dream.Dream(STAGE, *dream.invented(), 480., 3)
     spent = []
@@ -448,7 +486,7 @@ def time_():
     check("time", np.mean(spent) / 1e6 < 3, f"{np.mean(spent) / 1e6:.2f} ms")
 
 
-PARTS = {f.__name__.rstrip("_"): f for f in (sun_, file, damaged, thirteen, diary_, forget, back, own, begins, dim, wakes, dawn, areas, flash, service, time_)}
+PARTS = {f.__name__.rstrip("_"): f for f in (sun_, file, damaged, thirteen, diary_, forget, back, own, begins, dim, wakes, dawn, areas, flash, service, white, time_)}
 if __name__ == "__main__":
     for name in sys.argv[1:] or PARTS:
         PARTS[name]()

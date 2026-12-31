@@ -36,6 +36,27 @@ STRIP = np.array([[3.2406, -1.5372, -.4986], [-.9689, 1.8758, .0415], [.0557, -.
 LIGHT = np.frombuffer(LINEAR, np.uint8) / 255.
 
 
+def on_wall(sent):
+    """The light of a white wall, as amounts of a screen's red, green and blue, from colors as they are sent to a strip, 0 to 1: with the steps of its LEDs."""
+    return LIGHT[np.round(255 * np.clip(sent, 0, 1)).astype(int)] @ STRIP.T
+
+
+def uv(light):
+    """The place of a color in the CIE 1976 diagram, u' and v'. D65, the white of a screen, is at D65."""
+    x, y, z = np.moveaxis(np.asarray(light) @ np.array([[.4124, .3576, .1805], [.2126, .7152, .0722], [.0193, .1192, .9505]]).T, -1, 0)
+    return np.stack([4 * x, 9 * y], axis=-1) / (x + 15 * y + 3 * z)[..., None]
+
+
+D65 = np.array((.1978, .4683))
+
+
+def off_white(sent, least=.08):
+    """(how many of these colors are at least that bright, how far the farthest of them is from D65 on a white wall)."""
+    light = on_wall(sent)
+    light = light[light @ (.2126, .7152, .0722) > least]
+    return len(light), float(np.linalg.norm(uv(light) - D65, axis=1).max()) if len(light) else math.inf
+
+
 def strip(count, length, id):
     return scene.Device(id, "Strip", "strip", length, 10., 1, count, tuple(scene.Led(0, i, (((i + .5) * length / count, 5.),)) for i in range(count)))
 

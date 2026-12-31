@@ -16,6 +16,7 @@ import numpy as np
 with contextlib.suppress(ImportError):  # home() and Sent work without
     from PIL import Image, ImageDraw, ImageFont
 
+from chair import STRIP
 from v4.core import pictures, room, scene
 from v4.devices.network import banlanx
 
@@ -168,7 +169,8 @@ class Chair:
     def light(self, frames, id):
         raw = np.frombuffer(frames[id], np.uint8)
         cells = np.array(self.cells[id])
-        return pictures.linear(raw[cells[:, None] + np.arange(3)] / 255.).astype(np.float32)
+        light = pictures.linear(raw[cells[:, None] + np.arange(3)] / 255.)
+        return (light @ STRIP.T if next(d.kind for d in self.devices if d.id == id) == "strip" else light).astype(np.float32)   # the LEDs of a strip are other ones than a screen's
 
     def see(self, frames, screen=None, says="", note="simulated"):
         """`screen`: a PIL picture as large as corner says, or None for a dark one."""

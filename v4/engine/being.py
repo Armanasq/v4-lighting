@@ -523,12 +523,15 @@ class Being:
         return self.sorts
 
 
-def cover(light):
-    """(lights, 4) for v4e_picture() that adds this light to what is below, as far as a layer that covers can do that."""
+def cover(light, strips=False):
+    """(lights, 4) for v4e_picture() that adds this light, as it is to be sent, to what is below, as far as a layer that covers can do that. strips: which of them are of a strip. The engine
+    mixes with 2.2 for the curve of a color, so a faint one is a bit off. There that is made up for: a wall would show it, as red, green and blue of a white one are not alike."""
     most = light.max(axis=1, keepdims=True)
     share = np.clip(3 * most, 0, 1)
     share[most < .003] = 0
-    return np.concatenate([pictures.encoded(np.clip(light / np.maximum(share, 1e-6), 0, 1)), share], axis=1).astype(np.float32)
+    part = np.maximum(share, 1e-6)
+    color = np.where(np.reshape(strips, (-1, 1)), pictures.encoded(light) / part ** (1 / 2.2), pictures.encoded(light / part))
+    return np.concatenate([np.clip(color, 0, 1), share], axis=1).astype(np.float32)
 
 
 # What stays with it
@@ -674,7 +677,7 @@ class Show(made.Base):
         self.saved = now if self.saved is None else self.saved
         if self.remembers and now - self.saved > SAVED:
             self._keep(now)
-        return cover(light)
+        return cover(self.given(light), self.stage.shines != made.DESK)
 
     def _keep(self, now):
         """Write down what stays with it, or begin anew if the user had all of it forgotten."""

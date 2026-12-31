@@ -23,7 +23,9 @@ again     a song that was kept is shown again with the same areas (within 1 of 1
 Somewhere Else
 still     hands at work for 10 minutes, then none: from 1.55 s after the last key every light has the same bytes for a minute. A key now and then, each 5 s: never one other byte. The same for 10 minutes of typing if nobody
           tells how long the hands rest
-slow      no area changes faster than .003 a second in OKLab at the usual speed, and at the fastest setting by less than .005. Both limits are our own choice, see elsewhere.py: no person was asked
+slow      no area changes faster than .003 a second in OKLab at the usual speed, and at the fastest setting by less than .005. Both limits are our own choice, see elsewhere.py: no person was asked.
+          (New) counted on the wall, in the light of the LEDs, and a single step of an LED there is at most .033. It was .058. I first wrote .02, which one just
+          notices: that failed with .030, and needs every area at 5 % of the light or more, so that no place is dark. So the darkest areas can be seen to tick by who watches them while hands work
 arrive    after 15 minutes of work (within 5 %) it is the next place, to the byte; after five times that it is the first again
 apart     in no second do more than 60 % of the areas change by more than a third of the most
 caught    three looks up within 90 s: then 4 minutes of typing change nothing. In the next place there is one area more than usual that shines, and in the one after not
@@ -40,6 +42,10 @@ letter    six signals are drawn, each about as often. Without the pointer only f
           the others, and nothing of it is in looks.json or in an exported profile
 
 All three
+white     (new, 31 Dec, as is all with a strip's LEDs below) where white is meant, a white wall has the white of a screen, D65: .1978, .4683 in the u'v' diagram, within .005. Read from what is sent,
+          with the steps and the places in the CIE diagram of the LEDs (support/chair.py)
+tell      The Sealed Letter: blue and amber are at least as far apart on the wall as when they were sent unchanged (.548 in OKLab), and each has the hue it has on a screen within 5 degrees.
+          One on the other they are the white that then climbs around the monitor, within .01 in the u'v' diagram
 areas     never more than 13 colors in a row on either strip, in every picture of all of the above that is taken through the player, and never more than 3 flashes a second
 note      what the window leaves for the service brings a kept song back, and eleven wrong ones do nothing and are no error
 gone      while another profile shows, none of their code runs, and no sound, key or pointer is asked for
@@ -65,6 +71,7 @@ TMP = Path(tempfile.mkdtemp())
 os.environ.update(V4_DATA=str(TMP / "data"), LOCALAPPDATA=str(TMP / "local"), XDG_CONFIG_HOME=str(TMP / "config"), QT_QPA_PLATFORM="offscreen")
 os.environ.setdefault("V4_INSTANCE", f"echo-{os.getpid()}")
 
+import chair  # noqa: E402
 import made_music  # noqa: E402
 import seen_from_chair  # noqa: E402
 from v4.core import keepsakes, looks, pictures, secrets  # noqa: E402
@@ -354,12 +361,14 @@ def still():
 
 
 def slow():
-    said, good = [], True
-    lab = lambda colors: pictures.oklab(pictures.linear(colors[:, :3]))  # noqa: E731
+    said, good, strips, jump = [], True, np.array(STAGE.kinds) == "strip", 0.
+    lab = lambda colors: pictures.oklab(np.where(strips[:, None], pictures.linear(colors[:, :3]) @ chair.STRIP.T, pictures.linear(colors[:, :3])))  # noqa: E731
     for pace, limit in ((1., .003), (1.5, .005)):
-        one, before, fastest, busy, rows = show(elsewhere, place=1., pace=pace), None, 0., 0., 0
+        one, before, fastest, busy, rows, steps = show(elsewhere, place=1., pace=pace), None, 0., 0., 0, None
         for t, colors in work(one, 920 / pace, step=.25):
             rows = max(rows, runs(colors))
+            shown = pictures.oklab(chair.on_wall(colors[strips, :3]))
+            jump, steps = max(jump, float(np.linalg.norm(shown - (shown if steps is None else steps), axis=1).max())), shown
             if round(t / .25) % 4 == 0:
                 now = lab(colors)
                 if before is not None:
@@ -373,7 +382,7 @@ def slow():
         said.append(f"{fastest:.4f} a second at {pace:g} times")
         if pace == 1:
             check("apart", busy <= .6, f"at most {busy:.0%} of the areas at once")
-    check("slow", good, ", ".join(said) + f"; {rows} areas")
+    check("slow", good and jump <= .033, ", ".join(said) + f"; {rows} areas; a step of an LED at most {jump:.3f}")
 
 
 def arrive():
@@ -643,10 +652,41 @@ def note():
     check("note", not wrong and state.state == "after", f"{wrong}")
 
 
+def white():
+    strips, found = np.array(STAGE.kinds) == "strip", {}
+    one = show(silence)
+    one.tell(one.values, [0xFFFFFF] * 8, 1.)
+    one.wall = one.keys = np.ones(silence.COLUMNS), np.full(silence.COLUMNS, .5), np.ones(silence.COLUMNS), np.zeros((silence.COLUMNS, silence.ROWS))
+    one.state, one.since, one.before = "after", 0., 0.
+    found["silence"] = one.colors(.4 * 24, False)
+    one = show(elsewhere, place=1.)
+    one.start = one.end = elsewhere.lab([0xFFFFFF] * len(one.start))
+    found["elsewhere"] = one.colors(0., False)
+    one = show(sealed, real=False)
+    one.blue = one.amber = np.ones(3)
+    found["sealed"] = one.colors(4., False)
+    off = {name: chair.off_white(colors[strips, :3]) for name, colors in found.items()}
+    check("white", all(count > 5 and far < .005 for count, far in off.values()), ", ".join(f"{name} {far:.4f} ({count} lights)" for name, (count, far) in off.items()))
+
+
+def tell():
+    one, seen = show(sealed), []
+    one.step = lambda now: None
+    screen = [pictures.oklab(color) for color in (sealed.BLUE, sealed.AMBER)]
+    for place, call in ((.5, None), (-9., .5), (.5, .5)):
+        one.p, one.call, one.since, one.held = place, call, 0., 0.
+        colors = chair.on_wall(one.colors(10., False)[on(made.WALL), :3])
+        seen.append(colors[(colors @ (.2126, .7152, .0722)).argmax()] if call and place > 0 else pictures.oklab(colors[(colors @ (.2126, .7152, .0722)).argmax()]))
+    white = float(np.linalg.norm(chair.uv(seen.pop()) - chair.uv(sealed.WHITE)))
+    turned = [abs((math.degrees(math.atan2(a[2], a[1]) - math.atan2(b[2], b[1])) + 180) % 360 - 180) for a, b in zip(seen, screen)]
+    apart = float(np.linalg.norm(seen[0] - seen[1]))
+    check("tell", apart >= .548 * .99 and max(turned) < 5 and white < .01, f"{apart:.3f} apart, blue {turned[0]:.1f} and amber {turned[1]:.1f} degrees from their hue, lightness {seen[0][0]:.2f} and {seen[1][0]:.2f}; together {white:.4f} off white")
+
+
 STAGE = stage()
 if __name__ == "__main__":
     for name, part in {"over": over, "hand": by_hand, "known": known, "pause": pause, "endless": endless, "speech": speech, "ping": ping, "keep": keep, "still": still, "slow": slow, "arrive": arrive,
-                       "caught": caught, "hands": hands, "answer": answer, "which": which, "luck": luck, "learn": learn, "letter": letter, "areas": areas, "gone": gone, "note": note}.items():
+                       "caught": caught, "hands": hands, "answer": answer, "which": which, "luck": luck, "learn": learn, "letter": letter, "areas": areas, "gone": gone, "note": note, "white": white, "tell": tell}.items():
         if not ONLY or name in ONLY:
             part()
     shutil.rmtree(TMP, ignore_errors=True)
