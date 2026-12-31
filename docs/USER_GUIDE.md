@@ -301,7 +301,7 @@ Each of them uses all your lights, also one that is on its own.
 | | What the lights do | Behind the monitor | Round the desk | Keyboard | In the room |
 |---|---|---|---|---|---|
 | **Cinema** | dim neutral white that never changes, about a tenth of what the lights can give | yes | dark | dark | dark |
-| **Movie** | follow the screen softly; a cut takes almost half a second; dark scenes stay dark | yes | less | dark | less |
+| **Movie** | follow the screen softly; a cut comes softly, within about a quarter of a second; dark scenes stay dark | yes | less | dark | less |
 | **Game** | follow the screen at once, in stronger colors | yes | yes | yes | yes |
 | **Competitive** | follow the screen slowly, dim and pale; W A S D, Space, left Shift and Ctrl are white | yes | dark | those keys | dark |
 | **Sport** | follow the screen, wide and even; stay a little lit when it is black | yes | yes | less | less |
@@ -315,8 +315,8 @@ Each of them uses all your lights, also one that is on its own.
 | **Relax** | the colors of a sunset, once round in a minute | yes | less | less | less |
 | **Video Call** | bright neutral white from the lights in front of you | yes | dark | less | lamps in front |
 
-- **Ambient light**, at the right of the page Profiles, has the sliders for the one that shows. **Brightness**: at 50 % the lights are as bright as the picture, and at 100 % they give all they can in
-  the colors of the picture, also in dark scenes. Black stays dark. **Speed**: at 100 % nothing is held back. That is the quickest and also the most restless. **How much each place gets**: the light
+- **Ambient light**, at the right of the page Profiles, has the sliders for the one that shows. **Brightness**: at 50 % the lights are as bright as the picture, and at 100 % dark
+  parts get up to four times as much light. What is darker in the picture stays darker, and black stays dark. **Speed**: at 100 % nothing is held back. That is the quickest and also the most restless. **How much each place gets**: the light
   behind the monitor, round the desk, of the keyboard and in the room. **Reset** brings back how it was.
 - Tell the app where your lights are, on the pages **Desk** and **Room**. Without a strip behind a monitor, the one round the desk takes its part, and without any strip the keyboard does.
 - **Make it your own** makes a copy, such as "My Movie", in the same list and opens it in the Studio. The ready-made one stays as it is. There the layers called *Darker* say how much less light a
@@ -502,7 +502,7 @@ glow in the colors of the nearest part. To begin, take the ready-made profile **
 - Place your lights on the **Desk** page, and say there that a strip is behind a monitor. Without that the app takes the monitors to be side by side at the back of the desk.
 - To try it, open a picture that is red on the left and blue on the right: seen from the front, the wall must be red on the left too, and the colors must meet at the middle.
 - *Which screen*: with several monitors each light follows the one that it stands at, or all follow the one that you choose.
-- *Depth of the edge*: how far into the picture the lights look. *Calm*: small changes come softer; a cut still comes at once. *Time for a sudden change*: more than 0 makes a cut softer too. *Strength of the colors*: 0 is gray, 2 is stronger than on the screen.
+- *Depth of the edge*: how far into the picture the lights look. *Calm*: small changes come softer; a cut still comes at once. *Time for a sudden change*: more than 0 makes a cut softer too, up to 1.2 s; a small number does very little. *Strength of the colors*: 0 is gray, 2 is stronger than on the screen.
 - *Light when the screen is black*: 0 keeps the lights dark, more gives a soft white glow.
 - The nearer the strip is to the wall, the clearer the picture goes on. That is about where it really is: the distance that you type only makes the light a little softer, and only above 80 mm.
   The color of the wall matters more, as the lights make up for it as far as they can. Both can be set for a strip behind a monitor, upright behind the desk or on a wall.

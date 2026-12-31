@@ -31,9 +31,9 @@ SETTLES, SLIP = 1., .2      # seconds that new bars must stay the same, and how 
 DARK = .01, .02             # red, green and blue of a light together, at most 3: goes out below the first, and on above the second. In less than that an LED has
                             # one or two steps of each color, and gray turns blue or green
 STILL, THERE = .01, .002    # in the square root of light: less than that is no change, and so near to it a change has arrived. 1 / 255 on a screen is .003 to .013
-FULL = .03, .2               # in the square root of light: at the most brightness a picture darker than the first stays dark, and from the second on, (51, 51, 51), a light gives all it can
+SLOWEST = 1.2                # seconds of `ease` that count in full; less counts by its square, see Calm
 NOISE = .03                  # what is this far off its aim, in the same measure, is followed twice as fast as noise is, and three times as far ten times as fast
-LEVEL = .3                   # how calm the light is at least that is made brighter than the picture: noise would get up to nine times as large. See Calm
+LEVEL = .3                   # how calm the light is at least that is made brighter than the picture: noise would get up to twice as large. See Calm
 GLOW = .06                  # the most light of a light that glows where the screen is black
 
 
@@ -211,8 +211,8 @@ class Calm:
     """Follows what the lights should show: a change that is seen at once is shown at once, and small ones, as from noise or a slow film, take up to a second.
     It never goes past its aim, and a light goes out as a whole and not one color after the other. In the square root of light, in which equal steps look about equal."""
     def __init__(self, amount, ease=0.):
-        """`ease`: seconds that also a cut takes."""
-        self.slow, self.ease, self.shown, self.last = amount, ease, None, None  # moves: which lights are on their way, and most: how far off they were of late
+        """`ease`: seconds that also a cut takes, all of them at SLOWEST and ever fewer below, .03 at .2: with .2 in full the light came 0.4 s after a cut, which looked late and not calm."""
+        self.slow, self.ease, self.shown, self.last = amount, ease * min(ease / SLOWEST, 1), None, None  # moves: which lights are on their way, and most: how far off they were of late
 
     def step(self, wanted, now):
         if self.shown is None or self.shown.shape != wanted.shape:
@@ -233,19 +233,17 @@ class Calm:
 
 
 def lifted(light, much):
-    """The same colors with more light, up to all that a light can give where `much` is 1. What is as good as black stays dark, as its color is only noise.
-    In the square root of light, in which equal steps look about equal."""
+    """The same colors with more light, where `much` is 1 up to four times as much of the dark ones, and white as it is. What is darker on the screen stays darker:
+    a curve that gave all that a light can from (51, 51, 51) on made a night and a day look the same. In the square root of light, in which equal steps look about equal."""
     most = light.max(axis=1, keepdims=True)
     root = np.sqrt(most)
-    part = np.clip((root - FULL[0]) / (FULL[1] - FULL[0]), 0, 1)
-    aim = root + much * (np.maximum(part * part * (3 - 2 * part), root) - root)
-    return light * aim ** 2 / np.maximum(most, 1e-9)
+    return light * (root + much * root * (1 - root)) ** 2 / np.maximum(most, 1e-9)
 
 
 def tinted(light, vivid, back, glow=0., bright=.5):
     """The light that the lights give: with stronger or weaker colors than the screen, and so that it looks right on a wall that gives back `back` of it (linear).
     That never takes more current than without, and too much light keeps its hue. `glow`, 0 to 1: how much of a white glow stays where the screen is black.
-    `bright`: .5 is the light of the screen, 1 all that the lights can give in its colors, 0 none."""
+    `bright`: .5 is the light of the screen, 1 up to four times as much, see lifted(), 0 none."""
     if vivid != 1 or glow or bright > .5:
         gray = (light @ (.2126, .7152, .0722))[:, None]
         light, glows = np.maximum(gray + (light - gray) * vivid, 0), np.maximum(glow * GLOW - gray, 0)

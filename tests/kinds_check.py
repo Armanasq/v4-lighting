@@ -11,10 +11,10 @@ what was wrong in that is said at the end:
 
   kind               light from  for                              white  black  falls s  sat   desk  keys  room   and unlike the one next to it
   Cinema             nothing     films as they were graded        .10    .10    never    0     0     0     0      does not follow the film
-  Movie              screen      films and series                 .69    0      .41      .86   .53   0     .41    a cut takes its time, the keyboard is dark
+  Movie              screen      films and series                 .69    0      .12      .86   .53   0     .41    a cut is soft but not late, the keyboard is dark
   Game               screen      most games                       1      0      .05      .93   1     .8    1      at once, stronger colors, all lights
   Competitive        screen      shooters                         .26    0      1.49     .62   0     map   0      dim and slow: a flash does not reach the wall
-  Sport              screen      football, racing                 1      .036   .28      .83   .9    .4    .7     steady when the camera pans, never black
+  Sport              screen      football, racing                 1      .036   .20      .83   .9    .4    .7     steady when the camera pans, never black
   Office             the hour    working by day                   .55    .55    never    .38   .6    .5    1      follows the clock, nothing else
   Ambient Focus      the clock   50 minutes of work              see focus_check.py                               one day over the desk, bright from morning to evening; then the moon and the stars
   Coding at Night    nothing     working in the dark              .08    .08    never    .97   0     .75   0      little and warm, the keys can be read
@@ -27,19 +27,19 @@ what was wrong in that is said at the end:
 
 By hand:
   light   89 / 255 as sent is .0999 of the light (sRGB), a tenth of white as ITU-R BT.2035 has it behind the monitor of a film's maker; 217 / 255 is .694; 140 / 255 is .262
-  falls   the light goes to its aim by 1 / e in `ease` seconds, counted in its square root. A tenth of the light is .316 of the root: ln(1 / .316) = 1.151 times ease, so
-          .35 s and 1.2 give .40 and 1.38. Sport stops at its glow, .19 of the root: ln(.81 / .126) x .15 = .28 s. Music and Picture stops so near to a tenth that it says nothing
+  falls   the light goes to its aim by 1 / e in `ease` x ease / 1.2 seconds, counted in its square root. A tenth of the light is .316 of the root: ln(1 / .316) = 1.151 times that, so
+          .35 s (.102) and 1.2 give .12 and 1.38. Sport, .36 (.108), stops at its glow, .19 of the root: ln(.81 / .126) x .108 = .20 s. Music and Picture stops so near to a tenth that it says nothing
   sat     (200, 80, 80) is (.578, .080, .080) of light, of which the gray is .186. Times 1.3 away from that gray it is (.695, .048, .048), so 1 - .069 = .93; times .5 .65; .9 .83; 1.4 .95. Of the whites as published: ffe4ce 1 - .62, ff932c 1 - .025, ffb46b 1 - .15
   layers  a place that gets .55 of the light gets it as sent, and sRGB is not a pure power: a tenth of the light then is .084 and not .1 of what the screen's layer gives, so
-          1.38 becomes 1.49 and .40 becomes .41, and .65 of color becomes .62, .95 becomes .92 (under .376 of the light)
+          1.38 becomes 1.49 and .12 stays .12, and .65 of color becomes .62, .95 becomes .92 (under .376 of the light)
   black   glow .6 of ambient.GLOW, .06, is .036
 Pass criteria:
   table   every number above within .03, "falls" within .06 s, shares within .03
   steady  a page of text that stands still: after 6 s every kind but Party, Relax and Ambient Focus, which move by themselves, sends the same bytes, so the service rests
   grain   a dark film with grain, (30, 30, 30) and noise of 12 for each pixel, another one 24 times a second: no light of any kind changes by more than .02 (OKLab, about what
           one can just see) from one picture to the next
-  flash   a white flash of .1 s on black: by hand (1 - e^(-.1 / 1.2))^2 = .64 % of the light of its white with Competitive and 6.2 % with Movie, with the layers above 1.2 % and
-          6.5 %, within a quarter of that; and all of it with Game
+  flash   a white flash of .1 s on black: by hand (1 - e^(-.1 / 1.2))^2 = .64 % of the light of its white with Competitive and (1 - e^(-.1 / .102))^2 = 39 % with Movie, with the layers above 1.2 % and
+          39 %, within a quarter of that; and all of it with Game
   pan     stripes 75 mm wide that pass at a picture's width a second: the lights behind move with Sport at most a third as much as with Game
   sound   music on a black screen: Music and Picture and Party move, by at least .1 of lightness, and every other kind sends what it sends in silence
   strobe  white and black 5 times a second, and music: at most 3 flashes a second with any kind, by the reading of WCAG 2.3.1 in tests/native/engine_check.py
@@ -54,13 +54,16 @@ Pass criteria:
   before  what showed before the first of these kinds is kept, over two kinds, a rename and a restart, is not tidied away, and is gone once another profile was chosen
   copied  a kind that was changed: the ready-made one is the same as before, and one can be reset
   dials   the sliders of ambient light (v4/core/dials.py). Movie with brightness, speed and the monitor at 1: a dark red picture, (60, 20, 20), is (.0452, .0070, .0070) of light, the
-          root of .0452 is .213 and over ambient.FULL, so the lights give all they can, within .02, and .155 as much green as red, within .03. A black picture stays black. A cut to
+          root of .0452 is .213, which 1 - (1 - .213)^2 makes .381, .145 of light, within .02, and .155 as much green as red, within .03. Gray of 51, 128 and 255 comes out as 92, 191
+          and 255, within 3: what is darker stays darker. At a Speed of .59 a cut has nine tenths of its way behind it after at most .1 s. A black picture stays black. A cut to
           black is over after two pictures at 60 a second. There are at most 3 flashes a second, grain makes no step over .02, and a page that stands still lets the service
           rest. At brightness 0 nothing is lit. Cinema at 1 gives all its white, and at .35 again what it gave before (89 / 255), within 1 of 255. A slider that is set to what it
           shows changes no kind's light by more than 1 of 255, and each shows what it was set to, within .01
 What was wrong in these criteria, found at the first run: falls, sat and flash had been worked out without "layers" and without the glow (Competitive 1.38 s, .65 and at most 1 %,
 Sport .17 s, Music and Picture .95), three whites had a "sat" from memory, and "steady" had Music and Picture among those that move, which rests in silence. "sound" was right and failed: that kind moved
 by .06 of lightness only, until its rings got a darker rest and a brighter middle.
+Changed on 31 December 2026, after its user found the light late and not true to the picture: until then `ease` counted in full (Movie .41 s, Sport .28 s, a flash 6.5 % with Movie), and "dials" asked that
+at full brightness a dark red of 60 gives all that a light can, by which 51 and 255 looked the same.
 """
 import copy
 import importlib.util
@@ -84,8 +87,8 @@ from v4.window import light  # noqa: E402
 
 N = None  # not measured
 TABLE = {  # white, black, falls, sat, desk, keys, room
-    "Cinema": (.10, .10, N, 0, 0, 0, 0), "Movie": (.694, 0, .41, .861, .53, 0, .41), "Game": (1, 0, 0, .931, 1, .8, 1), "Competitive": (.262, 0, 1.49, .622, 0, N, 0),
-    "Sport": (1, .036, .28, .832, .9, .4, .7), "Office": (.55, .55, N, .38, .6, .5, 1), "Ambient Focus": (N, N, N, N, N, N, N), "Coding at Night": (.08, .08, N, .975, 0, .75, 0), "Reading": (1, 1, N, .853, 1, .35, 1),
+    "Cinema": (.10, .10, N, 0, 0, 0, 0), "Movie": (.694, 0, .12, .861, .53, 0, .41), "Game": (1, 0, 0, .931, 1, .8, 1), "Competitive": (.262, 0, 1.49, .622, 0, N, 0),
+    "Sport": (1, .036, .20, .832, .9, .4, .7), "Office": (.55, .55, N, .38, .6, .5, 1), "Ambient Focus": (N, N, N, N, N, N, N), "Coding at Night": (.08, .08, N, .975, 0, .75, 0), "Reading": (1, 1, N, .853, 1, .35, 1),
     "Music and Picture": (.117, .010, N, .918, 1, 1, 1), "Spatial Music": (N, N, N, N, N, N, N), "Party": (N, N, N, N, N, N, N), "Relax": (N, N, N, N, N, N, N), "Video Call": (1, 1, N, N, 0, .25, 1)}
 MOVING, HEARS = {"Party", "Relax", "Ambient Focus"}, {"Music and Picture", "Spatial Music", "Party"}
 FPS, MONITOR = 30, screen.Monitor(0, 0, 1920, 1080, 597, 336)
@@ -109,7 +112,7 @@ def page(t):
 # {name: (seconds, pictures in a second, what is on the screen, whether music plays)}
 SCENES = {
     "white": (5, FPS, lambda t: picture((255, 255, 255)), False), "cut": (8, 60, lambda t: picture((255, 255, 255) if t < 4 else (0, 0, 0)), False),
-    "red": (5, FPS, lambda t: picture((200, 80, 80)), False), "dark red": (5, FPS, lambda t: picture((60, 20, 20)), False), "fade": (8, FPS, lambda t: picture([255 * max(0, 1 - t / 6)] * 3), False),
+    "red": (5, FPS, lambda t: picture((200, 80, 80)), False), "dark red": (5, FPS, lambda t: picture((60, 20, 20)), False), "51": (2, FPS, lambda t: picture((51,) * 3), False), "128": (2, FPS, lambda t: picture((128,) * 3), False), "fade": (8, FPS, lambda t: picture([255 * max(0, 1 - t / 6)] * 3), False),
     "grain": (6, 60, grain, False), "page": (8, FPS, page, False), "flash": (5, 60, lambda t: picture((255, 255, 255) if 4 <= t < 4.099 else (0, 0, 0)), False),
     "pan": (6, FPS, lambda t: np.where((((X + t) * 597 / 75).astype(int) % 2)[..., None], (230, 200, 40), (20, 60, 200)), False),
     "sound": (8, FPS, lambda t: picture((0, 0, 0)), True), "strobe": (6, 60, lambda t: picture((255, 255, 255) if int(t * 10) % 2 else (0, 0, 0)), True)}
@@ -191,7 +194,7 @@ def behave(films):
     check("grain", max(steps.values()) <= .02, f"largest step {max(steps.values()):.4f} with {max(steps, key=steps.get)}")
     behind = lambda name, scene_: linear(films[name][scene_][:, PLACES["behind"]]).max(axis=2).mean(axis=1)  # noqa: E731
     reach = {name: behind(name, "flash")[240:].max() / behind(name, "white")[-1] for name in ("Competitive", "Movie", "Game")}
-    check("flash", abs(reach["Competitive"] - .012) <= .003 and abs(reach["Movie"] - .065) <= .016 and reach["Game"] > .95, " ".join(f"{name} {100 * value:.1f} %" for name, value in reach.items()))
+    check("flash", abs(reach["Competitive"] - .012) <= .003 and abs(reach["Movie"] - .39) <= .1 and reach["Game"] > .95, " ".join(f"{name} {100 * value:.1f} %" for name, value in reach.items()))
     pan = {name: pictures.oklab(linear(films[name]["pan"][60:, PLACES["behind"]])).std(axis=0).mean() for name in ("Movie", "Game", "Competitive", "Sport")}
     check("pan", pan["Sport"] <= pan["Game"] / 3, " ".join(f"{name} {value:.3f}" for name, value in pan.items()))
     moves = {name: np.ptp(lab(films[name]["sound"][60:])[..., 0], axis=0).max() for name in films if name not in MOVING - HEARS}
@@ -303,15 +306,21 @@ def sliders(pool):
         return layers
     kind = {name: make for name, _, make in kinds.KINDS}
     full = {"light": 1., "speed": 1., "behind": 1.}
-    layers = {"full": set_(kind["Movie"], **full), "off": set_(kind["Movie"], light=0.), "white": set_(kind["Cinema"], light=1.), "back": set_(lambda: set_(kind["Cinema"], light=1.), light=.35)}
-    jobs = [("full", name) for name in ("dark red", "sound", "cut", "strobe", "grain", "page", "flash")] + [("off", "white"), ("white", "white"), ("back", "white")]
+    layers = {"full": set_(kind["Movie"], **full), "off": set_(kind["Movie"], light=0.), "white": set_(kind["Cinema"], light=1.), "back": set_(lambda: set_(kind["Cinema"], light=1.), light=.35),
+              "medium": set_(kind["Movie"], speed=.59)}
+    jobs = [("full", name) for name in ("dark red", "sound", "cut", "strobe", "grain", "page", "flash")] + [("off", "white"), ("white", "white"), ("back", "white"), ("full", "51"), ("full", "128"), ("full", "white"), ("medium", "cut")]
     film = dict(zip(jobs, pool.map(play, [(layers[name], scene_, 12.) for name, scene_ in jobs])))
     behind = {job: linear(one[:, PLACES["behind"]]) for job, one in film.items()}
     red, cut, page_ = behind["full", "dark red"][-1].mean(axis=0), behind["full", "cut"].max(axis=(1, 2)), film["full", "page"]
     grains = np.linalg.norm(np.diff(pictures.oklab(behind["full", "grain"][120:]), axis=0), axis=2).max()
     quick = max(flashes(film["full", name]) for name in ("strobe", "flash"))
-    odd = [f"dark red {red.round(3)}"] * (abs(red[0] - 1) > .02 or abs(red[1] / red[0] - .155) > .03) + ["black is not black"] * bool(film["full", "sound"][-1].any())
+    odd = [f"dark red {red.round(3)}"] * (abs(red[0] - .145) > .02 or abs(red[1] / red[0] - .155) > .03) + ["black is not black"] * bool(film["full", "sound"][-1].any())
     odd += [f"cut {cut[240:244].round(3)}"] * (cut[242] > .1) + [f"{quick} flashes"] * (quick > 3) + [f"grain {grains:.3f}"] * (grains > .02)
+    grays = [int(film["full", name][-1][PLACES["behind"]].max()) for name in ("51", "128", "white")]
+    odd += [f"grays {grays}"] * (max(abs(a - b) for a, b in zip(grays, (92, 191, 255))) > 3)
+    way = film["medium", "cut"][:, PLACES["behind"]].max(axis=2).mean(axis=1)
+    late = int(np.flatnonzero(way[240:] <= .1 * way[239])[0]) / 60
+    odd += [f"a cut at Speed .59 takes {late:.2f} s"] * (late > .1)
     odd += ["never rests"] * bool((page_[6 * FPS:] != page_[-1]).any()) + ["not off"] * bool(film["off", "white"][-1].any())
     odd += [f"Cinema {film[name, 'white'][-1][0]}" for name, want in (("white", 255), ("back", 89)) if abs(film[name, "white"][-1][PLACES["behind"]].astype(int) - want).max() > 1]
     for name, make in kind.items():
@@ -321,7 +330,7 @@ def sliders(pool):
                 found = dials.dials(set_(make, **{what: to}))
                 if abs(({**found, **found["places"]})[what] - to) > .01:
                     odd.append(f"{name}: {what} set to {to:.2f}")
-    check("dials", not odd, "; ".join(odd) or f"dark red gives {red.round(3)}, grain at most {grains:.4f}, {quick} flashes")
+    check("dials", not odd, "; ".join(odd) or f"dark red gives {red.round(3)}, grays {grays}, a cut at Speed .59 takes {late:.2f} s, grain at most {grains:.4f}, {quick} flashes")
 
 
 def side_by_side(folder):
@@ -349,7 +358,7 @@ def side_by_side(folder):
 
 def films(layers, pool):
     """{name: {scene: what the lights got}} of these {name: layers}."""
-    jobs = [(name, scene_) for name in layers for scene_ in SCENES if scene_ != "dark red"]
+    jobs = [(name, scene_) for name in layers for scene_ in SCENES if scene_ not in ("dark red", "51", "128")]
     found = {name: {} for name in layers}
     for (name, scene_), film in zip(jobs, pool.map(play, [(layers[name], scene_, 12.) for name, scene_ in jobs], chunksize=2)):
         found[name][scene_] = film

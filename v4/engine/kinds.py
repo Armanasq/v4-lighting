@@ -59,7 +59,7 @@ def competitive():
 
 
 def sport():
-    return [screen(depth=.6, smooth=.8, ease=.15, vivid=.9, glow=.6), *places(desk=.9, gear=.4, room=.7)]
+    return [screen(depth=.6, smooth=.8, ease=.36, vivid=.9, glow=.6), *places(desk=.9, gear=.4, room=.7)]
 
 
 def office():

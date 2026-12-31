@@ -70,8 +70,10 @@ So its delay costs more than its runs. A controller that takes every LED 60 time
 
 - A cut has 90 % of its way behind it after two pictures at 60 a second, also at the calmest setting. Nothing goes past its aim. Film grain moves an LED by one step at most, .3 times a second.
 - A light goes out as a whole color and comes back at twice that light, so gray never turns blue or green in the dark. What is darker than about 20 of 255 on the screen may therefore show as black.
-- With *Brightness* over .5 (`ambient.lifted`) the light is smoothed first and made brighter after that, and is at least as calm as `ambient.LEVEL`: the other way round, film grain in a dark scene made steps
-  of .10 in Oklab, and so .01. `kinds_check.py`, "dials", has the limit of .02.
+- With *Brightness* over .5 (`ambient.lifted`) the light is smoothed first and made brighter after that, and is at least as calm as `ambient.LEVEL`. The root of the light r becomes 1 - (1 - r)²
+  at 1, so dark parts get up to four times as much light, and gray of 51, 128 and 255 comes out as 93, 189 and 255. Before 31 December 2026 all from 51 on came out as 248 to 255: bright, but no longer the picture.
+- `ease` counts by its square below 1.2 s. With .202 in full, a Movie at a Speed of 59 %, a cut took 317 ms to nine tenths and 400 ms on an SP548E, and what moved was 151 and 220 ms behind.
+  Now that is 50, 100, 24 and 90 ms. Of these the SP548E alone takes 50 to 70. Calculated with the times measured on a real one, not filmed.
 - Black bars count after 1 s. Another picture in between for .2 s changes nothing.
 - The flash limiter of the engine comes after all this and is as strict as for every other effect.
 - A light always gets the newest picture. One that takes 5 times too long is not later after 10 minutes than at the start.

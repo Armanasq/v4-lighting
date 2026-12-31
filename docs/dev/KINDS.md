@@ -21,10 +21,10 @@ Nearest to each other: Relax and Party .28, Coding at Night and Cinema .28, Rela
 
 | | Light for white | for black | A cut to black falls to a tenth in | A white flash of .1 s reaches | Moves with a pan (OKLab) |
 | --- | --- | --- | --- | --- | --- |
-| Movie | .69 | 0 | .40 s | 6.5 % | .013 |
+| Movie | .69 | 0 | .12 s | 40 % | .004 |
 | Game | 1 | 0 | at once | all | .011 |
 | Competitive | .26 | 0 | 1.48 s | 1.2 % | .002 |
-| Sport | 1 | .036 | .27 s | | .002 |
+| Sport | 1 | .036 | .20 s | | .003 |
 | Music and Picture | .12, to 1 with the bass | .010 | | | |
 
 **Left out, by the same measure:**
