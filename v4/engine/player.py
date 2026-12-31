@@ -38,6 +38,8 @@ class Player:
         self.pressed = 0  # how many keys were pressed, as far as an effect listens to them
         self.locked = False  # whether the screen is, as the service says
         self.told = True  # whether the system says how long there was no key and no mouse
+        self.hand = None  # where the last key lies, if an effect listens to the keys
+        self.saver = None  # the layer of a screen saver, which all lights show instead of their looks as long as there is one, see service/saving.py
         self.afresh = False  # another look starts without the engine's own fade, as service/change.py moves it over the desk
 
     def arrange(self, data, devices, leads, app="", net="", by=""):
@@ -205,6 +207,7 @@ class Player:
         name = self.inside if board == INSIDE else next((name for name in self.keys if board and name.startswith(board)), "")
         point = self.keys.get(name, {}).get(place) or self.keys[self.main.id].get(place)
         if point:
+            self.hand = tuple(point[:2])
             self.touch(point)
 
     def touch(self, point):
@@ -308,14 +311,24 @@ class Player:
         self.happened, self.last = [], now
         if readings != self.heard:
             self.heard, self.level = readings, {key: self.plain.get(key) or self.levels(look, readings) for key, look in self.looks.items()}
+        saver, held = self.saver, None
         for key, engine in self.engines.items():
             for x, y, *z in self.waiting:
                 engine.touch(x, y, now, 1., *z)
+            if saver:
+                if self.drawn.get(key, (None,))[0] != "saver":
+                    self.drawn[key] = "saver", None, now  # so that afterwards the look is worked out as if it were new
+                    self.pointed.discard(key), self.watching.discard(key)
+                    self.meant.update({name: {"pattern": "", "colors": [], "seconds": 0., "level": self.shown[name][2]} for name in self.stage[key][1] if name in self.places})
+                held = held or {"tempo": 1., "layers": [saver]}
+                found.update(engine.render(held, now))
+                continue
             if sound:
                 engine.bands([float(v) for v in sound.bands])
                 engine.music(sound.moment())
             passed = sum(idle >= after for after in looks.wakes(self.looks[key]))
             before, _, since = self.drawn.get(key, ((None,), None, 0.))
+            before = (None,) if before == "saver" else before
             said = passed, self.level[key], painted
             if before != said and (before[0] != passed or not 0 <= now - since < pause):
                 look, alone = self.shape(key, idle, said[1])
@@ -346,7 +359,7 @@ class Player:
         row, column = FOLLOWED
         at = 3 * (row * self.main.columns + column) if row < self.main.rows and column < self.main.columns else 0
         for name, (_, mode, _) in self.shown.items():
-            if mode == "mirror":
+            if mode == "mirror" and not saver:
                 own, columns = found[name], self.places[name][0].columns
                 frame = bytearray(found[self.main.id][at:at + 3] * (len(own) // 3))
                 for row, column in painted.get(name, ()):  # what programs color shows there too

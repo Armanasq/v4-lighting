@@ -23,6 +23,7 @@ def main():
     group.add_argument("--signal", nargs=2, metavar=("NAME", "VALUE"),
                        help="set a signal that effects can follow, for 10 seconds. Switch it on in Settings, Apps first")
     group.add_argument("--event", metavar="NAME", help="say that something happened, for effects that wait for it. Switch it on in Settings, Apps first")
+    group.add_argument("--saver", nargs="?", const="", metavar="NAME", help="start the screen saver now, the chosen one or the one with this name")
     group.add_argument("--import-legacy", type=Path, metavar="FOLDER", help="add looks from the earlier app")
     group.add_argument("--import-vendors", action="store_true", help="refresh lighting looks from available vendor profiles")
     group.add_argument("--import-chroma", type=Path, metavar="FILE", help="import a Razer Studio .ChromaEffects export")
@@ -61,6 +62,12 @@ def main():
         except (OSError, ValueError):  # ValueError: no answer in JSON, so whatever is there is not ours
             sys.exit("V4 Lighting does not listen to programs: it is not running, or this is switched off in Settings, Apps.")
         sys.exit(None if said.get("ok") else said.get("why"))
+    if args.saver is not None:
+        if sys.platform != "win32":
+            from v4.system import qt
+            qt.load()
+        from v4.window import saver
+        return saver.run("" if args.saver == "idle" else args.saver, args.saver)
     if args.sensors:
         from v4.system import sensors
         if sensors.WINDOWS:
@@ -187,7 +194,7 @@ if __name__ == "__main__":
             stop(f"{part} is installed, but V4 Lighting can't use it: {error}")
         if sys.platform == "win32":
             sys.exit(f"Python is missing {part}. Run: py -3.13 -m pip install -r requirements-windows.txt")
-        if "--service" in sys.argv:
+        if "--service" in sys.argv or sys.argv[1:] == ["--saver", "idle"]:  # nobody is there to answer
             sys.exit(f"Python is missing {part}. Open V4 Lighting to install it.")
         from v4.system import setup
         worked, message = setup.offer(job)

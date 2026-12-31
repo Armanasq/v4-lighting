@@ -5,7 +5,7 @@ listed. "about", where there is one, says what a look shows. "whole_desk": True 
 that is on its own, for as long as it shows, see core/looks.py shown(). Positions in "keys" are names from core/layout.py.
 """
 
-from ..core import looks, palettes
+from ..core import looks, palettes, savers
 from . import kinds, scenes
 
 PALETTES = {name: colors for name, (_, colors) in palettes.PALETTES.items()}
@@ -317,3 +317,6 @@ SAMPLES.append({"name": "Word by Word", "category": "Strips", "whole_desk": True
                 "about": "What you type becomes a wall of light: each key moves a block one notch down both sides, and when the ring is full the whole place glows up.",
                 "look": {"layers": [{"pattern": "typed", "colors": [0x00B4FF, 0xFF3C8C, 0xFFB428, 0x6E3CFF, 0x14DC96], "background": 0x01030A},
                                     {"pattern": "glow", "colors": [0xFFFFFF, 0x78C8FF], "blend": "add", "lights": [{"group": "keyboards"}]}]}})
+
+SAMPLES += [{"name": {"fireflies": "Fireflies in the Room"}.get(name, saver.label.title()), "category": "Screen savers", "whole_desk": True, "look": {"pattern": "saver", "saver": {"name": name}},
+             "about": saver.about + " Here the lights play it alone, also while the monitor shows something else or is off."} for name, saver in savers.SAVERS.items() if name != savers.OWN]

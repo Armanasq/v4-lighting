@@ -5,6 +5,7 @@ Each is a class Show in a module of its own, loaded when it is first shown and g
 
     show = Show(stage)                    a Stage: where all lights are. arrange(stage) when they move
     show.tell(values, colors, tempo)      {parameter: value} and the colors, whenever the user changes one
+    show.layer                            the whole layer, set before tell()
     show.touch(x, y, z, strength, now)    a key or a click, in mm from the middle of the desk's top
     show.music(Music)                     the latest of what is heard
     show.point((x, y) or None, now)       where the mouse pointer is, 0 to 1 over all screens. Only if the pattern reacts to it
@@ -22,7 +23,7 @@ import numpy as np
 
 from ..core import pictures, scene
 
-SHOWS = {name: name for name in ("sea", "drummer", "unsent", "silence", "elsewhere", "sealed", "being", "dream")}  # pattern: its module
+SHOWS = {name: name for name in ("sea", "drummer", "unsent", "silence", "elsewhere", "sealed", "being", "dream", "saver")}  # pattern: its module
 WALL, RING, FLOOR, DESK = "wall", "ring", "floor", "desk"  # where a light shines: from the desk at the wall behind it, from a monitor at that wall, at the floor, or it lies on the desk
 AWAY, NEAR = "away", 300.  # a strip somewhere else in the room: so many mm beyond the desk
 

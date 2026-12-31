@@ -313,7 +313,12 @@ def clean(raw, known=None):
     if not look and "look" in showing:
         problems.append("showing.look")
     data["showing"]["look"] = (look or data["looks"][0])["name"]
-    known = {"version", "revision", "looks", "groups", "regions", "mesh", "devices", "rules", "app", "change", "desk", "rooms", "places", "showing"}
+    if "saver" in raw:
+        from . import savers  # not above: it brings NumPy, which most programs that read this file do without
+        data["saver"], fine = savers.clean(raw["saver"] if _finite(raw["saver"]) else {})
+        fine = fine and _finite(raw["saver"])
+        problems += [] if fine else ["saver"]
+    known = {"version", "revision", "looks", "groups", "regions", "mesh", "devices", "rules", "app", "change", "desk", "rooms", "places", "showing", "saver"}
     for key in raw.keys() - known:
         if not _finite(raw[key]):
             problems.append(key)

@@ -16,6 +16,7 @@ from typing import NamedTuple
 
 from ..core import ipc, looks
 from ..core.store import Store
+from ..system import awake
 
 NAME = "V4 Lighting"
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
@@ -51,7 +52,7 @@ def menu(state):
              for wanted in (True, False)]
     profiles = parts[0] + ((LINE,) if all(parts) else ()) + parts[1]
     return (Item(f"Open {NAME}", "open", default=True), LINE, Item("Profile", items=profiles),
-            Item("Turn the lights on", "on") if state.off else Item("Turn the lights off", "off"), LINE, Item(f"Quit {NAME}", "quit"))
+            Item("Turn the lights on", "on") if state.off else Item("Turn the lights off", "off"), Item("Start the screen saver", "saver"), LINE, Item(f"Quit {NAME}", "quit"))
 
 
 def tooltip(state):
@@ -71,6 +72,8 @@ def run(command, open_window):
         elif command == "quit":
             ipc.send("close")  # the window first, else it starts the service again
             ipc.send("quit", "Quit was chosen in the menu of the icon")
+        elif command == "saver":
+            awake.begin()
         elif command == "off":
             Store().choose("off")
         elif command == "on":

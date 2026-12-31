@@ -252,7 +252,7 @@ class Settings(QObject):
         if sys.platform == "win32":
             name = next((by_original[style] for style in ("msi-aurora", "aurora-all", "steel") if style in by_original), None)
             rows += [[name, "Ctrl+Alt+Shift+8"]] if name else []
-        return rows + [["Next profile", "Ctrl+Menu"], ["Lights off", "Ctrl+Alt+Shift+0"]]
+        return rows + [["Next profile", "Ctrl+Menu"], ["Screen saver", "Ctrl+Alt+Shift+9"], ["Lights off", "Ctrl+Alt+Shift+0"]]
 
     @Property("QVariantList", constant=True)
     def ownKeys(self):

@@ -23,8 +23,8 @@ from ..devices.network import bluetooth
 from ..engine import inputs, keytest
 from ..engine.native import EngineError
 from ..engine.player import Player
-from ..system import battery, focus, former, pointer, screen, sensors, setup, steelseries_gg
-from . import diary, games, keeper, power_windows, programs, sleep, tray
+from ..system import awake, battery, focus, former, pointer, screen, sensors, setup, steelseries_gg
+from . import diary, games, keeper, power_windows, programs, saving, sleep, tray
 from .change import Change
 
 OVERRIDE = ipc.RUNTIME / "override"
@@ -65,7 +65,7 @@ class Hotkeys:
         import ctypes.wintypes
         self.user, self.message, self.byref = ctypes.windll.user32, ctypes.wintypes.MSG(), ctypes.byref
         self.actions = {number: (7, 48 + number, style) for style, (number, *_) in settings.STYLES.items()}
-        self.actions.update({0: (7, 48, "off"), 8: (7, 56, "msi-aurora"), 9: (2, 0x5D, "next")})
+        self.actions.update({0: (7, 48, "off"), 8: (7, 56, "msi-aurora"), 9: (2, 0x5D, "next"), 10: (7, 57, "saver")})
 
     def set(self, on):
         """Claim the shortcuts, or give them back to the other programs."""
@@ -83,6 +83,9 @@ class Hotkeys:
         while self.user and self.user.PeekMessageW(self.byref(self.message), None, 0, 0, 1):
             if self.message.message == 0x312:
                 style = self.actions[self.message.wParam - 100][2]
+                if style == "saver":
+                    awake.begin()
+                    continue
                 try:
                     store = Store()
                     if style == "msi-aurora":
@@ -123,6 +126,7 @@ class Service:
         self.sensors, self.readings, self.lit = sensors.Sensors(), {}, frozenset()  # lit: the ids of the lights that the hub has
         self.programs = programs.Programs(lambda: ([device for device in self.devices if device.id in self.lit], self.single, self.data, self.readings))
         self.games, self.diary = games.Games(), diary.Diary()
+        self.saving = saving.Saving()
         self.store = Store()
         self.data, self.app, self.by = self.store.data, "", ""  # the app whose rule applies, and the profile that comes by itself
         self.switching, self.held, self.deaf = switching.Switching(), None, ""  # held: gives the keys that are down. deaf: why it can't
@@ -473,6 +477,7 @@ class Service:
         self.refresh(now)
         if not self.engine:
             self.arrange(self.connected)
+        self.saving.step(now, self.idle, self.data, self.battery, self.elsewhere or bool(self.away), self.engine.hand)
         frame = {**self.who(now), "asleep": False, "devices": {}, "lights": {}, "ready": False, "follows": None}
         if not self.engine:
             self.live.publish({**frame, "status": self.trouble, "fix": "compiler"})
@@ -529,6 +534,7 @@ class Service:
             self.single = single
             self.show_points()
         frame.update(asleep=self.asleep, devices=self.hub.facts(), lights=lights, testing=testing)
+        self.engine.saver = None if testing else self.saving.layer
         follows = self.keep_step(now, lights)
         self.watch_lock(self.engine.locks)
         self.engine.locked = self.locked()
@@ -617,7 +623,7 @@ class Service:
             except OSError:
                 return 0
         keys = self.engine and self.engine.sources.get("keys")
-        return changed(ipc.RUNTIME), changed(self.store.path), bool(keys and keys.pressed), self.live.watched(), self.screen.seen and self.screen.seen.number, self.locked()
+        return changed(ipc.RUNTIME), self.saving.live.memory[:48], changed(self.store.path), bool(keys and keys.pressed), self.live.watched(), self.screen.seen and self.screen.seen.number, self.locked()
 
     def rest(self, seconds, before):
         """Wait, but no longer than until there is other news than `before`, or somebody comes back to the computer. It looks 20 times a second,

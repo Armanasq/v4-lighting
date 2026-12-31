@@ -1324,11 +1324,11 @@ class Bridge(QObject):
 
     @Property("QVariantList", constant=True)
     def effects(self):
-        """Every effect to pick. Not "follow": it needs a light to follow, which can't be picked yet. The wonders lie together, whatever they react to."""
+        """Every effect to pick. Not "follow": it needs a light to follow, which can't be picked yet. "saver" has its own page. The wonders lie together, whatever they react to."""
         place = {name: (number, i, group) for number, (group, names) in enumerate(GROUPS.items()) for i, name in enumerate(names)}
         found = [{"name": STILL, "label": "One color", "about": STILL_ABOUT, "reacts": "", "keys": False}] + [
             {"name": p.name, "label": p.label, "about": p.about, "reacts": "" if p.name in GROUPS["Wonders"] else p.reacts, "keys": "keys" in p.hears}
-            for p in native.patterns().values() if p.name != "follow"]
+            for p in native.patterns().values() if p.name not in ("follow", "saver")]
         found.sort(key=lambda e: place.get(e["name"], (len(GROUPS),))[:2])  # which keeps the order of the others
         return [{**e, "what": "effect/" + e["name"], "group": place[e["name"]][2] if e["name"] in place else SHELVES.get(e["reacts"], "More")} for e in found]
 
@@ -1574,6 +1574,8 @@ class Bridge(QObject):
 
     def _preview(self, what):
         kind, _, rest = what.partition("/")
+        if kind == "saver":  # its page gives the colors itself, see savers.py
+            return None
         if kind == "effect":
             layers = [{"pattern": "sync", "colors": [LAMP]} if rest == STILL else {"pattern": rest, **({"spread": 1} if rest in APART else {})}]
         elif kind == "sample":

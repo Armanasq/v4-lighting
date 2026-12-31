@@ -3,6 +3,7 @@ __pycache__/
 *.tmp
 style.txt
 lights.json
+seed.json
 profiles.broken.json
 looks.json
 looks.broken*.json

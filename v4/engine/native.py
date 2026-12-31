@@ -41,7 +41,7 @@ import sysconfig
 import tempfile
 import threading
 from ctypes import POINTER, Structure, byref, c_char_p, c_double, c_float, c_int, c_int32, c_int64, c_size_t, c_uint32, c_void_p
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -294,6 +294,8 @@ def patterns():
         reacts = ("", "keys", "sound", "pointer", "screen")[p.reacts & 15]
         found[name] = Pattern(len(found), name, p.label.decode(), p.about.decode(), reacts,
                               ("unused", "loop", "ramp", "any")[p.palette], tuple(p.colors[:p.count]), parameters, (*((reacts,) if reacts else ()), *(kind for bit, kind in SENSES if p.reacts & bit)))
+    # to the engine the same as a picture: its colors come with v4e_picture()
+    found["saver"] = replace(found["picture"], name="saver", label="Screen saver", about="A world that plays over all lights, as on the page Screen saver.", parameters={})
     return found
 
 
@@ -554,6 +556,7 @@ class Engine:
                 fresh = old[0] != (name, layer["pattern"])
                 show = made.show(layer["pattern"], self.stage()) if fresh else old[1]
                 show.real = self.real
+                show.layer = layer
                 show.tell({p.name: min(max(_number(layer.get(p.name), p.default), p.low), p.high) for p in pattern.parameters.values()}, layer.get("colors") or pattern.colors, _number(look.get("tempo"), 1.))
                 for touch in self._touches if fresh else ():
                     show.touch(*touch)

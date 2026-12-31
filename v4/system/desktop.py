@@ -97,10 +97,12 @@ def _binding(text):
 
 
 def _shortcuts():
-    yield from ((f"{KEY_PATH}aurora-{style}/", style, name, f"<Ctrl><Alt><Shift>{number}")
+    """(its place in the settings of GNOME, what the program is given, its name, the keys)."""
+    yield from ((f"{KEY_PATH}aurora-{style}/", ("--select", style), name, f"<Ctrl><Alt><Shift>{number}")
                 for style, (number, name, _) in STYLES.items())
-    yield f"{KEY_PATH}aurora-cycle/", "next", "Next style", "<Ctrl>Menu"
-    yield f"{KEY_PATH}aurora-stop/", "off", "Release the lights", "<Ctrl><Alt><Shift>0"
+    yield f"{KEY_PATH}aurora-cycle/", ("--select", "next"), "Next style", "<Ctrl>Menu"
+    yield f"{KEY_PATH}aurora-stop/", ("--select", "off"), "Release the lights", "<Ctrl><Alt><Shift>0"
+    yield f"{KEY_PATH}aurora-saver/", ("--saver",), "Start the screen saver", "<Ctrl><Alt><Shift>9"
 
 
 def _paths():
@@ -140,10 +142,10 @@ def install():
             if taken == _binding(keys):
                 name = ast.literal_eval(_gsettings("get", schema, "name"))
                 raise InstallError(f"{keys} is already used by {name}. Nothing was changed.")
-    for path, style, name, keys in own:
+    for path, words, name, keys in own:
         schema = f"{MEDIA_KEYS}.custom-keybinding:{path}"
         for key, value in (("name", f"V4 Lighting: {name}"), ("binding", keys),
-                           ("command", shlex.join(command("--select", style)))):
+                           ("command", shlex.join(command(*words)))):
             _gsettings("set", schema, key, repr(value))
     if own:
         _gsettings("set", MEDIA_KEYS, "custom-keybindings",

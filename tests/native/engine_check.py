@@ -109,7 +109,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / "tests/support")]
-from v4.core import color, scene, settings  # noqa: E402
+from v4.core import color, savers, scene, settings  # noqa: E402
 from v4.core.layout import KEYS  # noqa: E402
 from v4.core.scene import KEY, Device, Led, Place  # noqa: E402
 from v4.engine import native, samples  # noqa: E402
@@ -884,7 +884,8 @@ def samples_():
         look = s["look"]
         for layer in layers_of(look):
             ranges = known[layer["pattern"]].parameters
-            extra = set(layer) - set(ranges) - {"pattern", "colors", "brightness", "keys"} - ({"blend", "opacity", "lights", "when", "after", "signal", "only", "timeline", "label"} if "layers" in look else set())
+            own = {"saver"} if layer["pattern"] == "saver" and layer.get("saver") in [{"name": name} for name in savers.SAVERS] else set()  # which of the screen savers it shows
+            extra = set(layer) - set(ranges) - own - {"pattern", "colors", "brightness", "keys"} - ({"blend", "opacity", "lights", "when", "after", "signal", "only", "timeline", "label"} if "layers" in look else set())
             outside = [k for k, p in ranges.items() if k in layer and not p.low <= layer[k] <= p.high]
             if extra or outside or layer.get("blend", "add") not in native.BLENDS or not all(0 <= c <= 0xFFFFFF for c in layer.get("colors", ())):
                 wrong.append((s["name"], extra, outside))

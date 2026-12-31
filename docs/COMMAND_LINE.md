@@ -9,6 +9,7 @@ Without an option, the window opens. Only one of these options can be given at a
 | Option | What it does |
 |---|---|
 | `--select NAME` | Show a profile, and start the service if it does not run. `NAME` is described below |
+| `--saver [NAME]` | Start the [screen saver](USER_GUIDE.md#screen-saver), the chosen one or one of `marble`, `fireflies`, `whale`, `train`, `snow`, `river`, `lighthouse`, `seed` and `own` |
 | `--signal NAME VALUE` | Set a signal that effects can follow, for 10 seconds. See [below](#signals-and-colors-from-your-own-programs) |
 | `--sensors` | Print the temperatures and the speeds of fans and pumps, each with its name as a signal. Linux only. It only reads |
 | `--event NAME` | Say that something happened, for effects that change when a program says so. See [below](#signals-and-colors-from-your-own-programs) |
@@ -42,7 +43,7 @@ python3 v4lighting.py --select off
 
 ## A shortcut of your own
 
-On GNOME, `--install` sets Ctrl+Alt+Shift+1 to 7, Ctrl+Menu and Ctrl+Alt+Shift+0, and stops without a change if one of them is taken. On
+On GNOME, `--install` sets Ctrl+Alt+Shift+1 to 7, Ctrl+Menu, Ctrl+Alt+Shift+9 and Ctrl+Alt+Shift+0, and stops without a change if one of them is taken. On
 another desktop, give a command such as `python3 /path/to/v4lighting.py --select next` a shortcut in the keyboard settings of your system.
 
 ## Signals and colors from your own programs

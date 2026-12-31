@@ -67,7 +67,7 @@ made = []
 holder = tray.Tray(lambda owner: made.append(Shown(owner)) or made[-1])
 holder.follow(store.data)
 profiles = [(ODD, False), ("", None), ("Red", True)]
-expected = [("Open V4 Lighting", None), ("", None), ("Profile", None, profiles), ("Turn the lights off", None), ("", None), ("Quit V4 Lighting", None)]
+expected = [("Open V4 Lighting", None), ("", None), ("Profile", None, profiles), ("Turn the lights off", None), ("Start the screen saver", None), ("", None), ("Quit V4 Lighting", None)]
 check("menu", flat(holder.menu()) == expected and holder.menu()[0].default and holder.tooltip() == "V4 Lighting: Red", f"{flat(holder.menu())}")
 store.choose("off")
 holder.follow(store.data)
@@ -199,7 +199,7 @@ if sys.platform == "win32":
             found.append((text.value, bool(user.GetMenuState(menu, place, 0x400) & 8)))  # MF_CHECKED
         return found
     top, inside = lines(menu), lines(user.GetSubMenu(menu, 2))
-    check("windows", [text for text, _ in top] == ["Open V4 Lighting", "", "Profile", "Turn the lights off", "", "Quit V4 Lighting"]
+    check("windows", [text for text, _ in top] == ["Open V4 Lighting", "", "Profile", "Turn the lights off", "Start the screen saver", "", "Quit V4 Lighting"]
           and inside == [("Tom's_B\\W && co", False), ("", False), ("Red", True)] and sorted(commands.values()) == sorted(["open", "off", "quit", "show:Red", f"show:{ODD}"]),
           f"{inside}")
     user.DestroyMenu(menu)
