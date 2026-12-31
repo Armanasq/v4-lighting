@@ -116,7 +116,7 @@ Item {
             Keys.onEnterPressed: clicked()
             HoverHandler { cursorShape: Qt.PointingHandCursor }
             Tip { text: said.truncated ? said.text : "" }   // a long one is cut off in a small window
-            background: Rectangle { radius: 11; color: "#f0101217"; border.width: tab.visualFocus ? 2 : 1; border.color: tab.first.waits ? T.warn : "#8cffdf9e" }
+            background: Rectangle { radius: 11; color: "#f0101217"; border.width: tab.visualFocus ? 2 : 1; border.color: tab.visualFocus ? T.text : tab.first.waits ? T.warn : "#8cffdf9e" }
             contentItem: Item {
                 Icon { x: 10; anchors.verticalCenter: parent.verticalCenter; size: 13; name: tab.first.waits ? "triangle-alert" : "unlink"; ink: tab.first.waits ? T.warn : T.lamp }
                 Txt { id: said; x: 29; height: parent.height; width: parent.width - 39; size: 13; color: tab.first.waits ? T.warn : T.text
