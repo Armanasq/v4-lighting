@@ -94,6 +94,8 @@ Its distance is typed, chosen from four usual ones, or follows from the number o
 - Where a mistake can be seen it is said: at the field, and on the first view as well, with one button that puts it right.
 - No text lies on the glow of the lights. Over it words have a dark plate (Plate.qml), so that 4.5 to 1 holds also while everything is white.
 - A small picture of an effect shows the device as it lies, also the frame of a strip.
+- It is never black for long. It begins at the first moment that shows something, with a made-up beat and made-up keys on the device that one looks at, what was lit glows on while too little
+  is, and what stays too dim is brightened. So it is a picture, not a measurement: the lights themselves stay as dark as the effect says, and a profile is never brightened.
 
 ## Studio
 

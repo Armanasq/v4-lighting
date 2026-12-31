@@ -40,6 +40,12 @@ Pass criteria, written before each page was rebuilt, at 1440 x 900 and 820 x 520
             - own colors: with Ice Blue in the picture and other lights on, no pixel of its picture is of another hue than Ice Blue: the light of now does not shine into it
             - an answer, such as that a name is taken, stands less than 120 pixels below the field with the name (before: at the end of the panel) and moves no button
             - a tick of the window with all small pictures in view takes at most twice what it does on Gear, plus the time that the previews may take
+  begun     Studio and the pages of a strip behind a monitor and of a keyboard, each kind of effects there:
+            - 2 s after it is open every small picture in sight shows something: a tenth of the lights of its device are at least a quarter as bright as can be, and so is one of 200 of
+              the pixels drawn there. Before, 24 of the 24 in the Studio came within 1.4 s on a busy computer, but Moving Line, Rising Level, Someone Small and all from typing
+              on a strip were dark then, as the effects begin dark or wait for a key
+              On a busy computer it is until the window has worked out 60 pictures, as many as in 2 s else, as each of them has only 8 ms for all small ones
+            - still so at each of 20 looks during the 3 s after that
   quiet     Qt and QML report nothing during all of this
 """
 import sys
@@ -514,11 +520,61 @@ def profiles():
     check("ticks", [] if took["profiles"] < 2 * took["gear"] + of.PREVIEWS + .01 else [f"{took}"], f"{took['gear'] * 1000:.1f} ms on Gear, {took['profiles'] * 1000:.1f} ms with all small pictures")
 
 
+def begun():
+    def dark(id):
+        """The small pictures in sight that show too little, by their lights."""
+        at, wrong = bridge.first[id], []
+        for item in list(items()):
+            what = item.property("what") if item.metaObject().className().startswith("Preview") else None
+            if what and what.startswith("effect/") and seen(item).height() * seen(item).width() > .5 * item.width() * item.height():
+                count.add(what)
+                lit = (bridge.drawn[bridge.rows[what][0], at:at + len(bridge.devices[id].leds)].max(1) >= 64).mean()
+                if lit < .1:
+                    wrong.append((what[7:], round(float(lit), 2)))
+                if pixels is not None:
+                    part = seen(item).adjusted(2, 2, -2, -2)
+                    drawn = pixels[round(part.top() * scale):round(part.bottom() * scale), round(part.left() * scale):round(part.right() * scale)].max(2)
+                    if (drawn >= 64).mean() < .005:
+                        wrong.append((what[7:], "drawn dark"))
+        return wrong
+    keyboard, wrong, told = page.KEYBOARD, [], []
+    show()
+    page.opened("screen")
+    bridge.show("Synced Rainbow")
+    for size in SIZES:
+        view.resize(*size)
+        for id, kinds in (None, ("By itself", "From sound", "From the mouse", "From typing")), (STRIP, ("By itself", "From sound", "From the mouse", "When you type")), (keyboard, ("By itself", "When you type")):
+            for kind in kinds:
+                bridge.open("")
+                go("gear")
+                bridge.previews.clear()  # as after a start
+                bridge.open(id) if id else go("studio")
+                if kind != "By itself":
+                    spin(.3)
+                    click(kind)
+                count = set()
+                start, before = page.time.monotonic(), bridge.count
+                spin(20, lambda: page.time.monotonic() - start >= 2 and bridge.count - before >= 60)
+                (pixels, scale), device = page.picture(), id or bridge.face()
+                found = dark(device)
+                pixels, later = None, set()
+                for _ in range(20):
+                    spin(.15)
+                    later.update(name for name, _ in dark(device))
+                name = f"{'Studio' if not id else 'strip' if id == STRIP else 'keyboard'}, {kind}, {size[0]}"
+                shot(f"begun-{name}")
+                wrong += [f"{name}: {found}, later {sorted(later)} of {len(count)}"] if found or later or not count else []
+                told.append(len(count))
+    bridge.open("")
+    bridge.resetLook()
+    check("begun", wrong, f"{told} small pictures in sight, all of them show something at 2 s and in the 3 s after")
+
+
 if __name__ == "__main__":
     view.show()
     spin(20, lambda: bridge.lamps.known and STRIP in {d["id"] for d in bridge.devicesFound})
     bridge.show("Synced Rainbow")
-    for part in (gear, away, studio, desk, room, adding, profiles):
+    for part in (gear, away, studio, desk, room, adding, profiles, begun):
         if not parts or part.__name__ in parts:
             print(part.__name__)
             part()

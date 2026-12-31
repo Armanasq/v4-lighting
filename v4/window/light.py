@@ -133,7 +133,7 @@ class Preview:
     """Layers playing in small on the user's devices, typed on and fed with sound where they react to that. `stage`: what else
     native.Engine should know of the desk."""
     def __init__(self, data, layers, devices, places, found=None, stage=None):
-        self.devices, self.cells, self.typed = devices, [frame_cells(d) for d in devices], None
+        self.devices, self.cells, self.typed, self.typed_on = devices, [frame_cells(d) for d in devices], None, devices[0]
         self.look = looks.drawable(data, {"tempo": 1., "layers": [{**layer, "when": ""} for layer in layers]}, found=found)
         self.standing = functools.lru_cache(maxsize=2)(lambda monitors, shows: ambient.placed(data, monitors, shows))
         self.engine = native.Engine(devices, places, layers=max(1, len(layers)), **stage or {})
@@ -157,7 +157,7 @@ class Preview:
         return np.concatenate([colors_of(frames[d.id], cells) for d, cells in zip(self.devices, self.cells)])
 
     def _type(self, engine, key, now):
-        device = self.devices[0]
+        device = self.typed_on
         cell = NAMES[TYPED[key % len(TYPED)]]
         if any((led.row, led.column) == cell for led in device.leds):
             engine.press(device.id, *cell, now)

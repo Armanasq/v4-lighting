@@ -554,7 +554,8 @@ It has a **Beginning**, a part that **repeats** and an **End**, each as long as 
 of the effect. The buttons with seconds are its moments: at each one the value is what you give it, and between two it goes from one to the other, in
 a straight line, softly, or at once. The plus adds one in the longest gap.
 
-The small pictures in the window show such an effect standing still. The protection against flashing holds here too.
+The small pictures in the window show such an effect standing still. Every small picture of an effect begins at a moment that shows something, moves to a made-up beat and made-up
+keys, and is brighter than the lights where the effect is very dim. Your lights do none of that. The protection against flashing holds here too.
 
 ## Cooling
 

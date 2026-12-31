@@ -33,6 +33,11 @@ ROWS = 160          # pictures that can be in view at once, the live one include
 AWAY = 10    # seconds until a device that is gone leaves the desk
 SILENT = 5   # seconds without sound until the window says that this is why a light is dark
 PREVIEWS = .008  # seconds that all previews together may take for a picture
+VISIBLE, SHARE = .45, .11  # a small picture shows something if this share of its lights is at least this bright, see Arranged.show()
+AHEAD, STEP = 15., .2  # seconds that it may be ahead of the start of its effect, to begin where there is something to see
+# What the small picture of an effect gets that would tell nothing by itself: a map without keys, and a day that takes an hour
+TELLING = {"map": {"keys": {**dict.fromkeys("QWERTYUIOP", 0xFF3D7F), **dict.fromkeys("ASDFGHJKL", 0xFFB020), **dict.fromkeys("ZXCVBNM", 0x20C8FF)}}, "day": {"seconds": 60}}
+NIGHT = {"pattern": "sync", "colors": [0x2C4488]}  # lies under the small picture of "being", which is a few lights large and alone in the dark
 FRESH = 2.          # seconds after which a frame of the service is too old to show
 KEEP = {"id", "on", "blend", "opacity", "lights", "when", "after", "signal", "only", "follow", "timeline"}  # of a layer, when it gets another effect
 STILL, STILL_ABOUT = "one", "One color that stays as it is."  # in the list of effects, see Bridge._still()
@@ -246,14 +251,17 @@ class Bridge(QObject):
                 if len(frame) == device.rows * device.columns * 3:  # not of a strip that has got another number of lights since
                     self.colors[0, at:at + len(device.leds)] = light.colors_of(frame, self.cells[id])
         self.count += 1
-        if self.count % 2 == 0:
-            begin, waiting = time.perf_counter(), sorted(self.rows, key=lambda what: self.seen.get(what, 0))
-            for what in waiting:  # those first that had to wait longest, as a page full of water would take too long
+        begun = {what: known[1] is None or known[1].begun for what, known in self.previews.items()}  # which have something to show, or never will
+        if self.count % 2 == 0 or len(begun) < len(self.rows) or not all(begun.values()):
+            until, shown = time.perf_counter() + PREVIEWS, self._looked()
+            part = slice(self.first.get(shown, 0), self.first.get(shown, 0) + len(self.devices[shown].leds)) if shown else slice(None)
+            for what in sorted(self.rows, key=lambda what: (begun.get(what, False), self.seen.get(what, 0))):  # black ones first, then those that had to wait longest: a page full of water would take too long
                 preview, row, self.seen[what] = self._preview(what), self.rows[what][0], self.count
                 if preview:
-                    self.colors[row, preview.order] = preview.draw(now - self.start)
+                    effect = what.startswith("effect/")
+                    self.colors[row] = preview.show(now - self.start, self.colors.shape[1], part if effect else slice(None), effect, until)
                     self.fresh.add(row)
-                if time.perf_counter() - begin > PREVIEWS:
+                if time.perf_counter() > until:
                     break
         anew = self.drawn is None
         if anew:
@@ -1576,12 +1584,17 @@ class Bridge(QObject):
             del self.rows[what]
             self.previews.pop(what, None), self.seen.pop(what, None)
 
+    def _looked(self):
+        """The device whose lights the small pictures of effects show."""
+        return self.device if self.device in self.devices else self.face()
+
     def _preview(self, what):
         kind, _, rest = what.partition("/")
         if kind == "saver":  # its page gives the colors itself, see savers.py
             return None
         if kind == "effect":
-            layers = [{"pattern": "sync", "colors": [LAMP]} if rest == STILL else {"pattern": rest, **({"spread": 1} if rest in APART else {})}]
+            layers = [{"pattern": "sync", "colors": [LAMP]} if rest == STILL else {"pattern": rest, **({"spread": 1} if rest in APART else {}), **TELLING.get(rest, {})}]
+            layers = [NIGHT, *layers] if rest == "being" else layers
         elif kind == "sample":
             layers = next(s["look"].get("layers") or [s["look"]] for s in samples.SAMPLES if s["name"] == rest)
         else:
@@ -1590,14 +1603,17 @@ class Bridge(QObject):
             layers = [l for l in look["layers"] if kind == "look" and l.get("when") != "idle" or str(l["id"]) == number] if look else []
             if kind == "layer":  # alone, at full strength
                 layers = [{**l, "blend": "normal", "opacity": 1.} for l in layers]
-        source = layers, self.store.data["groups"], self.regions_lights(), self._stage()
+        source = layers, self.store.data["groups"], self.regions_lights(), self._stage(), self._looked() if kind == "effect" else None
         known = self.previews.get(what)
         if not known or known[0] != source:
             lying, stage = source[3]
             devices, places = [device for device, _ in lying.values()], {id: place for id, (_, place) in lying.items()}
             devices.sort(key=lambda d: d.id != self._main())
+            if what == "effect/being":  # it is somewhere, and that is where one looks
+                devices = [device for device in devices if device.id == source[4]] or devices
             try:
                 known = self.previews[what] = source, Arranged(self, light.Preview(self.store.data, layers, devices, places, source[2], stage), devices)
+                known[1].preview.typed_on = next((device for device in devices if device.id == source[4]), devices[0])  # an effect that starts at the pressed key shows it where one looks
             except (ValueError, native.EngineError) as error:
                 logging.warning("No preview of %s: %s", what, error)
                 known = self.previews[what] = source, None
@@ -1608,4 +1624,35 @@ class Arranged:
     """A preview whose lights come in the order of the picture, while the engine wants the main device first."""
     def __init__(self, bridge, preview, devices):
         order = [bridge.first[device.id] + i for device in devices for i in range(len(device.leds))]
-        self.draw, self.order = preview.draw, order
+        self.preview, self.draw, self.order = preview, preview.draw, order
+        self.kept, self.ahead, self.last, self.begun = None, 0., 0., False
+
+    @staticmethod
+    def _shows(colors, part):
+        return (colors[part].max(1) >= VISIBLE).mean() >= SHARE
+
+    def show(self, now, count, part, alone, until):
+        """The picture of this moment, (count, 3), which is never dark for long: it begins at the first moment that shows something, and what was lit glows on
+        while too little is. Only pictures do so, the lights themselves go dark as the effect says. `part`: the lights that are looked at. `alone`: an effect by
+        itself, which may also be shown brighter than it is, while a profile is as dark as its user made it. `until`: when to stop looking ahead. The first picture
+        comes at once, as others wait for theirs."""
+        first = self.kept is None or len(self.kept) != count
+        while True:
+            frame = np.zeros((count, 3), np.float32)
+            frame[self.order] = self.draw(now + self.ahead)
+            if self.kept is None or len(self.kept) != count:
+                self.kept = frame
+            faded = self.kept * .5 ** ((now + self.ahead - self.last) / .2)
+            for before in (faded, self.kept):  # with the light of before only as far as it is needed
+                shown = np.where(frame.max(1, keepdims=True) >= before.max(1, keepdims=True), frame, before)
+                shows = self._shows(shown, part)
+                if shows:
+                    break
+            self.kept, self.last, gain = shown, now + self.ahead, 1.
+            if alone and not shows:
+                gain = 1.2 * VISIBLE / max(1e-3, float(np.quantile(shown[part].max(1), 1 - 1.4 * SHARE)))
+            most = 1 + 24 * (self.ahead / AHEAD) ** 2  # the longer it looked in vain, the more it may brighten what there is
+            self.begun = self.begun or shows or alone and gain <= most or self.ahead >= AHEAD
+            if self.begun or first or time.perf_counter() > until:
+                return np.minimum(shown * min(gain, 25.), 1) if gain > 1 and self.begun else shown
+            self.ahead += STEP

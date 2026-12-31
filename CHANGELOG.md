@@ -180,6 +180,8 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 
 ### Fixed
 
+- Many small pictures of effects were black: they came one after the other, and effects that begin dark, or wait for a key, showed nothing. Now each begins where there is something to see, with
+  made-up keys on the device that you look at, and all are a little brighter. Your lights themselves are as before.
 - Desk: the button that removes a corner of a strip did nothing.
 - Desk and Room: something could stay stuck to the mouse if you pressed the other button, opened another page with a key, or unplugged the device while you dragged it.
 - Desk and Room: arrow keys, `R` and Delete no longer change what the mouse is dragging. Undo during a drag takes back that drag, and after Esc nothing is left to redo.

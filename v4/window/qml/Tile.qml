@@ -32,7 +32,7 @@ Item {
         border.width: root.on || root.hot ? 2 : 1; border.color: root.on ? T.lamp : root.hot ? "#d5d8e0" : "#2affffff"
         Image { visible: root.picture !== ""; anchors.fill: parent; anchors.margins: 3; fillMode: Image.PreserveAspectCrop; cache: false; source: root.picture && !root.waits ? "image://v4/" + root.picture + "/" + root.frame : "" }
         Timer { running: root.picture !== "" && root.hot && root.near; repeat: true; interval: 66; onTriggered: { P.moveOn(root.picture); root.frame++ } }
-        Preview { whole: root.whole; lying: root.lying; visible: root.near && root.picture === ""; anchors.fill: parent; anchors.margins: 3; what: root.what; number: root.number; calm: root.hot || !root.quiet ? 0 : 1; Behavior on calm { NumberAnimation { duration: 160 } } }
+        Preview { whole: root.whole; lying: root.lying; visible: root.near && root.picture === ""; anchors.fill: parent; anchors.margins: 3; what: root.what; number: root.number; calm: root.hot || !root.quiet ? 0 : .5; Behavior on calm { NumberAnimation { duration: 160 } } }
     }
     Rectangle { visible: root.activeFocus; anchors.fill: glass; anchors.margins: 2; radius: 7; color: "transparent"; border.width: 2; border.color: T.text }   // also on the chosen one
     Txt { visible: root.says !== ""; y: parent.height - 56; width: parent.width; height: 54; verticalAlignment: Text.AlignTop; wrapMode: Text.WordWrap; elide: Text.ElideRight; size: 13; color: T.muted; text: root.says }
