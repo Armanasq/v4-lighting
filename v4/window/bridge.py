@@ -242,8 +242,9 @@ class Bridge(QObject):
         sent = (self.frame or {}).get("colors", {})
         for id, device in self.devices.items():
             if id in sent and id in self.first:
-                at = self.first[id]
-                self.colors[0, at:at + len(device.leds)] = light.colors_of(b64decode(sent[id]), self.cells[id])
+                at, frame = self.first[id], b64decode(sent[id])
+                if len(frame) == device.rows * device.columns * 3:  # not of a strip that has got another number of lights since
+                    self.colors[0, at:at + len(device.leds)] = light.colors_of(frame, self.cells[id])
         self.count += 1
         if self.count % 2 == 0:
             begin, waiting = time.perf_counter(), sorted(self.rows, key=lambda what: self.seen.get(what, 0))
