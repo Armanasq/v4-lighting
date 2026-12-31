@@ -82,9 +82,15 @@ KNOWN = {
     "taking a color and leaving": {"strips": 0, "actions": [["click", "Open BlackWidow V4"], ["click", "Any color"], ["click", "Take from the window"], ["key", "Ctrl+,"], ["click", "Turn the lights off"], ["says", "Click the color", False]]},
     # All of the pictures were made within the click: 1.2 to 2.2 s without an answer
     "ambient light": {"strips": 0, "size": [1440, 900], "actions": [["click", "All profiles, and ready-made ones"], ["click", "Ambient"], ["wait", 2], ["shot", "ambient"]]},
+    # A color that is chosen has a white ring, and had the same with the keyboard on it. A note in the top bar only had a line one pixel thicker
+    "the keyboard on a chosen color": {"strips": 2, "added": 2, "actions": [["click", "Open Shelf"], ["click", "Magenta on the selected lights"], ["size", 1000, 1000], ["keys", "Magenta on the selected lights", 0, ["Space"]], ["held"], ["shot", "chosen"]]},
     # No fault, but only here it is certain that a sound was heard before it went
     "the sound goes away": {"strips": 0, "actions": [["click", "Open BlackWidow V4"], ["click", "From sound"], ["click", "Flame Tube"], ["sound"], ["wait", 5], ["sound"], ["wait", 3], ["sound"], ["wait", 3], ["key", "Ctrl+Z"]]},
 }
+
+
+def plain(number):
+    return float(number) + 0.  # -0.0 is 0.0
 
 
 class Strip:
@@ -193,7 +199,7 @@ class User:
 
     def content(self):
         """All that is saved but what is no part of a step: the count of saves and when a profile was chosen."""
-        data = json.loads((smoke.APP / "looks.json").read_text(encoding="utf-8"))
+        data = json.loads((smoke.APP / "looks.json").read_text(encoding="utf-8"), parse_float=plain)
         data["revision"] = 0
         data["showing"].pop("at", None)
         return json.dumps(data, sort_keys=True, ensure_ascii=False)
@@ -336,6 +342,7 @@ class User:
                 w.spin(.3)
                 name, role, _, rect, face = self.find(more[0], more[1])
         if kind == "keys":
+            w.view.rootObject().forceActiveFocus()  # what was clicked has it already, and would not hear that it now comes by Tab
             face.object().forceActiveFocus(core.Qt.TabFocusReason)
             w.spin(.05)
             for key in more[2]:
@@ -456,7 +463,7 @@ class User:
         if worked > MOST:
             raise Breach("time", f"{worked:.0f} ms of work for {name}")
         after, now, steps = self.content(), self.depth(), self.steps()
-        problems = self.looks.clean(json.loads((smoke.APP / "looks.json").read_text(encoding="utf-8")))
+        problems = self.looks.clean(json.loads((smoke.APP / "looks.json").read_text(encoding="utf-8"), parse_float=plain))
         again = dict(problems[0], revision=0, showing={k: v for k, v in problems[0]["showing"].items() if k != "at"})
         if problems[1] or json.dumps(again, sort_keys=True, ensure_ascii=False) != after:
             raise Breach("saved", f"after {name}: {problems[1] or 'reading it changes it'}")
@@ -529,8 +536,9 @@ class User:
 
     @staticmethod
     def differ(one, other):
-        one, other = json.loads(one), json.loads(other)
-        return "; ".join(f"{key}: {json.dumps(one.get(key), ensure_ascii=False)[:150]} / {json.dumps(other.get(key), ensure_ascii=False)[:150]}" for key in one.keys() | other.keys() if one.get(key) != other.get(key))[:600]
+        at = next((i for i, (a, b) in enumerate(zip(one, other)) if a != b), 0)
+        texts, one, other = (one[max(at - 60, 0):at + 30], other[max(at - 60, 0):at + 30]), json.loads(one), json.loads(other)
+        return f"{texts}" if one == other else "; ".join(f"{key}: {json.dumps(one.get(key), ensure_ascii=False)[:150]} / {json.dumps(other.get(key), ensure_ascii=False)[:150]}" for key in one.keys() | other.keys() if one.get(key) != other.get(key))[:600]
 
     def wire(self, late=False):
         """What the lights get is what the window shows, once it stands still."""
@@ -649,9 +657,10 @@ class User:
             if self.shut(item):
                 continue
             ratio = self.contrast(seen, item, rect)
-            if ratio and ratio < 4.4:  # what fades or was not drawn yet is looked at again
-                w.spin(.3)
-                ratio = self.contrast(self.picture(), item, rect)
+            if ratio and ratio < 4.4:  # what fades, moves or was not drawn yet is looked at again
+                w.spin(.6)
+                moved = item.mapToScene(w.core.QPointF(side, 0)) - corner
+                ratio = self.contrast(self.picture(), item, rect.translated(moved.toPoint()))
             size, strong = (item.property("font").pixelSize() or 15), item.property("font").weight() >= 600
             need = 3 if size >= 24 or strong and size >= 18.7 else 4.5
             if ratio and ratio < need - .1:
