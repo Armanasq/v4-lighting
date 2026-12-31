@@ -7,8 +7,8 @@
     Show                                            it on the user's lights, see made.py
 
 It has one true place in millimetres. A lamp shows as much of it as it is near, so between two lamps nothing shows it and the eye completes the way. What makes one spot of light look alive was
-measured with a single moving dot: it starts, stops and turns by itself, changes speed and direction together (Tremoulet and Feldman 2000), with the uneven speeds of real animals (Schultz and
-Buelthoff 2013), and what vanishes at an edge and comes back when it should is seen as one thing that went on existing (Scherzer and Ekroll 2009). So here nothing goes at an even pace: it goes in
+measured with a single moving thing: it changes speed and direction at the same moment (Tremoulet and Feldman 2000), and moves as things in nature do (Schultz and Buelthoff 2013).
+What seems to be hidden for a moment is seen as going on without a break (Scherzer and Ekroll 2009). So here nothing goes at an even pace: it goes in
 short runs with rests between, looks where it wants to go before it goes, gathers itself before a leap, and its tail comes after.
 
 A leap is a throw: it goes up and falls with one weight, so its time follows from the height. PULL is a third of the Earth's, as for something as light as this.
