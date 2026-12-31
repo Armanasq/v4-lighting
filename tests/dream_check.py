@@ -99,7 +99,7 @@ def file():
 
 
 def damaged():
-    now, bad, anew = time.time(), [], 0
+    now, bad, anew = time.time() + 60 * (420 - kept.minute()), [], 0  # noon: within the hour after five the half hour before now is on two days
     for wrong in ("empty", "short", "head", "minutes", "back", "marks", "text", "huge", "folder", "zeros"):
         kept.forget()
         for i in range(30):
