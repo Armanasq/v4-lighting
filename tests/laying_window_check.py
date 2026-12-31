@@ -15,7 +15,7 @@ Pass criteria, written before the first run, worked out by hand. The desk is 120
             wall of #C8B496 are saved, one step of Undo each. A click on the top left corner in the picture starts it there, and its first way is then down
   parts     "In segments" makes one segment of each straight part, and no light moves by more than .05 mm. The rows can be chosen, moved, turned round, split and
             removed by keyboard and by mouse. Lights said by the user that do not add up to those of the controller are said in words
-  drag      a corner of a segment pulled with the mouse ends where the mouse does, within half a pixel of the picture, as one step of Undo; an arrow key moves it by 10 mm.
+  drag      a corner of a segment pulled with the mouse goes as far as the mouse, within half a pixel of the picture, and does not jump to it first (it did until 31 Dec 2026), as one step of Undo; an arrow key moves it by 10 mm.
             The next segment, which began at this corner, still does. Snapped, a point near the back edge goes beside it, 5 mm outside. Escape during a drag leaves all as it was
   blink     the eye button asks for the lights of this segment alone, "id" and "44-65" on the next line; the service lights exactly these
   one       "One piece again" lays it along the desk
@@ -333,10 +333,9 @@ def window():
         (a, p), (b, q) = max(((one, two) for one in spots for two in spots), key=lambda pair: math.dist(pair[0][1], pair[1][1]))
         return math.dist((a.x(), a.y()), (b.x(), b.y())) / math.dist(p, q)
     a, scale = middle(name), pixels()
-    held = QtCore.QPointF(a) - exact(name)  # the mouse is not on the very middle: the corner goes where the mouse is
     drag(a, a + QtCore.QPoint(-60, -40))
     after = parts()[1]["points"][1]
-    wrong = [] if math.dist((after["x"], after["y"]), (corner["x"] + (held.x() - 60) / scale, corner["y"] + (held.y() - 40) / scale)) < .5 / scale and undone() == steps + 1 else [corner, after, scale, undone() - steps]
+    wrong = [] if math.dist((after["x"], after["y"]), (corner["x"] - 60 / scale, corner["y"] - 40 / scale)) < .5 / scale and undone() == steps + 1 else [corner, after, scale, undone() - steps]
     wrong += [] if [parts()[2]["points"][0][k] for k in "xy"] == [after["x"], after["y"]] else ["apart", parts()[2]["points"][0]]
     key(Qt.Key_Right)
     moved = parts()[1]["points"][1]
