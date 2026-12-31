@@ -15,6 +15,7 @@ Item {
     property bool quiet: true        // subdued as said above
     property bool stop: true         // for Tab
     property string picture          // the name of a drawn one that takes the place of the device, see P.ambient
+    property bool waits: false       // its picture is not wanted yet, as making one takes long
     property string says             // stands under its name
     property int frame: 0
     readonly property real below: 26 + (says ? 56 : 0)
@@ -29,7 +30,7 @@ Item {
         id: glass
         width: parent.width; height: parent.height - root.below; radius: 9; color: "#050608"
         border.width: root.on || root.hot ? 2 : 1; border.color: root.on ? T.lamp : root.hot ? "#d5d8e0" : "#2affffff"
-        Image { visible: root.picture !== ""; anchors.fill: parent; anchors.margins: 3; fillMode: Image.PreserveAspectCrop; cache: false; source: root.picture ? "image://v4/" + root.picture + "/" + root.frame : "" }
+        Image { visible: root.picture !== ""; anchors.fill: parent; anchors.margins: 3; fillMode: Image.PreserveAspectCrop; cache: false; source: root.picture && !root.waits ? "image://v4/" + root.picture + "/" + root.frame : "" }
         Timer { running: root.picture !== "" && root.hot && root.near; repeat: true; interval: 66; onTriggered: { P.moveOn(root.picture); root.frame++ } }
         Preview { whole: root.whole; lying: root.lying; visible: root.near && root.picture === ""; anchors.fill: parent; anchors.margins: 3; what: root.what; number: root.number; calm: root.hot || !root.quiet ? 0 : 1; Behavior on calm { NumberAnimation { duration: 160 } } }
     }

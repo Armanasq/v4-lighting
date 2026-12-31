@@ -60,6 +60,9 @@ Item {
         x: 24; y: ways.visible ? ways.y + ways.height + 14 : kinds.y + kinds.height + 14; width: side.x - 48; height: root.height - y - 20
         clip: true; boundsBehavior: Flickable.StopAtBounds; cellWidth: Math.floor(width / across); cellHeight: cellWidth * .53 + (root.ambient ? 80 : 34)
         model: root.shown.length; cacheBuffer: 0; topMargin: 4
+        // Each picture of an ambient light takes a tenth of a second to make: one after the other, so that the window answers in between
+        property int drawn: 0
+        Timer { running: root.ambient && grid.drawn < grid.count; repeat: true; interval: 1; onTriggered: grid.drawn++ }
         // One stop for Tab, and the arrows go from one to the next
         readonly property int lit: Math.max(0, root.shown.findIndex(p => p.on))
         onCountChanged: currentIndex = lit
@@ -75,7 +78,7 @@ Item {
             Tile {
                 id: tile
                 x: 4; y: 2; width: parent.width - 14; height: parent.height - 12; number: P.number; whole: root.lit.length > 1 ? setup : null; quiet: false
-                what: cell.profile.what || ""; picture: cell.profile.picture || ""; name: cell.profile.name; says: root.ambient ? cell.profile.about : ""; note: root.ambient ? cell.profile.about : cell.profile.note; about: root.ambient ? "" : cell.profile.about || ""; on: cell.profile.on
+                what: cell.profile.what || ""; picture: cell.profile.picture || ""; waits: cell.index >= grid.drawn; name: cell.profile.name; says: root.ambient ? cell.profile.about : ""; note: root.ambient ? cell.profile.about : cell.profile.note; about: root.ambient ? "" : cell.profile.about || ""; on: cell.profile.on
                 onPicked: root.shelf === "mine" || cell.profile.own ? D.show(cell.profile.name) : P.take(cell.profile.name)
                 stop: cell.index === grid.currentIndex
                 onActiveFocusChanged: if (activeFocus) { grid.currentIndex = cell.index; grid.positionViewAtIndex(cell.index, GridView.Contain) }

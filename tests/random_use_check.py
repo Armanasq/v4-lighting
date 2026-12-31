@@ -80,6 +80,8 @@ KNOWN = {
     "more palettes": {"strips": 0, "actions": [["click", "Open BlackWidow V4"], ["click", "One color"], ["click", "25 more palettes"], ["click", "Fewer palettes"]]},
     # The page was left while a color was to be taken from the window: the next click anywhere was taken for the color, for a button that was gone
     "taking a color and leaving": {"strips": 0, "actions": [["click", "Open BlackWidow V4"], ["click", "Any color"], ["click", "Take from the window"], ["key", "Ctrl+,"], ["click", "Turn the lights off"], ["says", "Click the color", False]]},
+    # All of the pictures were made within the click: 1.2 to 2.2 s without an answer
+    "ambient light": {"strips": 0, "size": [1440, 900], "actions": [["click", "Profiles"], ["click", "Ambient"], ["wait", 2], ["shot", "ambient"]]},
     # No fault, but only here it is certain that a sound was heard before it went
     "the sound goes away": {"strips": 0, "actions": [["click", "Open BlackWidow V4"], ["click", "From sound"], ["click", "Flame Tube"], ["sound"], ["wait", 5], ["sound"], ["wait", 3], ["sound"], ["wait", 3], ["key", "Ctrl+Z"]]},
 }
