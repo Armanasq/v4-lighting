@@ -185,12 +185,14 @@ Item {
             readonly property var doubt: (root.page.feeds || {}).doubt || ({})
             readonly property string away: root.page.lit === true && !root.page.dark && !root.page.own && !["", "Lit", "Connecting"].includes(root.page.state) ? root.page.state : ""
             readonly property string still: root.page.slow && root.page.state === "Lit" ? "One still picture, as " + root.page.because : ""
-            visible: !!away || !!still || !!root.page.power || root.strip && !!doubt.text; width: 260; height: wrong.height + 24
+            readonly property string waits: root.page.state === "Lit" && root.page.waits || ""   // for sound
+            visible: !!away || !!still || !!waits || !!root.page.power || root.strip && !!doubt.text; width: 260; height: wrong.height + 24
             Panel { anchors.fill: parent }
             Column {
                 id: wrong
                 x: 14; y: 12; width: 232; spacing: 8
                 Txt { visible: !!heed.away; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.warn; text: heed.away + ". What you change here is saved, and shows once it is back."; Accessible.role: Accessible.StaticText; Accessible.name: text }
+                Txt { visible: !!heed.waits; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: heed.waits; Accessible.role: Accessible.StaticText; Accessible.name: text }
                 Txt { visible: !!heed.still; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.warn; text: heed.still; Accessible.role: Accessible.StaticText; Accessible.name: text }
                 Btn { visible: !!heed.still && root.page.keeps === "unknown"; height: 32; size: 14; text: "Choose what it gets"; onClicked: root.placing = true }
                 Txt { visible: !!root.page.power; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.warn; text: root.page.power || ""; Accessible.role: Accessible.StaticText; Accessible.name: text }

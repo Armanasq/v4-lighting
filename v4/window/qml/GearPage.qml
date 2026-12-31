@@ -44,7 +44,7 @@ Item {
         Panel { anchors.fill: parent }
         Txt { x: 20; y: 12; height: 28; width: add.x - 28; text: "Your gear"; size: 21; strong: true; Accessible.role: Accessible.Heading; Accessible.name: text }
         Txt { x: 20; y: 40; height: 20; width: add.x - 28; size: 14; color: T.muted; Accessible.role: Accessible.StaticText; Accessible.name: text
-            text: D.searchBusy && !root.found.length ? "Searching" : root.found.length + (root.found.length === 1 ? " device found, " : " devices found, ") + (D.off ? "all off" : root.lit.filter(d => d.state === "Lit" || d.own).length + " lit") }
+            text: D.searchBusy && !root.found.length ? "Searching" : root.found.length + (root.found.length === 1 ? " device found, " : " devices found, ") + (D.off ? "all off" : root.lit.filter(d => d.state === "Lit" && !d.waits || d.own).length + " lit") }
         Btn { id: add; anchors.right: parent.right; anchors.rightMargin: 14; y: 18; sign: "plus"; text: "Add lights"; hint: "What is connected but not lit, and lights on the network, over Bluetooth or on a serial port"; onClicked: window.go("adding") }
         Scroll {
             x: 8; y: 74; width: parent.width - 12; height: parent.height - y - 56; contentHeight: list.height

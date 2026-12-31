@@ -66,7 +66,7 @@ Scroll {
         tiles.itemAt(to).forceActiveFocus(Qt.TabFocusReason)
     }
     contentHeight: Math.max(laid.height, 70)
-    Search { id: search; z: 1; x: root.width - width - 10; width: 170; height: 26; size: 13; say: "Search for an effect" }
+    Search { id: search; z: 1; x: root.width - width - 10; width: 170; height: 22; size: 13; say: "Search for an effect" }
     Txt { visible: !root.entries.length; y: 40; width: root.width - 10; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: "No effect has these words"; Accessible.role: Accessible.StaticText; Accessible.name: text }
     FocusScope {
         id: inner
