@@ -189,7 +189,10 @@ class Strips(QObject):
         if len(own) >= desk.MOST["places"]:
             self.bridge.say(f"You can keep {desk.MOST['places']} places. Delete one first.")
             return False
-        return self.bridge._edit(f"New place {name}", lambda data: data.setdefault("places", {}).update({name: desk.way_of(one[1])}))
+        done = self.bridge._edit(f"New place {name}", lambda data: data.setdefault("places", {}).update({name: desk.way_of(one[1])}))
+        if done:
+            self.bridge.say(f"{name} is saved. For any strip it is among the pictures that Change opens.", trouble=False)
+        return done
 
     @Slot(str, str, result=bool)
     def renamePlace(self, old, name):
@@ -204,8 +207,8 @@ class Strips(QObject):
     @Slot(str)
     def deletePlace(self, name):
         """The strips that lie there stay where they are."""
-        if name in self.table.data.get("places", {}):
-            self.bridge._edit(f"Delete the place {name}", lambda data: data["places"].pop(name))
+        if name in self.table.data.get("places", {}) and self.bridge._edit(f"Delete the place {name}", lambda data: data["places"].pop(name)):
+            self.bridge.say(f"{name} is deleted. Undo brings it back.", trouble=False)
 
     @Slot(str, result="QVariantMap")
     def lying(self, id):

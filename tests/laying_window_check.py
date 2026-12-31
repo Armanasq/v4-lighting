@@ -37,6 +37,8 @@ Pass criteria, written before the first run, worked out by hand. The desk is 120
   said      the list of the Desk page says "Around the ceiling" and "Under the edge of the desk", as the cards do
   rings     in the picture of the monitor no corner has a ring to pull: the three others have a button in words, "Start here", at least 24 pixels high and inside the picture, and a real click
             on each starts it there. They cover neither each other nor the words Start and End
+  mine      the whole way of a place of one's own with nothing but the keyboard: saving says under which name and where it is found, deleting says that Undo brings it back, while the pictures
+            are still open the keyboard is on a card there after a rename and after a delete, also of the last one, and Ctrl+Z after Escape brings it back
   names     every control that can have the keyboard has a name, in each of these states, at 1440 x 900 and at 820 x 520, and nothing in QML complains
 """
 import json
@@ -297,6 +299,43 @@ def facts():
         wrong += [] if entry(id)["screen"]["corner"] == corner.lower() else [(corner, entry(id)["screen"]["corner"])]
     check("rings", wrong, "three buttons in words")
     bridge.lamps.ask = real
+
+    def focus():
+        item = view.activeFocusItem()
+        face = item and QtGui.QAccessible.queryAccessibleInterface(item)
+        return face.text(QtGui.QAccessible.Name) if face else ""
+
+    def type_(text, end=Qt.Key_Return):
+        for letter in text:
+            test.keyClick(view, letter)
+        key(end)
+        spin()
+
+    def press(name):
+        named(name).actionInterface().doAction("SetFocus")
+        key(Qt.Key_Space)
+        spin()
+    bridge._edit("test", lambda data: data.update(places={}))
+    wrong = []
+    for name in ("Left wall", "Shelf two"):
+        press("Save as my own place")
+        type_(name)
+        wrong += [] if name in bridge.message and "Change" in bridge.message and focus() == "Save as my own place" else [("save", bridge.message, focus())]
+    press("Choose another place")
+    press("Rename Left wall")
+    key(Qt.Key_A, Qt.ControlModifier)
+    type_("Right wall")
+    wrong += [] if focus() == "Right wall" and list(bridge.store.data["places"]) == ["Right wall", "Shelf two"] else [("rename", focus(), list(bridge.store.data["places"]))]
+    for name, then in (("Right wall", "Shelf two"), ("Shelf two", "Behind a monitor")):
+        press("Delete " + name)
+        wrong += [] if name not in bridge.store.data.get("places", {}) and name in bridge.message and "Undo" in bridge.message and focus() == then else [("delete", name, focus(), bridge.message)]
+    key(Qt.Key_Escape)
+    spin()
+    wrong += [] if focus() == "Choose another place" else [("escape", focus())]
+    key(Qt.Key_Z, Qt.ControlModifier)
+    spin()
+    wrong += [] if list(bridge.store.data.get("places", {})) == ["Shelf two"] else [("undo", list(bridge.store.data.get("places", {})))]
+    check("mine", wrong, "with the keyboard alone")
     return []
 
 

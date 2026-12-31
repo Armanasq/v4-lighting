@@ -183,6 +183,9 @@ Choose the strip on the Desk page or in **Your strips** on the Room page, or ope
   taken from there, and the strip moves with it. Without a room the app assumes a usual one, until you type yours on the page Room.
 - **Your own**: **Save as my own place** keeps how a strip lies under a name, to lay another one the same way. In the pictures you can rename and delete it.
 
+A strip keeps its length and its number of lights wherever you lay it, and the app says if the place needs more or less. Each place remembers what you said about it, for when the strip
+comes back there: how far it is from the wall and from the edge of the monitor, where it starts, and so on.
+
 The app says how much strip a place needs. A strip that is shorter ends before the end of the way; what is longer is at its end. **Use** takes the way as the length.
 **Change its segments** turns a place into segments that you can move one by one.
 

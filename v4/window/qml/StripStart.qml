@@ -77,8 +77,8 @@ Column {
         id: keep
         property bool naming: false
         width: parent.width; height: 34
-        Btn { visible: !keep.naming; height: 34; size: 14; sign: "save"; iconSize: 16; text: "Save as my own place"; hint: "Under a name, to lay another strip the same way"; onClicked: { keep.naming = true; name.item.take() } }
+        Btn { id: save; visible: !keep.naming; height: 34; size: 14; sign: "save"; iconSize: 16; text: "Save as my own place"; hint: "Under a name, to lay another strip the same way"; onClicked: { keep.naming = true; name.item.take() } }
         Loader { id: name; active: keep.naming; width: parent.width; sourceComponent: Field { width: keep.width; label: "Name"; labelWidth: 60; say: "Name of your own place"; shuts: true
-            onEntered: t => Y.keepPlace(t); onShut: Qt.callLater(() => keep.naming = false) } }
+            onEntered: t => Y.keepPlace(t); onShut: Qt.callLater(() => { keep.naming = false; save.forceActiveFocus(Qt.TabFocusReason) }) } }
     }
 }

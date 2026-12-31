@@ -12,6 +12,7 @@ Column {
     readonly property real card: Math.floor((width + 10) / columns) - 10
     spacing: 14
     function first() { const g = groupsShown.itemAt(0); if (g) g.first() }
+    function near(at, index) { const g = groupsShown.itemAt(at); if (g && g.cards.length) g.take(Math.min(index, g.cards.length - 1)); else first() }   // where one was deleted
     Repeater {
         id: groupsShown
         model: root.groups.length
@@ -20,7 +21,8 @@ Column {
             required property int index
             readonly property string name: root.groups[index] || ""
             readonly property var cards: root.cards.filter(c => c.group === name)
-            function first() { const c = cells.itemAt(0); if (c) c.take() }
+            function first() { take(0) }
+            function take(index) { const c = cells.itemAt(index); if (c) c.take() }
             width: root.width; spacing: 8
             Txt { text: group.name; size: 14; color: T.muted; height: 20; Accessible.role: Accessible.Heading; Accessible.name: text }
             Flow {
@@ -58,7 +60,7 @@ Column {
                         Row {
                             visible: cell.mine && !cell.renaming; y: 114; x: (parent.width - width) / 2; spacing: 6
                             Btn { width: 34; height: 30; sign: "pencil"; iconSize: 15; hint: "Rename " + cell.one.label; onClicked: { cell.renaming = true; name.item.take() } }
-                            Btn { width: 34; height: 30; sign: "trash-2"; iconSize: 15; hint: "Delete " + cell.one.label + ". Strips that lie there stay"; onClicked: Y.deletePlace(cell.one.label) }
+                            Btn { width: 34; height: 30; sign: "trash-2"; iconSize: 15; hint: "Delete " + cell.one.label + ". Strips that lie there stay"; onClicked: { Qt.callLater(root.near, group.index, cell.index); Y.deletePlace(cell.one.label) } }
                         }
                         Loader {
                             id: name

@@ -29,6 +29,7 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
   its head, in a cabinet, on each step of the stairs, along one edge of the desk, and any line or shape on a wall. The app fills in what it knows of your room and its furniture, and says
   how much strip the place needs. Effects then meet every light where it really is.
 - Save how a strip lies as a place of your own, and lay another strip the same way.
+- A strip keeps its length and its lights when you lay it somewhere else, and each place remembers what you said about it.
 - A strip can be in several segments with cable between them, each on its own side of the desk, at any angle, with its own length, number of lights and direction. Drag their corners,
   or type the numbers, and let one segment blink. Version 0.1.0 shows a file with such strips but can't change it.
 - A ready-made profile that is made for the whole place uses all your lights, also one that is on its own. That one has its own profile back as soon as you choose another.
