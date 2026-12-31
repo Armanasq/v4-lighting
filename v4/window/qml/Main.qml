@@ -55,8 +55,8 @@ Rectangle {
         onPressed: e => { const at = mapToItem(typing, e.x, e.y); if (!typing.contains(at)) typing.focus = false; e.accepted = false }
     }
     Facts { id: facts }
-    Shortcut { sequences: [StandardKey.Undo]; onActivated: D.undo() }
-    Shortcut { sequences: [StandardKey.Redo, "Ctrl+Y"]; onActivated: D.redo(); onActivatedAmbiguously: D.redo() }   // Windows has Ctrl+Y in both
+    Shortcut { sequences: [StandardKey.Undo]; onActivated: if (!K.cancel() && !R.cancel()) D.undo() }   // in the middle of a drag it takes back this drag
+    Shortcut { sequences: [StandardKey.Redo, "Ctrl+Y"]; function again() { if (!K.pulling && !R.pulling) D.redo() } onActivated: again(); onActivatedAmbiguously: again() }   // Windows has Ctrl+Y in both
     Shortcut { sequence: "Ctrl+,"; onActivated: window.go("settings") }
     Shortcut { sequence: "Ctrl+Up"; onActivated: D.setBrightness(Math.min(100, D.brightness + 10), "keys") }
     Shortcut { sequence: "Ctrl+Down"; onActivated: D.setBrightness(Math.max(0, D.brightness - 10), "keys") }

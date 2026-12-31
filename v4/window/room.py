@@ -156,6 +156,7 @@ class Room(QObject):
     things = Property("QVariantList", lambda self: self.all, notify=changed)
     choice = Property(str, lambda self: self.chosen, notify=changed)
     guides = Property("QVariantList", lambda self: self.lines, notify=guided)
+    pulling = Property(bool, lambda self: self.held is not None, notify=guided)
     kinds = Property("QVariantList", lambda self: [{"kind": k, "label": furniture.KINDS[k].label} for k in ORDER], constant=True)
     glowing = Property(QObject, lambda self: self.glow, notify=changed)
     falling = Property(QObject, lambda self: self.lux, notify=changed)

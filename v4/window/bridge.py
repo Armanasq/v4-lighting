@@ -1010,10 +1010,13 @@ class Bridge(QObject):
             self.say(f"Undone: {text}", trouble=False)
 
     def let_go(self, drag):
-        """Take back what this drag has changed. It may have changed nothing, and then the last step is another one."""
+        """Take back what this drag has changed. It may have changed nothing, and then the last step is another one. There is nothing to redo: the user has left it."""
         done = self.store.steps.get("done")
         if done and json.loads(done[-1]).get("drag") == f"{drag} {self.store.began}":
-            self.undo()
+            self.say("")
+            text = self._do(self.store.withdraw)
+            if text:
+                self.say(f"Taken back: {text}", trouble=False)
 
     @Slot()
     def redo(self):

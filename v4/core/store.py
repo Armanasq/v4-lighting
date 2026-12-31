@@ -358,7 +358,9 @@ class Store:
                 self._forget()
                 self._commit(self._draft(), [], False)
                 raise ValueError("There is nothing to go back to, as looks.json was changed outside the app.") from None
-            self.steps[target].append(self.steps[source].pop())
+            gone = self.steps[source].pop()
+            if target:
+                self.steps[target].append(gone)
             self._commit(looks.clean(draft, self.data)[0], way, _shows(way))
             return step["text"]
 
@@ -368,6 +370,10 @@ class Store:
 
     def redo(self):
         return self._travel("undone", "done", list)
+
+    def withdraw(self):
+        """Take back the last step as if it had never been: redo() does not know it."""
+        return self._travel("done", None, changes.reverse)
 
     def waiting(self):
         """The texts of the steps that undo() and redo() would take next, or None."""
