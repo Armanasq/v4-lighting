@@ -263,7 +263,7 @@ class Runner:
     """What devices/hub.py does: asks find() again and again, and draws on each light from its own thread."""
     def __init__(self):
         self.lights, self.pictures, self.stop, self.spent = {}, {}, False, {}
-        self.threads = [threading.Thread(target=self.look)]
+        self.threads = [threading.Thread(target=self.look, daemon=True)]
         self.threads[0].start()
 
     def look(self):
@@ -272,7 +272,7 @@ class Runner:
             for light in network.find(set(self.lights), {}):
                 self.lights[light.device.id] = light
                 light.careful(moving=True)  # its user lets it show moving pictures. What it gets before that is in network_lamps_check.py, "kept"
-                self.threads.append(threading.Thread(target=self.work, args=(light,)))
+                self.threads.append(threading.Thread(target=self.work, args=(light,), daemon=True))
                 self.threads[-1].start()
             time.sleep(.2)
 
@@ -538,7 +538,7 @@ class Recorder:
         self.sock, self.stop, self.seen = socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.htons(3)), False, set()
         self.answers, self.packets, self.last = 0, [], []  # last: [(address, port, bytes)] of what take() returned
         self.sock.settimeout(.1)
-        self.thread = threading.Thread(target=self.listen)
+        self.thread = threading.Thread(target=self.listen, daemon=True)
         self.thread.start()
 
     def listen(self):
