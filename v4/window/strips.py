@@ -340,7 +340,7 @@ class Strips(QObject):
 
     @Slot(int, int)
     def choose(self, row, spot=-1):
-        if (row, spot) != (self.row, self.spot):
+        if not self.table.held and (row, spot) != (self.row, self.spot):  # Tab goes on while the mouse holds another one
             self.row, self.spot = row, spot
             self._refresh()
 

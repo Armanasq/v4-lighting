@@ -51,7 +51,7 @@ Item {
             x: root.origin.x + one.x * root.s - 12; y: root.origin.y + one.y * root.s - 12; width: 24; height: 24; z: one.chosen ? 2 : whole ? 0 : 1
             activeFocusOnTab: true
             Accessible.role: Accessible.Slider; Accessible.name: one.says; Accessible.description: "Arrow keys move it by 10 mm, with Shift by 100"; Accessible.focusable: true
-            onActiveFocusChanged: { if (activeFocus) root.telling = index; else if (root.telling === index) root.telling = -1; if (activeFocus && !hold.pressed) Y.choose(one.row, one.spot) }
+            onActiveFocusChanged: { if (activeFocus ? root.pulling && !hold.pressed : hold.pressed) return; if (activeFocus) root.telling = index; else if (root.telling === index) root.telling = -1; if (activeFocus && !hold.pressed) Y.choose(one.row, one.spot) }
             Keys.onPressed: e => {
                 const by = e.modifiers & Qt.ShiftModifier ? 100 : 10, x = (e.key === Qt.Key_Right) - (e.key === Qt.Key_Left), y = (e.key === Qt.Key_Down) - (e.key === Qt.Key_Up)
                 if (x || y) Y.nudge(one.row, one.spot, x * by, y * by)
@@ -85,7 +85,7 @@ Item {
                 property point off               // from the corner itself to where it was taken, so that it does not jump
                 property bool moved: false
                 anchors.fill: parent; anchors.margins: -3; hoverEnabled: true; preventStealing: true; cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                onPressedChanged: root.pulling = pressed
+                onPressedChanged: { root.pulling = pressed; if (!pressed && !mark.activeFocus && root.telling === mark.index) root.telling = -1 }
                 onPressed: e => { from = mapToItem(root, e.x, e.y); off = Qt.point(from.x - mark.x - 12, from.y - mark.y - 12); moved = false; Y.grab(mark.one.row, mark.one.spot); mark.forceActiveFocus(Qt.MouseFocusReason) }
                 onPositionChanged: e => {
                     if (!pressed) return
