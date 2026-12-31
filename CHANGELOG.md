@@ -191,6 +191,7 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 
 ### Fixed
 
+- Center Out lit only a few lights of a strip around a monitor or a desk. Now each light is as bright as its tone is loud.
 - The question whether a supply really gives as many amperes as you entered has the answer "It is less" too, which leads to the field. After "Yes" the app no longer says that the supply can give that, only that you entered it.
 - "Cancel" with the keyboard, when a light is added by its address and in the setup of a strip, no longer loses the keyboard.
 - A strip that is longer than its way by less than the distance of two LEDs no longer gets a warning.

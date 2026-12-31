@@ -102,7 +102,7 @@ Item {
                                 lying: { const now = Y.now, how = row.thing.line.length ? Y.lying(row.thing.id) : {}; return how.thing ? how : null } } }
                         Column { id: words; x: 70; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 70 - 38
                             Txt { width: parent.width; text: row.thing.name; size: 15; strong: true; wrapMode: Text.Wrap; opacity: row.thing.on ? 1 : .55 }
-                            Txt { width: parent.width; size: 13; color: row.thing.placed ? T.muted : T.lamp; text: !row.thing.placed ? "New: place me" : row.thing.where } }
+                            Txt { width: parent.width; size: 13; wrapMode: Text.Wrap; color: row.thing.placed ? T.muted : T.lamp; text: !row.thing.placed ? "New: place me" : row.thing.where } }
                         Solo { kind: "device"; which: row.thing.id; what: row.thing.name; offered: G.tab !== "layout" && (over.hovered || row.activeFocus) }
                         Eye { visible: G.tab === "regions" || G.tab === "mesh"; readonly property string id: row.thing.id; what: row.thing.name; seen: G.hidden.indexOf(id) < 0; onClicked: G.toggle(id) }
                         Btn { visible: G.tab === "layout"; anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter; width: 30; height: 30; flat: true; iconSize: 17; sign: "power"; opacity: row.thing.on ? 1 : .5

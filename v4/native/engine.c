@@ -1800,8 +1800,9 @@ static struct rgb bars(const struct frame *f, const struct spot *k)
 static struct rgb center(const struct frame *f, const struct spot *k)
 {
     const struct v4e *e = f->e;
-    double out = fabs(k->x - f->stage->cx) / (width_of(f->stage) / 2 + .5), high = .5 * height_of(f->stage) + 1;
-    return over(f, ramp(f, out), clamp(e->sound.bar[(int)clamp(out * BARS, 0, BARS - 1)] * high - fabs(k->y - f->stage->cy), 0, 1));
+    double out = fabs(k->x - f->stage->cx) / (width_of(f->stage) / 2 + .5), high = .5 * height_of(f->stage) + 1, bar = e->sound.bar[(int)clamp(out * BARS, 0, BARS - 1)];
+    /* a strip around something has no light in its middle, where a bar would grow: there each light is as bright as its tone is loud */
+    return over(f, ramp(f, out), e->route[k->led->device].strip ? clamp(bar, 0, 1) : clamp(bar * high - fabs(k->y - f->stage->cy), 0, 1));
 }
 static struct rgb pulse(const struct frame *f, const struct spot *k)
 {
