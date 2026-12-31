@@ -11,7 +11,7 @@ Rectangle {
     property string asked              // the device that a notice wants answers about: its page opens at the questions
     property var reaches: ({})        // {id: "one" or "all"}: whom an effect that is picked on the page of a device is for, where the user said so
     property string tested            // the keyboard whose keys were tested from its page, to which it goes back
-    property Item tip                 // the one that shows for the keyboard. It may lie over other things, so Escape takes it away first
+    property Item tip                 // the one that shows for the keyboard. It may lie over other things, so Escape takes it away before it leaves the page
     function go(where) {
         tested = ""
         if (where === "settings" && place !== where) before = [place, D.page.id || ""]
@@ -84,5 +84,5 @@ Rectangle {
         Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 66; width: words.implicitWidth + 28; height: 34; radius: 17; color: "#f0101217"; border.width: 1; border.color: T.lamp
             Txt { id: words; anchors.centerIn: parent; size: 14; text: "Click the color to take. By keyboard: arrows, then Enter. Escape stops" } }
     }
-    Shortcut { sequence: "Escape"; onActivated: if (taker.then) taker.then = null; else if (K.cancel() || J.cancel()); else if (E.on) E.close(); else if (tip && !M.session.id) tip.spent = true; else if (!D.page.id && window.place === "room") { if (!V.cancel() && !R.cancel()) R.select("") } else if (!D.page.id && window.place === "desk" && (G.cancel() || K.ids.length)) K.select([], "only"); else if (!D.page.id && window.place === "calibration") { if (M.session.id) M.stop(); else window.go("gear") } else if (!D.page.id && window.place === "settings") window.back(); else if (!D.page.id && (window.place === "profiles" || window.place === "adding" || window.place === "cooling" || window.place === "saver")) window.go("gear"); else if (!D.page.id && window.place === "studio") window.go(window.opener); else D.open("") }
+    Shortcut { sequence: "Escape"; onActivated: { const had = window.tip; if (had) had.spent = true; if (taker.then) taker.then = null; else if (K.cancel() || J.cancel()); else if (E.on) E.close(); else if (!D.page.id && window.place === "room") { if (!V.cancel() && !R.cancel()) R.select("") } else if (!D.page.id && window.place === "desk" && (G.cancel() || K.ids.length)) K.select([], "only"); else if (had && !M.session.id); else if (!D.page.id && window.place === "calibration") { if (M.session.id) M.stop(); else window.go("gear") } else if (!D.page.id && window.place === "settings") window.back(); else if (!D.page.id && (window.place === "profiles" || window.place === "adding" || window.place === "cooling" || window.place === "saver")) window.go("gear"); else if (!D.page.id && window.place === "studio") window.go(window.opener); else D.open("") } }
 }
