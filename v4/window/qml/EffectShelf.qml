@@ -39,7 +39,8 @@ Scroll {
                 t.room = end - t.x - 10
                 end = t.x
             }
-            if (titles.length > begun) y += 26
+            if (!at && root.finder === search && y === 0) { y = 32; for (const t of titles) t.y = 4 }   // the search is as high as other fields
+            else if (titles.length > begun) y += 26
             row.forEach((e, i) => spots.push({x: i * step, y: y}))
             y += tall + 8
         }
@@ -73,7 +74,7 @@ Scroll {
     }
     contentHeight: Math.max(laid.height, 70)
     FontMetrics { id: words; font.family: family; font.pixelSize: 14; font.weight: Font.Medium }   // as Txt has them
-    Search { id: search; visible: root.finder === search; z: 1; x: root.width - width - 10; width: 170; height: 22; size: 13; say: "Search for an effect" }
+    Search { id: search; visible: root.finder === search; z: 1; x: root.width - width - 10; width: 170; height: 28; size: 13; say: "Search for an effect" }
     Txt { visible: !root.entries.length; y: 40; width: root.width - 10; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: "No effect has these words"; Accessible.role: Accessible.StaticText; Accessible.name: text }
     FocusScope {
         id: inner
