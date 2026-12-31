@@ -335,34 +335,6 @@ double at its end, and both layers show the same.
 speed and how much goes on can be set or left to change. Every start is another one. The **games** play themselves, by their real rules, and a strip or mousepad beside
 the keyboard keeps the score or cheers.
 
-### Wonders
-
-Effects in which the whole place plays one piece: the wall, the strips and the keys together. They need a strip that shines at the wall, on the desk's rear edge or behind the monitor, to be
-seen as they are meant.
-
-**What the Music Leaves** takes the light away while a song plays. The longer it plays, the darker the room. When the song ends or you press pause, all is dark for a breath. Then the song comes back
-as its own negative: from left to right as it went, brightest where it was loudest, in the colors of the notes that were missing. It sinks into its loudest moment and goes out.
-- The same song looks nearly the same each time. Quiet or loud makes no difference.
-- It shows songs of at least 40 seconds, about a second and a half after the last sound. Songs without a gap between them, or a stream without an end, are shown when you press pause.
-- Speech does not count as music. A film with much music in it may still show one.
-- *Duration*: how long the picture stays. *Brightness at rest*: the low light before the music takes it.
-- *Keep the last songs* is off at first. When it is on, the last 24 are kept as rows of eleven colors on this computer, without title or time. Press one to see it again. **Forget them all** deletes them.
-
-**Somewhere Else** is a place: a glacier, a deep forest, a desert at night, the ocean floor or a city from the air. It moves only while you type or use the mouse, more slowly than people notice, and
-stands quite still 1.5 seconds after your hands rest. After about 15 minutes of work you are in the next place.
-- Looking up often within a minute and a half makes it careful: it then stands for four minutes, and has a small surprise ready in the next place.
-- The app has no camera and can't know where you look. It only takes your hands as a sign. Somebody who watches the wall while you type could see it move. A desktop that does
-  not tell apps when nobody uses the computer, as some with Wayland, gives no such sign: there it always stands.
-- *Set out from*: where the journey begins, at first in another place each day. *Speed*: 1 is as planned.
-
-**The Sealed Letter** is a riddle and a game. A blue light on the wall follows one thing that your hands do. Which of six it is was drawn by chance and sealed, and nobody tells you. Now and then an
-amber light calls: bring the blue one there, by whatever you do, and hold it for two seconds.
-- The letter opens after 14 days, or on the day that you set. You guess first, then it says what it was, and how often the light came to the amber place and how often to a hidden one, so that you see
-  whether it was skill or luck. **Tell me now** opens it at once.
-- What it can follow: how fast or how evenly you type, how long your hands have rested or been busy, how fast or how curved the pointer moves. All of this can be seen by anybody in the room anyway.
-  Which key you press is never part of it.
-- This is a game. Studies found that people learn to steer such a light without being told how, but nobody has tested this one, and it gives you no new sense.
-
 ### Music
 
 Some effects show how loud each range of notes is. The **pictures of music** hear more: the drums, the beat, the notes, the two sides and how a song builds up. Each of
@@ -415,6 +387,29 @@ else. The page tells you afterwards what was really sent. The light changes slow
 
 - If you saw nothing, change *Brightness of the gray* a little. It works only if the gray is as bright as the violet, and that differs between strips.
 - Not everybody sees it, and people who see colors differently may see something else.
+
+**What the Music Leaves** takes the light away while a song plays. The longer it plays, the darker the room. When the song ends or you press pause, all is dark for a breath. Then the song comes back
+as its own negative: from left to right as it went, brightest where it was loudest, in the colors of the notes that were missing. It sinks into its loudest moment and goes out.
+- The same song looks nearly the same each time. Quiet or loud makes no difference.
+- It shows songs of at least 40 seconds, about a second and a half after the last sound. Songs without a gap between them, or a stream without an end, are shown when you press pause.
+- Speech does not count as music. A film with much music in it may still show one.
+- *Duration*: how long the picture stays. *Brightness at rest*: the low light before the music takes it.
+- *Keep the last songs* is off at first. When it is on, the last 24 are kept as rows of eleven colors on this computer, without title or time. Press one to see it again. **Forget them all** deletes them.
+
+**Somewhere Else** is a place: a glacier, a deep forest, a desert at night, the ocean floor or a city from the air. It moves only while you type or use the mouse, more slowly than people notice, and
+stands quite still 1.5 seconds after your hands rest. After about 15 minutes of work you are in the next place.
+- Looking up often within a minute and a half makes it careful: it then stands for four minutes, and has a small surprise ready in the next place.
+- The app has no camera and can't know where you look. It only takes your hands as a sign. Somebody who watches the wall while you type could see it move. A desktop that does
+  not tell apps when nobody uses the computer, as some with Wayland, gives no such sign: there it always stands.
+- *Set out from*: where the journey begins, at first in another place each day. *Speed*: 1 is as planned.
+
+**The Sealed Letter** is a riddle and a game. A blue light on the wall follows one thing that your hands do. Which of six it is was drawn by chance and sealed, and nobody tells you. Now and then an
+amber light calls: bring the blue one there, by whatever you do, and hold it for two seconds.
+- The letter opens after 14 days, or on the day that you set. You guess first, then it says what it was, and how often the light came to the amber place and how often to a hidden one, so that you see
+  whether it was skill or luck. **Tell me now** opens it at once.
+- What it can follow: how fast or how evenly you type, how long your hands have rested or been busy, how fast or how curved the pointer moves. All of this can be seen by anybody in the room anyway.
+  Which key you press is never part of it.
+- This is a game. Studies found that people learn to steer such a light without being told how, but nobody has tested this one, and it gives you no new sense.
 
 ### Lights that go on where the screen ends
 

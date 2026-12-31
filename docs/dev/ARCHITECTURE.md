@@ -11,7 +11,8 @@ v4/
                      keepsakes.py: the one private file of what the wonders remember
                      pictures.py: a picture on the desk, its file and what each light sees of it
   engine/            settings + time + keys + sound -> colors for every light. inputs.py: keys and what the computer plays.
-                     made.py: patterns that Python works out for the whole place: silence.py, elsewhere.py, sealed.py
+                     made.py: patterns that Python works out for the whole place: sea.py, drummer.py, unsent.py,
+                     silence.py, elsewhere.py, sealed.py
                      music.py: the drums, beat, notes and sides in it, found by native/music.c
                      samples.py: the ready-made profiles. kinds.py: those for ambient light, see KINDS.md
   devices/           base.py: the interface of every light. detect.py: finds hardware, sends nothing
@@ -142,7 +143,7 @@ A layer with the pattern `picture` names a file in `pictures/` beside `looks.jso
 profile carries the files as text under `pictures`, which earlier versions leave out. They keep a picture layer as it is and show nothing for it.
 `engine/native.py` gives the C engine one color and one share of cover for each light and picture, `v4e_picture()`, and all else is as for any effect: mixing, fades and the limit for flashing.
 
-Patterns that must know what a light is and where it shines are worked out in Python, `engine/made.py`: the wonders `sea.py`, `drummer.py` and `unsent.py`. They use the same `v4e_picture()`. A module is loaded when its pattern first shows, and its state is gone when it does not. The service listens to the lock of the screen only while one of them asks for it (`locks`), and passes on what the page of an effect asks for (the note `wonder`). `tests/support/chair.py` draws what a person behind the desk would see of any profile, with the limits of the real strips.
+Patterns that must know what a light is and where it shines are worked out in Python, `engine/made.py`: the wonders `sea.py`, `drummer.py`, `unsent.py`, `silence.py`, `elsewhere.py` and `sealed.py`. They use the same `v4e_picture()`. A module is loaded when its pattern first shows, and its state is gone when it does not. The service listens to the lock of the screen only while one of them asks for it (`locks`), and passes on what the page of an effect asks for (the note `wonder`). `tests/support/chair.py` draws what a person behind the desk would see of any profile, with the limits of the real strips.
 
 ## Signals
 
