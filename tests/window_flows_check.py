@@ -440,6 +440,7 @@ def hidden():
     color = seen(lambda: w.bridge.setColors(["#00FF00"], ""))
     check("color", before["opacity"] == 0 and before["on"] is False and color.get("on", True) and color.get("opacity", 1.) == 1 and color["colors"] == [0xFF00] and layer() == before,
           f"{before}, then {color}, one Undo {layer()}")
+    w.focus("Cycle")  # what is made for keys stands above it, so it may be out of sight
     effect = seen(lambda: w.click("Cycle", seconds=.4))
     check("effect", effect.get("on", True) and effect.get("opacity", 1.) == 1 and effect["pattern"] == "cycle" and layer() == before, f"{effect}, one Undo {layer()}")
     w.quiet()
@@ -501,6 +502,7 @@ def dark():
     w.click("All gear", seconds=.5)
     w.click(named(w, "Open ", "BlackWidow"), seconds=.8)
     before = {look["name"]: look for look in saved()["looks"]}
+    w.focus("Cycle")
     w.click("Cycle", seconds=.4)
     changed = [look["name"] for look in saved()["looks"] if look != before[look["name"]]]
     check("own", changed == [saved()["devices"][KEYBOARD]["look"]], f"the profile of the keyboard is {saved()['devices'][KEYBOARD]['look']!r}, changed {changed}")
