@@ -155,6 +155,10 @@ With **Snap** on it turns in steps of 15°, and any angle with Alt held. With Sn
 Tab and the arrow keys turn by 1°, with Shift by 15°. Esc while dragging puts it back. With several devices chosen they turn around the last one.
 A strip that lies along an edge has no handle: pull it away from the edge first.
 
+**Bending a strip.** Choose the strip and pull a numbered corner. The parts beside it say how long they are; the end takes up the rest of the length. **Add a corner** in the side panel
+makes a new one. If the strip runs around the desk, pulling a corner takes it off the edge, and a click on a corner lets the strip start there. Esc while dragging puts it back, and
+with Snap on, Alt held moves it without snapping.
+
 The side panel holds the **arrangements** (keep one for each way your desk is set up: copy, rename, delete), the size of the desk, the
 distances of lights to the walls, the units (cm, mm or inches), snapping, and groups of devices. **With the walls** takes the walls behind the
 desk into the picture.
@@ -202,6 +206,8 @@ The app keeps a small copy, so you may move or delete the file. Version 0.1.0 ke
 | Arrows | Move by 1 mm, with Shift by 10 mm |
 | `[` `]`, `R` | Turn by 1°, turn by 90° |
 | Arrows on the round handle | Turn by 1°, with Shift by 15° |
+| Arrows on an end or a corner of a strip | Move it by 10 mm, with Shift by 100 mm |
+| Delete on a corner of a strip | Remove it |
 | Ctrl+A | Select all |
 | Enter | Start a wave |
 | `+` `-` `0` | Zoom in, out, fit |
@@ -223,6 +229,7 @@ on the desk opens the Desk page.
 | `[` `]`, `R` | Turn by 5°, by 90° |
 | Delete, Ctrl+D | Remove, copy |
 
+The handles of a chosen thing change its size and its angle and show the value; with the keyboard, Tab goes to them and the arrow keys move them. Hold Alt to move without snapping.
 Drag the empty room to look around; the right button shifts the view. The page needs Qt Quick 3D, and is left out where that is missing.
 
 ## Screen saver

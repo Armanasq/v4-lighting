@@ -64,6 +64,7 @@ tests/
   laying_window_check.py  the pages for these, with real clicks, drags and keys
   overview_check.py  Gear, Studio, Desk, Room, Add lights and Profiles, measured as the page of one device: contrast on white light, overlaps, clicks with a real mouse, nothing lost
   device_page_check.py  the page of one device, read back from its picture: contrast on white light, overlaps, clicks for what is done most, nothing lost
+  random_edit_check.py    a user who does anything in any order on the pages Desk and Room, drawn from a seed: what must hold after every action, and what once went wrong
   looks_check.py     looks: conversion, layers, undo, several processes at once, being killed while saving
   outputs_check.py   the hub and its backends against simulated devices and servers
   random_use_check.py  a user who does anything in any order, everywhere but on Desk and Room: rules that always hold, and the shortest lists of actions that once broke one

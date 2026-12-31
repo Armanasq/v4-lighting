@@ -106,6 +106,8 @@ Its distance is typed, chosen from four usual ones, or follows from the number o
 - The picture has most of the page. At the left what there is, and what can be added; at the right only what belongs to the choice, or to the desk or room itself while nothing is chosen.
 - For a chosen device the panel begins with what is used often: test, on or off, its effects, brightness, profile. Then its place, and its size last.
 - The list of devices has live small pictures, so that a name and a thing on the desk are found by what they show.
+- What can be pulled in the picture has a mark of at least 24 pixels, stays under the pointer where it was taken, and says its length or angle meanwhile. Tab and the arrow keys do the same.
+- The line below the picture says what can be done with what is chosen or held. Escape puts back what the mouse holds as if it had never been taken, so there is nothing to redo.
 
 ## Profiles
 

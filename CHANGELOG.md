@@ -129,6 +129,12 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 - What you set once for a keyboard, mouse or mat is together in "Device settings", apart from its light. The seldom used settings of an
   effect are behind "More settings".
 - Cooling names what is measured in plain words, such as Processor, Graphics card and Drive, with the most important first, in two columns.
+- Desk: the corners of a strip can be pulled in the picture, also those of a strip around the desk, which then lies free, and on the page of the strip. The straight parts beside the
+  corner say how long they are, and a corner that is pulled too far goes as far as the strip reaches. Tab goes to the corners, arrow keys move them, Delete takes one away.
+- Desk: the line below the picture says what can be done with what you chose or hold, for example how to take a strip off its edge.
+- Desk: the list says where a strip runs in words ("Around the desk", "In 3 segments"), **Whole desk** also shows what stands close beside the desk, and the first of several
+  segments has the word Start.
+- Room: the handles for size and angle show the value while you pull them, can be reached with Tab and moved with the arrow keys, and Alt moves without snapping, as on the Desk page.
 - Desk: the handle that turns a device follows the mouse to 0.1°, shows the angle beside it, and can be used with the keyboard: the arrow keys turn by 1°,
   with Shift by 15°. With Snap on it turns in steps of 15° (before: whole degrees, and it caught only near 90°); hold Alt for any angle, or with Snap off
   hold Shift for the steps.
@@ -174,6 +180,14 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 
 ### Fixed
 
+- Desk: the button that removes a corner of a strip did nothing.
+- Desk and Room: something could stay stuck to the mouse if you pressed the other button, opened another page with a key, or unplugged the device while you dragged it.
+- Desk and Room: arrow keys, `R` and Delete no longer change what the mouse is dragging. Undo during a drag takes back that drag, and after Esc nothing is left to redo.
+- Desk: a corner or an end jumped to the pointer when you took it beside its middle, and while an end was pulled beyond the desk the picture shrank under the mouse.
+- Room: a handle for the size or the angle jumped when you took it, and the names Start and End of two strips could cover each other.
+- Desk: names of devices no longer lie on each other, on the corners of a strip or on the handle that turns it.
+- The window no longer stops for a moment with an error when a strip was made longer.
+- Desk: a strip that you pulled off a ready-made place says when its length and its segments differ, and one button makes them equal.
 - A device opened straight from the page of another one, as from a notice, was drawn at the size of the other one: a laptop was tiny after a strip.
 - The first strip that you add shows the profile of the desk, as your other devices do. Before, it could get a profile of its own without a word, so that a change of the
   profile did not reach it. Only another strip starts on its own, and the message after adding says which it is.
