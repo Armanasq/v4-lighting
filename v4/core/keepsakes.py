@@ -96,7 +96,7 @@ def tear():
 
 
 def sign(letter):
-    """What is shown on the sealed letter, so that nobody can change what is in it unseen: SHA-256 of the salt and the signal's name, which are shown when it is opened."""
+    """What the page shows of the sealed letter to who asks, so that nobody can change what is in it unseen: SHA-256 of the salt and the signal's name, which are shown when it is opened."""
     found = hashlib.sha256((letter["salt"] + letter["signal"]).encode()).hexdigest()[:8].upper()
     return found[:4] + " " + found[4:]
 

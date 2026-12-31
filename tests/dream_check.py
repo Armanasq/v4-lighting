@@ -17,6 +17,8 @@ own       the test that it must not fail: the dreams of 20 made-up days, and for
           5). The judge here is a sum of differences, not a person
 begins    not after 9 minutes and 59 seconds of rest, but within 10 s after 10 minutes, if it is dark outside; not at noon; not while the picture on the screen moves; not a second time in the
           same rest, and after somebody was there only 3 hours later
+faint     (new, 31 Dec) at the usual .12 of all light a strip still shows the dream: of all lights that are to be brighter than one step of an LED, 95 % give light (48 % did, when
+          what is too faint for a color was only left out)
 dim       no light is ever brighter than the setting says, .12 of what it can; it is over after the 8 minutes that are set, within a second; then all is dark and stays so to the byte
 wakes     a key: the farthest lights go before the nearest, after 3 s nothing of the dream is left, and what is below shows again. The same with the mouse
 dawn      half an hour before the sun it is blue above and red at the horizon; when it rises the brightest place is right of the middle in December and left of it in June
@@ -336,6 +338,20 @@ def dim():
     check("dim", top <= .121 and top > .05 and abs(ended[0][0] - 480) <= 1 and len(settled) == 1 and not any(settled.pop()), f"brightest {top:.3f}, over after {ended[0][0]:.1f} s, then {'dark' if ended else ''}")
 
 
+def faint():
+    days, today = dream.invented()
+    one, show, strips = dream.Dream(STAGE, days, today, 480., 3), dream.Show(STAGE), np.array(STAGE.kinds) == "strip"
+    show.real, show.idle = True, 700.
+    show.tell({"lasts": 8, "after_rest": 10, "nights": 1, "dawn": 0, "light": .12}, [0xFFFFFF], 1.)
+    show.dream, show.begun, show.group = one, 0., one.group
+    meant = lit = 0
+    for t in np.arange(5., 470., 2.):
+        show.told = t
+        wanted = one.light(t)[one.group][strips].max(axis=1) * .12 > 1 / 255
+        meant, lit = meant + wanted.sum(), lit + (chair.LIGHT[np.round(255 * show.colors(t, False)[strips, :3]).astype(int)].max(axis=1) > 0)[wanted].sum()
+    check("faint", lit / meant >= .95, f"{lit / meant:.0%} of {meant} give light")
+
+
 def wakes():
     for how in ("key", "mouse"):
         player, _, go, show = showing()
@@ -486,7 +502,7 @@ def time_():
     check("time", np.mean(spent) / 1e6 < 3, f"{np.mean(spent) / 1e6:.2f} ms")
 
 
-PARTS = {f.__name__.rstrip("_"): f for f in (sun_, file, damaged, thirteen, diary_, forget, back, own, begins, dim, wakes, dawn, areas, flash, service, white, time_)}
+PARTS = {f.__name__.rstrip("_"): f for f in (sun_, file, damaged, thirteen, diary_, forget, back, own, begins, dim, faint, wakes, dawn, areas, flash, service, white, time_)}
 if __name__ == "__main__":
     for name in sys.argv[1:] or PARTS:
         PARTS[name]()

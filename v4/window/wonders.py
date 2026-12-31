@@ -71,7 +71,8 @@ class Wonders(QObject):
             return {}
         left, calls = letter["opens"] - keepsakes.today(), letter["won"] + letter["lost"]
         day = datetime.date(1970, 1, 1) + datetime.timedelta(days=letter["opens"])
-        found = {"sign": keepsakes.sign(letter), "left": max(left, 0), "day": f"{day.day} {day:%B %Y}", "calls": calls, "opened": letter["opened"], "ready": left <= 0 or self.asking,
+        found = {"proof": f"Write down {keepsakes.sign(letter)}: when the letter opens, it shows what this code was made from, and that fits only the letter that was sealed.",
+                 "left": max(left, 0), "day": f"{day.day} {day:%B %Y}", "calls": calls, "opened": letter["opened"], "ready": left <= 0 or self.asking,
                  "choices": [{"name": name, "label": label} for name, label in keepsakes.SIGNALS.items()]}
         if letter["opened"]:
             guess, truth, likely = keepsakes.SIGNALS.get(letter["guess"]), keepsakes.SIGNALS[letter["signal"]], keepsakes.luck(letter["won"], letter["lost"])
@@ -80,7 +81,7 @@ class Wonders(QObject):
             found["score"] = (f"Of {calls} calls the light came to the amber place first in {letter['won']}, and to a hidden place somewhere else in {letter['lost']}. " +
                               ("That is too few to tell skill from luck." if calls < 10 else "Luck alone would hardly do that. You can steer it." if likely < .01 else
                                "Luck alone does as well quite often, so there is no sign that you could steer it.")) if calls else "No call was answered."
-            found["salt"] = f"To prove that nobody changed it: {found['sign']} is how the SHA-256 of {letter['salt']}{letter['signal']} begins."
+            found["proof"] = f"The code {keepsakes.sign(letter)}, which was here from the first day, is how the SHA-256 of {letter['salt']}{letter['signal']} begins."
         return found
 
     @Slot(int)

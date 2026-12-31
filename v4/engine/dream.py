@@ -30,6 +30,7 @@ AREAS = 13
 PIECE, OLDER = 24, 12         # minutes of a piece of today, and of one of an older day
 MELT = .3                     # of a piece, in which the next one takes over
 FLOW, CREST = 420., 760.      # mm/s at which the light runs back to the monitor, and mm between two crests of it, which show that it runs
+FAINT = (0, .0035, .03, 9), (0, .0132, .03, 9)  # in a dark bedroom most of a dream is so faint that a strip has no color for it, see made.on_wall(). So its darkest parts are lifted to where it has one
 AWAKE = 2.2, .8               # seconds in which it draws back into the key, and in which the rest goes out
 DARK_OUT = -4.                # degrees of the sun: below that it is dark outside
 AGAIN = 3 * 3600.             # seconds between two dreams
@@ -426,7 +427,8 @@ class Show(made.Base):
             cover *= 1 - float(smooth((now - self.woke) / AWAKE[1]))
         light = np.clip(light * (self.values["light"] if self.real else 1.), 0, 1)  # a small picture in the window is no light in a bedroom
         light *= smooth((light.max(axis=1, keepdims=True) - .0015) / .002)  # fainter than that a light has only one or two steps of each color, and green or blue ones at that
-        out[:, :3] = self.sent(light[self.group])[:, :3]
+        most = np.maximum((light @ made.AS_SEEN).max(axis=1, keepdims=True), 1e-6)
+        out[:, :3] = np.where((self.stage.shines == made.DESK)[:, None], pictures.encoded(light)[self.group], self.sent((light * np.interp(most, *FAINT) / most)[self.group])[:, :3])
         out[:, 3] = cover[self.group]
         return out
 

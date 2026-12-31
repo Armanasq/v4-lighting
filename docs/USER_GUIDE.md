@@ -457,6 +457,7 @@ stands quite still 1.5 seconds after your hands rest. After about 15 minutes of 
 amber light calls: bring the blue one there, by whatever you do, and hold it for two seconds.
 - The letter opens after 14 days, or on the day that you set. You guess first, then it says what it was, and how often the light came to the amber place and how often to a hidden one, so that you see
   whether it was skill or luck. **Tell me now** opens it at once.
+- *How can I be sure that it was not changed?* shows a short code. Write it down: the open letter shows what the code was made from.
 - What it can follow: how fast or how evenly you type, how long your hands have rested or been busy, how fast or how curved the pointer moves. All of this can be seen by anybody in the room anyway.
   Which key you press is never part of it.
 - This is a game. Studies found that people learn to steer such a light without being told how, but nobody has tested this one, and it gives you no new sense.
