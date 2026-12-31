@@ -98,14 +98,15 @@ Item {
         NumberAnimation { target: root; property: "away"; to: fly.away; duration: 320; easing.type: Easing.InOutCubic }
         Vector3dAnimation { target: root; property: "middle"; to: fly.middle; duration: 320; easing.type: Easing.InOutCubic }
     }
-    Component.onCompleted: { R.enter(); look("free"); shown = true; stage.forceActiveFocus() }
-    Component.onDestruction: { R.drop(); R.leave(); if (L.place === "room") L.place = "" }   // the next page may be there already
+    Component.onCompleted: { R.built(root); R.enter(); look("free"); shown = true; stage.forceActiveFocus() }
+    property bool over               // its materials keep the light of R for ever otherwise, and R would then belong to a scene that is gone
+    Component.onDestruction: { over = true; R.drop(); R.leave(); if (L.place === "room") L.place = "" }   // the next page may be there already
     Connections { target: L; property bool was: false; function onChanged() { if (L.shown !== was) { was = L.shown; if (root.seenFrom && !N.on) root.look(root.seenFrom) } } }
     Binding { target: L; property: "place"; value: root.Window.visibility === Window.Hidden || root.Window.visibility === Window.Minimized ? "" : "room" }
 
     component Surface: CustomMaterial {
-        property TextureInput falling: TextureInput { texture: Texture { textureData: R.falling; minFilter: Texture.Linear; magFilter: Texture.Linear; mipFilter: Texture.None } }
-        property TextureInput glowing: TextureInput { texture: Texture { textureData: R.glowing; minFilter: Texture.Nearest; magFilter: Texture.Nearest; mipFilter: Texture.None } }
+        property TextureInput falling: TextureInput { texture: Texture { textureData: root.over ? null : R.falling; minFilter: Texture.Linear; magFilter: Texture.Linear; mipFilter: Texture.None } }
+        property TextureInput glowing: TextureInput { texture: Texture { textureData: root.over ? null : R.glowing; minFilter: Texture.Nearest; magFilter: Texture.Nearest; mipFilter: Texture.None } }
         property real gain: 1.25
         property real work: root.work
         property real strength: 1

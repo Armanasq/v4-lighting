@@ -48,7 +48,14 @@ Rectangle {
     Component { id: adding; AddPage {} }
     Component { id: cooling; CoolingPage {} }
     Component { id: saver; SaverPage {} }
-    Component { id: room; Loader { source: "RoomPage.qml" } }   // by name, as Qt Quick 3D may not be there
+    Component { id: room; Loader {   // by name, as Qt Quick 3D may not be there
+        // The page that was left is deleted a little later than the next one is wanted. Two at once would share the shapes and the light of R, and Qt Quick 3D ends the program then
+        function build() { if (R.vacant && parent) active = true }
+        Component.onCompleted: build()
+        onParentChanged: build()
+        Connections { target: R; function onMoved() { build() } }
+        active: false; source: "RoomPage.qml"
+    } }
     Component { id: device; DevicePage {} }
     Component { id: keytest; KeyTestPage {} }
     Component { id: kept; KeptPage {} }

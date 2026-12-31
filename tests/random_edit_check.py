@@ -1564,8 +1564,25 @@ def more_lights():
     expect("errors", noise, [])
 
 
+def room_twice():
+    """Room, the page of a strip and Room again before the page that was left is deleted, as when somebody clicks on while the window is still busy; then away and back at leisure. Each page left something
+    of itself behind in the light of the room, and the third one ended the program inside Qt Quick 3D."""
+    go("room")
+    for _ in range(3):
+        bridge.open(SHORT.id)
+        bridge.open("")
+        until(lambda: R.open or None)
+        spin(.1)
+        expect("that the room is alive", (view.rootObject().property("place"), R.open, R.vacant), ("room", True, False))
+        bridge.open(SHORT.id)
+        until(lambda: R.vacant or None)
+        expect("whether the room is gone", (R.open, R.vacant), (False, True))
+        bridge.open("")
+        spin(.1)
+
+
 KNOWN = (second_button, other_page, unplugged, keys_between, undo_between, escape_forgets, corner_beside, corner_too_far, corner_both_ways, corner_of_an_edge, slip, end_in_scale, corner_by_keys, corner_on_its_page, segments_and_length,
-         start_of_segments, tab_while_pulling, gone_in_the_room, handle_in_the_room, handle_by_keys, dropped_beside, words_for_a_place, numbers_at_once, low_monitor, smaller_room, more_lights)
+         start_of_segments, tab_while_pulling, gone_in_the_room, handle_in_the_room, handle_by_keys, dropped_beside, words_for_a_place, numbers_at_once, low_monitor, smaller_room, more_lights, room_twice)
 
 
 def known():

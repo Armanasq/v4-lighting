@@ -12,7 +12,7 @@ import zlib
 from base64 import b64decode
 
 import numpy as np
-from PySide6.QtCore import Property, QObject, Signal, Slot
+from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
 from ..core import desk, furniture, looks, room, segments
 from ..engine.room_light import RoomLight
@@ -50,7 +50,7 @@ def settled(data):
 
 
 class Room(QObject):
-    changed, lit, guided = Signal(), Signal(), Signal()
+    changed, lit, guided, moved = Signal(), Signal(), Signal(), Signal()
 
     def __init__(self, bridge, on_desk):
         super().__init__()
@@ -61,8 +61,21 @@ class Room(QObject):
         self.grip, self.gripped = time.time_ns(), ("", 0.)
         self.holds = True  # whether what was said of the wishes is still so
         self.bare = False  # while "Points and waves" shows the room without its light, see nodes.py
+        self.pages = 0  # Room pages that are not deleted yet
 
     able = Property(bool, lambda self: Mesh is not None, constant=True)
+    vacant = Property(bool, lambda self: not self.pages, notify=moved)
+
+    @Slot(QObject)
+    def built(self, page):
+        """The next Room page may be built once this one is deleted with all that is in it, which is after `destroyed`."""
+        page.destroyed.connect(lambda: QTimer.singleShot(0, self._deleted))
+        self.pages += 1
+        self.moved.emit()
+
+    def _deleted(self):
+        self.pages -= 1
+        self.moved.emit()
 
     @Slot()
     def enter(self):
