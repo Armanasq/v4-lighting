@@ -1410,9 +1410,10 @@ class Bridge(QObject):
         where = self._where(device, self.selected)
         text, drag = f"{'One color' if still else pattern.label} on {where if where != 'Its light' else self.name(device.id)}", None
         if alone and self.page["sharing"]:
-            drag = f"alone {self.count} {time.monotonic()}"
+            role, drag = self.role, f"alone {self.count} {time.monotonic()}"
             if not self._edit(text, self._moded([device.id], "own"), drag):
                 return
+            self.role = role  # _keep() went to the first part of what it takes for another profile
         look = self._look()
         colored = {layer["id"] for layer in look["layers"] if "paint" in layer}
         same = [l for l in self._layers(self.device)

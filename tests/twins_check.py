@@ -11,7 +11,8 @@ Pass criteria, written before the first run:
   own     the second on its own: an effect put on it changes its layers and not one of the first, and the other way round. Before that it shows what it showed
   whom    (written before the switch was there) on the page of the first strip, which goes with the desk beside the keyboard and the second, there is a switch between "Only this device"
           and "All 3 devices" above the effects, and each effect says to a screen reader which of the two it will do. At first a click on Moving Line, which is made for strips, changes
-          only this strip: it is on its own with that effect, and no layer of the other two is another one. One Undo takes all of it back, all that is saved but the time since when the profile shows. Cycle changes all three, as
+          only this strip: it is on its own with that effect, and no layer of the other two is another one. One Undo takes all of it back, all that is saved but the time since when the profile shows. The same click while the part "When idle" is open
+          adds it there and leaves the base of this strip alone. Cycle changes all three, as
           before. Once "Only this device" is chosen Cycle does so only here, also after the page was left and opened again, and with "All 3 devices" Moving Line changes all three.
           On its own there is no switch, as there is nothing to choose, and on the page of the keyboard it stands on all
   shared  the profile "... (strip)" of the first, given to the second as well, is a copy: a change of one leaves the other
@@ -248,6 +249,14 @@ def whom_():
     bridge.undo()
     spin()
     expect("one Undo", json.dumps(all_(), sort_keys=True) == saved, now())
+    bridge.chooseRole("idle")
+    spin()
+    pressed("Moving Line")
+    idle = [layer["pattern"] for layer in looks.find(data(), data()["devices"][FIRST]["look"])["layers"] if layer.get("when") == "idle"]
+    expect("a line for when nobody is there", idle == ["line"] and layers(FIRST)[0] == before[1][0] and now()[0] == before[0], (idle, now()))
+    bridge.undo()
+    bridge.chooseRole("base")
+    spin()
     said = pressed("Cycle")
     expect("a cycle on all", "For all 3 devices" in said and all("cycle" in one for one in now()) and data()["devices"][FIRST]["mode"] == "flow", (said, now()))
     bridge.undo()
