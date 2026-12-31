@@ -324,6 +324,15 @@ class User:
         if not found:
             return False
         name, role, _, rect, face = found
+        if self.fixed and min(rect.width(), rect.height()) < 20:  # a list written by hand scrolls to it
+            around = face.object()
+            while around and not around.inherits("QQuickFlickable"):
+                around = around.parentItem()
+            if around:
+                most = max(0, around.property("contentHeight") - around.height())
+                around.setProperty("contentY", min(most, max(0, face.object().mapToItem(around.property("contentItem"), core.QPointF()).y() - 40)))
+                w.spin(.3)
+                name, role, _, rect, face = self.find(more[0], more[1])
         if kind == "keys":
             face.object().forceActiveFocus(core.Qt.TabFocusReason)
             w.spin(.05)
