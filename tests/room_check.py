@@ -20,6 +20,9 @@ Pass criteria, written before the first run. Expected values are worked out by h
             the desk has changed since. For a desk of 1600 x 800 at (0, -1300) the walls are at -2000, -450, 2000 and 3050 from its middle, and at
             (1000, -500), turned by 90, at -1250, -1000, 2250 and 3000: its right is toward the user, its back to the right.
             Without a room, and for a desk that is not in it, the walls stay as typed
+  outside   a lamp 1900 to the right of the middle of a desk in the middle of a room of 4000 x 3500: the room becomes 2500 wide, and it is at 1250, on the
+            wall. A desk turned by 30 in one of 4000 x 4000: a lamp 3000 from its middle, straight behind the right wall, comes to 2000 in the
+            same direction, from (2598.08, -1500) to (1732.05, -1000). Cleaned again all stays, or Undo would not find what it knows
   below     over the desk: the desk, 740. Over a pc on it: the pc, 740 + 460. Beside it: the floor
   strip     the owner's: 4350 mm around the lower edge of a 1200 x 900 desk hangs 45 mm below its top, shines down, its
             points stay within 20 mm of the edge, and its light comes from straight pieces of at most 200 mm that
@@ -183,6 +186,25 @@ def along():
     assert looks.clean(alone)[0]["desk"]["arrangements"]["D"]["room"] == [-1500, -700, 1600, 900]
 
 
+def outside():
+    def after(x, y, angle, wide, deep):
+        found = looks.clean({"looks": [{"name": "A", "layers": []}], "desk": {"current": "D", "arrangements": {"D": {
+            "width": 1600, "depth": 800, "room": [-5000, -5000, 5000, 5000], "devices": [{"id": "t:lamp", "on": True, "x": x, "y": y, "angle": 0}]}}},
+            "rooms": {"current": "R", "rooms": {"R": {"width": wide, "depth": deep, "things": [{"id": "d", "kind": "desk", "desk": "D", "x": 0, "y": 0, "angle": angle}]}}}})[0]
+        assert looks.clean(json.loads(json.dumps(found))) == (found, [])
+        lamp = found["desk"]["arrangements"]["D"]["devices"][0]
+        return lamp["x"], lamp["y"]
+    assert after(1900, 0, 0, 4000, 3500) == (1900, 0) and after(1900, 0, 0, 2500, 3500) == (1250, 0)
+    assert near(after(2598.08, -1500, 30, 4000, 4000), (1732.05, -1000), .02), after(2598.08, -1500, 30, 4000, 4000)
+    d = looks.clean({"looks": [{"name": "A", "layers": []}], "desk": {"current": "D", "arrangements": {"D": {"width": 1600, "depth": 800, "devices": [{"id": "t:row", "on": True, "x": 0, "y": 0}]}}},
+                     "rooms": {"current": "R", "rooms": {"R": {"width": 4000, "depth": 3500, "things": [{"id": "d", "kind": "desk", "desk": "D", "x": 0, "y": -1300}]}}}})[0]
+    room.lay(d, d["desk"]["arrangements"]["D"]["devices"][0], {"kind": "wall"})
+    d["rooms"]["rooms"]["R"]["depth"] = 1712
+    found = looks.clean(d)[0]
+    strip = found["desk"]["arrangements"]["D"]["devices"][0]
+    assert "place" in strip and near([strip["y"]], [-395], .1) and looks.clean(json.loads(json.dumps(found))) == (found, []), strip
+
+
 def below():
     d = data([{"id": "d", "kind": "desk"}, {"id": "p", "kind": "pc", "on": "d", "x": 300}, {"id": "b", "kind": "bulb"}])
     r = room.now(d)
@@ -281,7 +303,7 @@ def emitters():
 
 if __name__ == "__main__":
     bad = 0
-    for part in (hostile, nothing, turned, put, walls, grown, along, below, strip, under, path, parts, lifted, emitters):
+    for part in (hostile, nothing, turned, put, walls, grown, along, outside, below, strip, under, path, parts, lifted, emitters):
         try:
             part()
             print(f"PASS  {part.__name__}")

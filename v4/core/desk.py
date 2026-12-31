@@ -92,24 +92,14 @@ def _screen(raw):
     return found, fine
 
 
-def _inside(x, y, limits, turn):
-    """The nearest place between walls that are turned by so many degrees, as settle() has it: another one would move the device at the next start."""
-    if not turn:
-        return bounded(x, limits[::2]), bounded(y, limits[1::2])
-    at = _turned(x, y, -turn)
-    inside = [min(max(one, low), high) for one, low, high in zip(at, limits, limits[2:])]
-    return tuple(round(one, 2) for one in (_turned(*inside, turn) if math.dist(at, inside) > .01 else (x, y)))  # what is outside only by rounding stays
-
-
-def _entry(raw, limits, found, turn=0):
+def _entry(raw, limits, found):
     """One saved device and whether it was fine, or None if it can't be used: then it gets a free spot."""
     if not isinstance(raw, dict) or not (number(raw.get("x")) and number(raw.get("y"))):
         return None
     name, angle, on = raw.get("id"), raw.get("angle", 0), raw.get("on", True)
     if not (isinstance(name, str) and 0 < len(name) <= 100 and name not in found and len(found) < MOST["devices"]):
         return None
-    x, y = _inside(raw["x"], raw["y"], limits, turn)
-    entry = {"id": name, "x": x, "y": y,
+    entry = {"id": name, "x": bounded(raw["x"], limits[::2]), "y": bounded(raw["y"], limits[1::2]),
              "angle": round(angle, 2) % 360 if number(angle) else 0, "on": on is not False}
     fine = number(angle) and type(on) is bool
     bends = raw.get("bends")
@@ -208,9 +198,10 @@ def _arrangement(raw, where, problems):
         problems.append(where + ".devices")
         entries = []
     limits = walls_of(result)
-    turn = raw["turn"] if number(raw.get("turn")) else 0  # the walls stand aslant (room.walled() sets this again)
+    if number(raw.get("turn")):  # the walls stand aslant (room.walled() sets this again): their corners reach farther out
+        limits = [end(axis) for end in (min, max) for axis in zip(*(_turned(x, y, raw["turn"]) for x in limits[::2] for y in limits[1::2]))]
     for i, item in enumerate(entries):
-        entry, fine = _entry(item, limits, found, turn) or (None, False)
+        entry, fine = _entry(item, limits, found) or (None, False)
         if not fine:
             problems.append(f"{where}.devices.{i}")
         if entry:
@@ -275,6 +266,17 @@ def walls_of(now, margin=ROOM):
     """Left, back, right and front end of where things may stand, in mm from the middle of the desk."""
     x, y = now["width"] / 2 + margin, now["depth"] / 2 + margin
     return now.get("room") or [-x, -y, x, y]
+
+
+def keep_inside(data):
+    """Bring what stands outside the walls to the nearest place at them, as they may just have moved. Else the next reading would do it, and undo() would find other places than it knows."""
+    for now in data["arrangements"].values():
+        turn, walls = now.get("turn", 0), walls_of(now)
+        for e in now["devices"]:
+            at = _turned(e["x"], e["y"], -turn)
+            inside = [min(max(one, low), high) for one, low, high in zip(at, walls, walls[2:])]
+            if math.dist(at, inside) > .01 and e.get("run", {}).get("at", [])[:2] != [e["x"], e["y"]]:  # not only rounded, and not on an edge: fill() moves that one
+                e["x"], e["y"] = (round(one, 2) for one in _turned(*inside, turn))
 
 
 def places(data, devices, everything=False):

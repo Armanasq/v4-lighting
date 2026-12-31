@@ -296,6 +296,7 @@ def clean(raw, known=None):
         data["places"] = own
     room.walled(data)
     room.follow(data)
+    desk.keep_inside(data["desk"])
     if data["version"] <= VERSION:  # version 0.1.0 drops these ways of a strip, so it must not save a file that has one. See store.NEWER
         data["version"] = 2 if own or any(entry.keys() & {"segments", "screen"} or "faces" in entry.get("run", {}) for now in data["desk"]["arrangements"].values() for entry in now["devices"]) else 1
     showing = raw.get("showing", {})

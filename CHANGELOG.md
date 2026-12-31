@@ -187,6 +187,7 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
   made-up keys on the device that you look at, and all are a little brighter. Your lights themselves are as before.
 - Desk: the button that removes a corner of a strip did nothing.
 - Desk and Room: something could stay stuck to the mouse if you pressed the other button, opened another page with a key, or unplugged the device while you dragged it.
+- *Undo* no longer loses all its steps after the room got smaller, or the desk was turned in it, while something stood outside the new walls.
 - Desk and Room: arrow keys, `R` and Delete no longer change what the mouse is dragging. Undo during a drag takes back that drag, and after Esc nothing is left to redo.
 - Desk: a corner or an end jumped to the pointer when you took it beside its middle, and while an end was pulled beyond the desk the picture shrank under the mouse.
 - Room: a handle for the size or the angle jumped when you took it, and the names Start and End of two strips could cover each other.
