@@ -13,6 +13,7 @@ Item {
     readonly property var ready: P.ready
     readonly property bool ambient: shelf === "Ambient"
     readonly property var kindsOf: P.ambient
+    readonly property var groups: P.categories
     readonly property var shown: matching(ambient ? kindsOf : shelf === "mine" ? mine.filter(p => !filter || p.category === filter) : ready.filter(p => !shelf || p.category === shelf))
     readonly property int elsewhere: shown.length ? 0 : matching(shelf === "mine" ? ready : mine).length
     function matching(list) { return list.filter(p => wanted.every(w => (p.name + " " + (p.category || "") + " " + (p.about || "")).toLowerCase().indexOf(w) >= 0)) }
@@ -42,7 +43,7 @@ Item {
         visible: !root.ambient
         x: 24; y: 126; width: side.x - 58; spacing: 8
         Repeater {
-            model: root.shelf === "mine" ? P.sources.length ? [""].concat(P.sources) : [] : [""].concat(P.categories.filter(c => c !== "Ambient"))   // which has a list of its own
+            model: root.shelf === "mine" ? P.sources.length ? [""].concat(P.sources) : [] : [""].concat(root.groups.filter(c => c !== "Ambient"))   // which has a list of its own
             Btn {
                 required property string modelData
                 height: 32; size: 14; text: modelData || "All"
