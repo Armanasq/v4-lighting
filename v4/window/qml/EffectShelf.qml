@@ -13,8 +13,9 @@ Scroll {
     property real tall: 96
     property int current: 0          // the stop
     signal picked(string name)
-    readonly property var wanted: search.words.toLowerCase().split(" ").filter(w => w)
-    onShelfChanged: search.words = ""
+    property Item finder: search     // where the words are typed: a page with room beside its tabs has its own there, and more of the effects are in sight
+    readonly property var wanted: finder.words.toLowerCase().split(" ").filter(w => w)
+    onShelfChanged: finder.words = ""
     readonly property int columns: Math.max(1, Math.floor(width / least))
     property string made: ""         // strip or keys: those made for such lights come first
     readonly property var all: D.effectsFor(made)    // held here: Qt reads a list of the app anew for every entry that is taken out of it
@@ -31,8 +32,8 @@ Scroll {
         for (let at = 0; at < entries.length; at += columns) {   // the groups share the rows: one with a single effect would push the others out of sight
             const row = entries.slice(at, at + columns), begun = titles.length
             row.forEach((e, i) => { if (named && e.group !== (entries[at + i - 1] || {}).group) titles.push({text: e.group, x: i * step, y: y}) })
-            if (!at && !(titles.length && titles[titles.length - 1].x + words.advanceWidth(titles[titles.length - 1].text) + 12 < clear)) { y = 32; titles.forEach(t => t.y = y) }
-            for (let i = titles.length - 1, end = at || y ? width : clear; i >= begun; i--) {   // one that is longer than its place begins further to the left
+            if (!at && root.finder === search && !(titles.length && titles[titles.length - 1].x + words.advanceWidth(titles[titles.length - 1].text) + 12 < clear)) { y = 32; titles.forEach(t => t.y = y) }
+            for (let i = titles.length - 1, end = at || y || root.finder !== search ? width : clear; i >= begun; i--) {   // one that is longer than its place begins further to the left
                 const t = titles[i]
                 t.x = Math.max(0, Math.min(t.x, end - 12 - Math.ceil(words.advanceWidth(t.text))))
                 t.room = end - t.x - 10
@@ -72,7 +73,7 @@ Scroll {
     }
     contentHeight: Math.max(laid.height, 70)
     FontMetrics { id: words; font.family: family; font.pixelSize: 14; font.weight: Font.Medium }   // as Txt has them
-    Search { id: search; z: 1; x: root.width - width - 10; width: 170; height: 22; size: 13; say: "Search for an effect" }
+    Search { id: search; visible: root.finder === search; z: 1; x: root.width - width - 10; width: 170; height: 22; size: 13; say: "Search for an effect" }
     Txt { visible: !root.entries.length; y: 40; width: root.width - 10; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: "No effect has these words"; Accessible.role: Accessible.StaticText; Accessible.name: text }
     FocusScope {
         id: inner

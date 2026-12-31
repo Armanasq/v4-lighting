@@ -464,6 +464,7 @@ def elsewhere():
     def listed():
         return [layer["id"] for role in w.bridge.page["roles"].values() for layer in role]
     w.click("W A S D", seconds=.3)
+    w.focus("Drift")  # what is made for keys and the wonders stand above it
     w.click("Drift", seconds=.4)
     put = w.bridge.chosen["id"]
     choose("Ember")
@@ -492,6 +493,7 @@ def dark():
     listed = lambda: [layer["label"] for role in w.bridge.page["roles"].values() for layer in role]
     before = len(layers())
     check("lists", len(listed()) == before, f"{listed()} of {before} in the profile")
+    w.focus("Drift")
     for _ in range(3):
         w.click("Drift", seconds=.4)
     w.shot("dark-put")
