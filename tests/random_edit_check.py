@@ -4,6 +4,7 @@ after every action. No service is started and no device is touched.
 
     python3 tests/random_edit_check.py                          the lists of actions that once went wrong, then 3 short runs, about 2 minutes
     python3 tests/random_edit_check.py --runs 40 --actions 80   longer, with new seeds from --from on, 2 at once
+    python3 tests/random_edit_check.py --about place,undo --runs 20   only these kinds of actions, see User.ODDS
     python3 tests/random_edit_check.py --seed 17 --actions 80   that run again, action by action. --keep 3,7,9 does only these of its actions, --shrink looks for the
                                                                 fewest that still go wrong. V4_SHOTS=/some/folder saves a picture where it went wrong
 
@@ -16,7 +17,7 @@ What must always hold, written before the first run. Lengths, angles and places 
             3000, a monitor of 50 to 5000, corners in order and inside the strip. Reading the file again changes nothing in it and finds nothing wrong.
   line      the lights of a strip lie on its line, as many as it has, in equal steps of length / number. The line is walked here from its corners: right for a positive number, left for a
             negative one, with the middle of the box around the tape at its place. Along an edge every point is 5 mm outside the desk, 35 inside or 5 inside the walls. Segments add up to the length, or
-            the page says by how much they do not
+            the page says by how much they do not, from one light to the next on, and 50 mm at most: nobody measures better
   drawn     what the page draws of a strip is that line, and what it draws of a device is where it is saved, all within .1 mm
   mouse     a drag moves only what was taken, by as much as the mouse in mm within half a pixel, or up to a wall (along one that stands aslant it slides, and that is not measured); with Snap at most 7 pixels aside. The same for a corner and for an end: what was
             under the mouse stays under it. What nobody has placed yet ("New: place me") may get out of the way. A turn is the way that the mouse went around the middle, within .1 degrees or in steps of 15
@@ -57,6 +58,7 @@ ask.add_argument("--keep", default="")
 ask.add_argument("--shrink", action="store_true")
 ask.add_argument("--known", action="store_true", help="only the lists of actions that once went wrong")
 ask.add_argument("--loud", action="store_true")
+ask.add_argument("--about", default="", help="only these kinds of actions, see User.ODDS: place,undo,room")
 given = ask.parse_args()
 
 
@@ -69,7 +71,7 @@ def again(*more, seconds=560):
 def runs():
     """Everything, two at once."""
     seeds, bad = range(given.first, given.first + given.runs), []
-    jobs = [("known", ["--known"])] + [(f"seed {seed}", ["--seed", seed, "--actions", given.actions]) for seed in seeds]
+    jobs = [("known", ["--known"])] + [(f"seed {seed}", ["--seed", seed, "--actions", given.actions, "--about", given.about]) for seed in seeds]
     with ThreadPoolExecutor(2) as pool:
         for (name, _), (fine, said) in zip(jobs, pool.map(lambda job: again(*job[1]), jobs)):
             print(said.strip() if name == "known" or not fine else said.strip().splitlines()[-1], flush=True)
@@ -81,7 +83,7 @@ def runs():
 def shrink():
     """The fewest actions of a run that still break the same rule."""
     def broken(keep):
-        said = again("--seed", given.seed, "--actions", given.actions, "--keep", ",".join(map(str, keep)))[1]
+        said = again("--seed", given.seed, "--actions", given.actions, "--about", given.about, "--keep", ",".join(map(str, keep)))[1]
         return {line.split()[1] for line in said.splitlines() if line.startswith("BREACH")}, said
     keep = list(range(given.actions)) if not given.keep else list(map(int, given.keep.split(",")))
     want, said = broken(keep)
@@ -374,7 +376,7 @@ def strips():
             flat = [(a[:2], b[:2]) for piece in pieces for a, b in zip(piece, piece[1:])]
             off = max(min(beside(led, a, b) for a, b in flat) for led in leds)
             wrong += [f"a light of {one.name} is {off:.1f} mm beside its segments"] if off > .1 else []
-        if "segments" in e and "length" in e and abs(way - e["length"]) > 1 and way > 50 and K.property("ids") == [one.id] and not Y.property("now")["trouble"]:
+        if "segments" in e and "length" in e and abs(way - e["length"]) > max(1, min(50, e["length"] / len(one.leds))) and way > 50 and K.property("ids") == [one.id] and not Y.property("now")["trouble"]:
             wrong.append(f"the segments of {one.name} add up to {way:.1f}, its length is {e['length']}")
         run = e.get("run")
         if run and run["at"][:3] == [e["x"], e["y"], e["angle"]] and not now.get("turn"):
@@ -1009,7 +1011,7 @@ class User:
 
     def act(self, number):
         rng = random.Random(f"{self.seed}:{number}")
-        what = rng.choices(list(self.ODDS), list(self.ODDS.values()))[0]
+        what = rng.choices(*zip(*((what, odds) for what, odds in self.ODDS.items() if not given.about or what in given.about.split(","))))[0]
         getattr(self, f"do_{what}")(rng)
 
 

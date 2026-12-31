@@ -16,7 +16,8 @@ from its start. z is measured from the top of the desk.
             68 begins its second round at (-540, -305) on the back edge again. The other way: 0 (-565, -280), 11 (-560, 265), 34 (565, 240), 45 (560, -305)
             and that one is behind. With its end at the same corner and the rest hanging, lights 68 to 86 are all at (-565, -305), 45 below
   ends      there, "mm" are those of a tape along the desk: a start 100 mm from the back left corner is at x = -500, a strip of 1000 mm from there ends at
-            x = 500, 1100 from the back left corner, so 100 before the back right one. Taking the side off its edge gives the strip below the desk of before
+            x = 500, 1100 from the back left corner, so 100 before the back right one. Taking the side off its edge gives the strip below the desk of before,
+            whose empty "faces" say that its user said so
   user      the user's strip behind a monitor of 27 inches: 60 LEDs a metre, each with a chip of its own, and as seen from the front it starts at the bottom right,
             goes up, left, down, and right to its start. The picture is 597 x 336 mm with its lower edge 110 above the desk, the strip 20 inside its edges and
             200 behind the middle of the desk: x = +-278.5, z = 130 to 426, so 296 up, 557 left, 296 down, 557 right: 1706 around. 102 LEDs are
@@ -176,7 +177,7 @@ def ends():
     desk.set_faces(NOW, one, entry, [])
     plain = {"id": one.id, "on": True, "length": 1000, **desk.along(NOW, one, 1000, "under")}
     desk.set_start(NOW, one, plain, ["back left", 100])
-    wrong += [] if entry == plain else [entry, plain]
+    wrong += [] if entry == {**plain, "run": {**plain["run"], "faces": []}} else [entry, plain]
     check("ends", wrong, "100 to 1100 mm along the back edge")
 
 
