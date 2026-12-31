@@ -7,6 +7,9 @@ The desk is 1200 x 600 mm, a strip on its rear face and under it, a strip behind
 Pass criteria, written before the first run. The known answers:
   smoke    the app's Player, the real engine and the driver's own fitting: after 13 s at sunset the lowest lights of the ring are water (blue at least twice the red), the highest
            are sky (red at least twice the blue), no warning of numpy, and each strip gets at most 13 areas in every picture
+  crest    (new with the great wave) in the usual swell, from 9 to 21 s: the highest place of the water behind the desk is at least three times as bright as the lowest in the middle of the
+           time, and that place travels over at least 700 of the 1200 mm
+  keys     (new) from 8 s until the storm ends at least three quarters of the keys are in the water (more blue than red), at every moment, and the floor is lit
   empty    the first picture is dark, all sent values below 6 of 255
   arrives  a wave runs 430 mm/s. A press 600 mm from a place in the open water throws its crest there after 600 / 430 = 1.40 s, and what the wall at the right end throws back comes
            from the mirrored place, 900 mm of way: 2.09 s. Both within 0.15 s
@@ -79,6 +82,26 @@ check("empty", max(v.max() for v in first.values()) < 6, f"brightest value {max(
 strips, keys = chair.flashes(np.array(seen)[:, :199], 30), chair.flashes(np.array(seen)[:, 199:], 30)
 check("flashes", strips == 0 and keys < .25, f"{strips:.1%} of the lights of the strips and {keys:.1%} of the keys flash more than 3 times in a second")
 check("supply", drawn <= 4000, f"at most {drawn:.0f} mA of 4000")
+
+def first_of(id):
+    return show(play).stage.ids.index(id)
+
+
+calm, places, wet, deep = chair.Play([{"pattern": "sea", "sky": 2}]), [], [], []
+for i in range(21 * 10):
+    light = calm.lights(i / 10)
+    if i >= 90:
+        rear = light[DESK][show(calm).wall - first_of(DESK)] @ BRIGHT
+        places.append((rear.max() / max(rear.min(), 1e-3), show(calm).x[show(calm).wall][rear.argmax()]))
+        deep.append(light[DESK][show(calm).floor - first_of(DESK)].sum(axis=1).min())
+play = chair.Play([{"pattern": "sea", "sky": 3}], press=[(14 + i / 8, W) for i in range(96)])
+for i in range(26 * 5):
+    board = play.lights(i / 5)[chair.BOARD.id]
+    if i >= 8 * 5:
+        wet.append(float(np.mean(board[:, 2] > board[:, 0])))
+ratio, way = np.median([r for r, _ in places]), np.ptp([x for _, x in places])
+check("crest", ratio >= 3 and way >= 700, f"{ratio:.1f} times as bright, over {way:.0f} mm")
+check("keys", min(wet) >= .75 and min(deep) > .2, f"at least {min(wet):.0%} of the keys in the water, light of the floor at least {min(deep):.2f}")
 
 # The tank by itself, on a stage of the same size
 def tank(real=True):

@@ -319,6 +319,7 @@ class Engine:
         self._lib, self.devices, self._slots, self._together, self.led = library(), [], [None] * layers, [], False
         self._pictures, self._played, self._moment = {}, {}, None  # {slot: (the layer's name in _slots, its "picture")}, {that name: [seconds, turns]}
         self._screens, self._seen, self._stands, self._watching = {}, None, None, {}  # {slot: the settings of its Screen pattern}, what see() was given, {slot: Watching}
+        self._touches = []  # since the last picture
         self._made, self.locked, self.real = {}, False, False  # {slot: (pattern, its Show)}, see made.py. locked: whether the screen is, which some of them answer. real: see made.Base
         self._engine = self._lib.v4e_create(layers)
         if not self._engine:
@@ -416,14 +417,17 @@ class Engine:
         led = self._index.get((device, row, column))
         if led is not None:
             self._lib.v4e_press(self._engine, led, now)
-            for _, show in self._made.values():
-                show.touch(*self.spots[led][0][:3], 1., now)
+            self._touch(*self.spots[led][0][:3], 1., now)
 
     def touch(self, x, y, now, strength=1., z=0.):
         """The same anywhere, in mm from the middle of the desk's top: a mouse click, or a test from the window."""
         self._lib.v4e_touch(self._engine, x, y, z, strength, now)
+        self._touch(x, y, z, strength, now)
+
+    def _touch(self, *touch):
+        self._touches = [*self._touches[-15:], touch]   # also for one that first shows in the next picture
         for _, show in self._made.values():
-            show.touch(x, y, z, strength, now)
+            show.touch(*touch)
 
     def point(self, place, now):
         """The mouse pointer is at (x, y), 0 to 1 over all screens together, or None if nobody knows."""
@@ -471,6 +475,7 @@ class Engine:
             self._watch(now)
         if self._pictures:
             self._show(now, _number(look.get("tempo"), 1.))
+        self._touches = []
         for slot, (_, show) in self._made.items():
             colors = show.colors(now, self.locked).astype(np.float32)
             self._lib.v4e_picture(self._engine, slot, colors.ctypes.data_as(POINTER(c_float)), len(self._index))
@@ -530,9 +535,12 @@ class Engine:
         for raw, name, layer in zip(self._looks, names, layers):
             if layer["pattern"] in made.SHOWS:
                 pattern, old = known[layer["pattern"]], shows.get(raw.slot, ("", None))
-                show = old[1] if old[0] == (name, layer["pattern"]) else made.show(layer["pattern"], self.stage())
+                fresh = old[0] != (name, layer["pattern"])
+                show = made.show(layer["pattern"], self.stage()) if fresh else old[1]
                 show.real = self.real
                 show.tell({p.name: min(max(_number(layer.get(p.name), p.default), p.low), p.high) for p in pattern.parameters.values()}, layer.get("colors") or pattern.colors, _number(look.get("tempo"), 1.))
+                for touch in self._touches if fresh else ():
+                    show.touch(*touch)
                 self._made[raw.slot] = (name, layer["pattern"]), show
         self._played = {name: played for name, played in self._played.items() if name in names}
         if shown != self._pictures:

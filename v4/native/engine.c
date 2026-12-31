@@ -2152,7 +2152,7 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
     {{"sea", "Sea on the Wall", "A sea stands on the wall behind the desk, with your monitor in it. Each press throws up a wave where you press.", V4E_AND_KEYS, V4E_ANY,
       COLORS(0x0032C8, 0x00C8D2, 0xE6FFFA, 0x14DCFF), {R(SKY, 0, 4, 3), R(SWELL, .2, 2, 1), R(STRENGTH, 0, 3, 1)}}, picture, ENDLESS},
     {{"drummer", "Drums in the Wall", "Each drum of the song has a place in the wall, comes out when it is struck and sinks back. The light knows the beat before it falls.", V4E_TO_SOUND, V4E_ANY,
-      COLORS(0xFF2D00, 0x2896FF, 0xFFD28C), {SCALE(60, 220, 100), BACKGROUND(0)}}, picture, ENDLESS},
+      COLORS(0xFF2D00, 0x2896FF, 0xFFD28C, 0x5014FF), {SCALE(60, 220, 100), BACKGROUND(0)}}, picture, ENDLESS},
     {{"unsent", "The Color Nobody Sent", "A piece of one minute that your eyes play themselves. Begin it with the button, and look at the dot.", 0, V4E_UNUSED,
       COLORS(0xD21EFF), {R(BALANCE, .5, 1.6, 1), SECONDS(1, 4, 1.3)}}, picture, ENDLESS},
     {{"screen", "Screen", "Your screen goes on over the lights: each shows what is on the edge next to it.", V4E_TO_SCREEN, V4E_UNUSED, COLORS(0xFFFFFF),

@@ -25,8 +25,9 @@ EMPTIES = 8.                   # seconds until the last of it is gone
 RUNS = 520.                    # mm/s along the floor
 CALMS = 32.                    # seconds until a third of the wind is left when nobody types
 PRESS, STORM = .035, (.5, .95)  # wind of one press, and from where to where it is a storm
-SWELL = ((1250, 1., 1), (820, .8, -1), (610, .6, 1), (430, .42, 1), (330, .3, -1))  # mm from crest to crest, height against the first, and which way it runs
+SWELL = ((1500, 0., 1), (820, .34, -1), (610, .26, 1), (430, .2, 1), (330, .15, -1))  # mm from crest to crest, height, and which way it runs. The first is the great crest, see _swell()
 LONG, HIGH, WAY = np.array(SWELL, float).T
+PACE = np.array((4.6, 2.1, 2.1, 2.1, 2.1))   # so much faster than that they run: the great crest crosses the desk in six seconds
 HOLDS = 1300.                  # how much smaller than a real sea: a wave of 820 mm passes in 5 s
 SOFT = .13                     # seconds, twice, over which the wall shows a wave, so that fast typing, which throws up to ten a second, does not make it flicker
 NET = np.array(((150, .3, 1.), (118, 1.5, 1.2), (175, 2.6, .8), (131, 4., 1.1), (104, 5.3, 1.35)))  # the light net: mm from line to line, which way, how fast
@@ -34,7 +35,7 @@ GLOWS = .9                    # seconds until plankton is a third as bright
 SKIES = {                      # light at the horizon, half the way up and at the top; sun or moon; and how much of it there is on the water
     "rise": ((1., .50, .10), (.95, .30, .20), (.20, .26, .55), (1., .78, .30), .8),
     "day": ((.40, .66, 1.), (.12, .40, 1.), (.03, .20, .80), (1., .92, .70), .6),
-    "set": ((1., .34, .0), (1., .13, .02), (.42, .03, .20), (1., .55, .03), 1.),
+    "set": ((.8, .34, .0), (1., .15, .01), (.50, .03, .16), (1., .55, .03), 1.),
     "night": ((.012, .028, .075), (.008, .016, .055), (.004, .008, .035), (.80, .90, 1.), .55)}
 NOW, OWN = "As outside", ("rise", "day", "set", "night")
 HOURS = ((0, "night"), (5, "night"), (6.3, "rise"), (8.5, "day"), (16.2, "day"), (18.2, "set"), (19.6, "night"), (24, "night"))  # ponytail: the same all year. The sun of the place needs its latitude
@@ -67,7 +68,7 @@ class Show(made.Base):
         self.level, self.wind, self.night = DRY, .45, 0.
         self.since, self.full, self.behind = 0., False, 0.   # when it began to rise or to run out, which of both, and time of the tank not yet stepped
         self.clock = self.flow = 0.      # seconds, and those of all that waves by itself: they stand still when the sea is a mirror
-        self.turns, self.drops = None, []
+        self.turns, self.drops, self.pressed = None, [], []   # pressed: (when, x, y, strength) of what the water has not felt yet
         self.high = None
         super().__init__(stage)
 
@@ -80,7 +81,7 @@ class Show(made.Base):
         self.x, self.y = x, y
         self.ring, self.wall, self.floor, self.desk = (stage.on(where) for where in (made.RING, made.WALL, made.FLOOR, made.DESK))
         self.low, self.top = (self.z[self.ring].min(), self.z[self.ring].max()) if len(self.ring) else (0., 170.)
-        self.stands = float(self.low + .5 * (self.top - self.low))
+        self.stands = float(self.low + .64 * (self.top - self.low))
         self.left, self.right = (x[self.ring].min(), x[self.ring].max()) if len(self.ring) else (-280., 280.)
         across = clip((x + stage.width / 2) / CELL - .5, 0, shape[1] - 1.001)
         along = clip((np.where(np.isin(np.arange(len(x)), self.desk), y, -1e9) + stage.depth / 2 + GAP) / CELL - .5, 0, shape[0] - 1.001)
@@ -99,8 +100,7 @@ class Show(made.Base):
         self.paints = [found[min(i, len(found) - 1)] for i in range(4)]   # deep, shallow, foam and plankton
 
     def touch(self, x, y, z, strength, now):
-        self.wind = min(1., self.wind + PRESS * strength)
-        self.drops.append((x, y, strength * self.values["strength"]))
+        self.pressed.append((now, x, y, strength))
 
     # The water
 
@@ -121,20 +121,19 @@ class Show(made.Base):
         self.high += STEP * self.fast
         self.slow += STEP / SOFT * (self.high - self.slow)
         self.soft += STEP / SOFT * (self.slow - self.soft)
-        self.glow = np.maximum(self.glow * math.exp(-STEP / GLOWS), clip((np.abs(self.fast) - 2.4) / 11, 0, .8))
+        self.glow = np.maximum(self.glow * math.exp(-STEP / GLOWS), clip((np.abs(self.fast) - 5) / 10, 0, .8))
         self.glow[self.glow < .004] = 0
 
-    def _swell(self, x, y, t):
+    def _swell(self, x, t):
         """Height in parts of the first wave, and its slope the same way."""
         k = 2 * math.pi / LONG
-        turn = np.multiply.outer(k * WAY, x) + (.35 * k * y + self.turns[:5])[:, None] - np.multiply.outer(np.sqrt(9810 / HOLDS * k) * 2.1, t)
+        turn = np.multiply.outer(k * WAY, x) + self.turns[:5, None] - np.multiply.outer(np.sqrt(9810 / HOLDS * k) * PACE, t)
         height, slope = HIGH @ np.sin(turn), HIGH * WAY @ np.cos(turn)
-        # Most of what one sees is the whole sea that swings from side to side, as in a bath tub that somebody bumped
-        half = math.pi / self.stage.width
-        swing = 1.9 * np.sin(math.sqrt(9810 / HOLDS * half) * 2.1 * t + self.turns[5]) * (1 + .35 * np.sin(.11 * t + self.turns[6]))
-        return height / 2.4 - swing * np.sin(half * x), slope / 1.7 - .6 * swing * np.cos(half * x)
+        # The great crest is steep and its trough long and flat, as of a wave that comes into shallow water. It is longer than the desk, so that there is one place where the sea is high
+        high = np.exp(1.7 * (np.sin(turn[0]) - 1))
+        return height + 2.4 * high - .85, slope + 2.4 * high * 1.7 * np.cos(turn[0]) * .5
 
-    def _move(self, passed, locked):
+    def _move(self, now, passed, locked):
         if self.phase != locked:   # the first picture, or it was locked or unlocked
             self.phase, self.since, self.full = locked, self.clock, not locked
             self.began = self.level
@@ -150,13 +149,19 @@ class Show(made.Base):
         else:
             self.level = DRY + (self.began - DRY) * max(0., 1 - gone / EMPTIES) ** 2
         self.moving = gone < SURGE + 14
-        self.wind *= math.exp(-passed / CALMS)
-        if self.wind < .02 and not self.moving:
-            self.wind = 0.
-        self.flow += passed * float(step(0, .25, self.wind))
         self.behind = min(self.behind + passed, .25)
-        while self.behind >= STEP:
-            self.behind -= STEP
+        while self.behind > .999 * STEP:   # or a rounding error would leave one out
+            self.behind -= STEP   # wind and water go on in even steps, so that it is the same sea at any number of pictures a second
+            while self.pressed and self.pressed[0][0] <= now - self.behind + 1e-6:
+                _, x, y, strength = self.pressed.pop(0)
+                if locked:   # nobody should see by the glow which keys a password has
+                    continue
+                self.wind = min(1., self.wind + PRESS * strength)
+                self.drops.append((x, y, strength * self.values["strength"]))
+            self.wind *= math.exp(-STEP / CALMS)
+            if self.wind < .02 and not self.moving:
+                self.wind = 0.
+            self.flow += STEP * step(0, .25, self.wind)
             if self.drops or np.abs(self.high).max() > 2e-3 or np.abs(self.fast).max() > 2e-2 or self.glow.any():
                 self._step()
             else:
@@ -176,7 +181,7 @@ class Show(made.Base):
         (low, middle, top, sun, _), way = self.sky
         up = clip(height / max(self.top - self.stands, 60.), 0, 1.6)
         paints = np.array((low, middle, top, sun))
-        paints[:3] = paints[:3] * .8 * (1 - self.storm) + np.outer(paints[:3] @ (.3, .6, .1), (.275, .462, .682)) * self.storm   # a storm is slate gray
+        paints[:3] = paints[:3] * .8 * (1 - self.storm) + np.outer(paints[:3] @ (.3, .6, .1), (.13, .23, .36)) * self.storm   # a storm is slate gray
         return np.stack((np.exp(-(up / .30) ** 2), np.exp(-((up - .5) / .36) ** 2), step(.3, 1., up), self._sun(height, x) * (1 - self.storm)), axis=1) @ paints
 
     def _sun(self, height, x):
@@ -192,14 +197,14 @@ class Show(made.Base):
             self.turns = np.random.default_rng(int(abs(now) * 1000)).uniform(0, 2 * math.pi, 16)
         passed = min(max(now - self.last, 0.), .5) * self.tempo if self.last is not None else 0.
         self.last = now
-        self._move(passed, bool(locked))
+        self._move(now, passed, bool(locked))
         clock = time.localtime()
         self.sky = sky(int(self.values["sky"]), clock.tm_hour + clock.tm_min / 60)
         self.storm = float(step(*STORM, self.wind))
         self.night = 1 - min(1., float(self.sky[0][0].max()) * 2.2)
         self._sun(np.zeros(1), np.zeros(1))
-        light, t = np.zeros((len(self.x), 3)), self.flow
-        size = self.values["swell"] * float(step(0, .55, self.wind)) * (1 + 1.1 * self.storm)
+        light, t = np.zeros((len(self.x), 3)), self.flow + self.behind * step(0, .25, self.wind)
+        size = self.values["swell"] * float(step(0, .3, self.wind)) * (1 + .9 * self.storm)
         if len(self.ring):
             self._on_ring(light, self.ring, t, size)
         if len(self.wall):
@@ -213,15 +218,15 @@ class Show(made.Base):
     def _surface(self, at, t, size):
         """(mm above the desk's top, how steep, how the light is gathered) of the water at the wall, as it will be when these lights show it."""
         early = self.stage.early[at]
-        swell, slope = self._swell(self.x[at], 0., t + early)
+        swell, slope = self._swell(self.x[at], t + early)
         waves = self._tank(self.soft, at)
-        return self.level + 21 * size * swell + 38 * np.tanh(waves / .35), slope * size + 2 * waves, waves
+        return self.level + 30 * size * swell + 42 * np.tanh(waves / .35), slope * size + 2 * waves, waves
 
     def _sunk(self, deep, bright):
         """Water `deep` mm under the surface."""
         far, near, _, _ = self.paints
         through = np.exp(-np.maximum(deep, 0) / 85)[:, None]
-        return (far * (1 - through) * .8 + near * through) * bright[:, None]
+        return (far * (1 - through) + near * (.12 + .88 * through)) * bright[:, None]
 
     def _on_ring(self, light, at, t, size):
         surface, slope, waves = self._surface(at, t, size)
@@ -229,9 +234,9 @@ class Show(made.Base):
         deep, rough = surface - z, min(1., size)
         _, _, foam, plankton = self.paints
         day = 1 - .82 * self.night
-        water = self._sunk(deep, day * (.55 + .45 * clip(slope * .5 + .5, 0, 1.4)) * (1 - .4 * self.storm))
+        water = self._sunk(deep, day * (.75 + .35 * clip((surface - self.level) / 40, -1, 1)))
         mirror = self._sky(np.maximum(deep, 0), x) * (.7 * (1 - 1.6 * rough) * np.exp(-np.maximum(deep, 0) / 260))[:, None] if rough < .625 else 0.
-        line = np.exp(-(deep / 11) ** 2) * (.10 + .9 * clip(.5 * rough + .55 * np.abs(slope) * rough, 0, 1))
+        line = np.exp(-(deep / 12) ** 2) * (.10 + .8 * rough)
         wet = step(-8, 8, deep)[:, None]
         shown = float(step(DRY + 40, self.stands, self.level)) if self.full else float(step(1, .2, (self.clock - self.since - 4) / 6))  # the sky goes out after the water
         light[at] = self._sky(z - self.level, x) * (1 - wet) * shown + (water + mirror) * wet
@@ -239,20 +244,21 @@ class Show(made.Base):
         light[at] += plankton * (self._tank(self.glow, at) * self.night * np.exp(-np.maximum(deep, 0) / 70))[:, None] * wet
 
     def _on_wall(self, light, at, t, size):
+        """Seen from the chair the light climbs up the wall the higher the stronger it is. So the height of the water is brightness here: a trough is dim and deep blue, a crest bright and green, and white at its top."""
         surface, slope, waves = self._surface(at, t, size)
         deep = surface - self.z[at]
-        _, near, foam, plankton = self.paints
-        far = self.paints[0]
+        far, near, foam, plankton = self.paints
         day = 1 - .92 * self.night
-        crest = clip((surface - self.level) / 62 + .2, 0, 1.3) ** 1.4
-        filling = np.exp(-((self.level - 45) / 75) ** 2)                      # the front of the water, while it passes here
-        body = far * (.30 + .5 * crest)[:, None] + near * (.03 + .8 * crest ** 1.5 + .75 * filling)[:, None] + foam * (.55 * clip(crest - .75, 0, 1) * (1 + self.storm) + .35 * filling)[:, None]
+        crest = clip((surface - self.level + 24) / 90, 0, 1.3)
+        filling = float(np.exp(-((self.level - 45) / 75) ** 2))               # the front of the water, while it passes here
+        body = far * (.16 + .5 * crest)[:, None] + near * (1.1 * crest ** 2 + .75 * filling)[:, None] + foam * (.9 * clip(crest - .6, 0, 1) + .35 * filling)[:, None]
         glade = np.exp(-((self.x[at] - self.under) / (48 + 40 * min(1, size))) ** 2) * self.sky[0][4] * (1 - self.storm) * (.55 + .45 * clip(slope, -1, 1))
         mirror = self._sky(np.maximum(deep, 0), self.x[at]) * (.6 * (1 - 1.6 * size)) if size < .625 else 0.
         there = step(0, 45, deep)[:, None] * step(DRY + 40, 40, self.level)
-        body = body * (1 - .85 * clip(glade, 0, 1) * step(120, 230, self.level))[:, None]
-        light[at] = (body * day * (1 - .7 * max(0., 1 - 1.6 * size) * step(120, 220, self.level)) + mirror * step(120, 220, self.level) + self.sky[0][3] * (.75 * glade * step(120, 230, self.level))[:, None]) * there
-        light[at] += plankton * (1.5 * self._tank(self.glow, at) * self.night)[:, None] * there
+        high = step(120, 230, self.level)
+        body = body * (1 - .85 * clip(glade, 0, 1) * high)[:, None]
+        light[at] = (body * day * (1 - .7 * max(0., 1 - 1.6 * size) * high) + mirror * high + self.sky[0][3] * (.75 * glade * high)[:, None]) * there
+        light[at] += plankton * (self.night * (2.5 * self._tank(self.glow, at) + .5 * clip(crest - .45, 0, 1) * min(1., size)))[:, None] * there
 
     def _on_floor(self, light, at, t):
         far, near, foam, _ = self.paints
@@ -264,29 +270,36 @@ class Show(made.Base):
             front = (gone - .5) * RUNS - way
         run = np.where(front > 0, np.exp(-np.maximum(front, 0) / (620 if self.full else 1500)), np.exp(-(front / 60) ** 2) * 1.)
         run = run * (1. if self.full else float(clip(1.25 - gone / (EMPTIES + 2.2), 0, 1)))
-        deep = .10 + .05 * np.sin(.23 * t + 2.1 * side) + .04 * np.sin(.37 * t + 1.3 * side)
-        still = float(step(60, self.stands, self.level)) * deep * (1 - .6 * self.night)
-        light[at] = far * (still + .5 * run)[:, None] + near * (run * .75)[:, None] + foam * (np.exp(-(front / 120) ** 2) * .5 * (run > .01))[:, None]
+        deep = .8 + .2 * np.sin(.23 * t + 2.1 * side) + .1 * np.sin(.37 * t + 1.3 * side)       # the deep, in which slow bands of light pass
+        still = float(step(60, self.stands, self.level)) * deep * (1 - .7 * self.night)
+        light[at] = far * (still + .5 * run)[:, None] + near * (.16 * still + .95 * run)[:, None] + foam * (np.exp(-(front / 120) ** 2) * .5 * (run > .01))[:, None]
 
     def _on_desk(self, light, at, t, size):
         x, y = self.x[at], self.y[at]
         low, high = self.back[at], self.front[at]
         far, near, foam, plankton = self.paints
-        day, full = 1 - .97 * self.night, float(step(.45, 1., (self.level - DRY) / (self.stands - DRY)))
+        day, full = 1 - .99 * self.night, float(step(.10, .6, (self.level - DRY) / (self.stands - DRY)))
         waves = self._tank(self.high, at)
-        # The edge of the water: long swell comes up the beach fast and goes back slowly
+        # The keys lie in the shallows: the shore is at the front, where the swell comes up fast and goes back slowly
         turn = .95 * t + .004 * x + .6 * np.sin(.0061 * x + .21 * t)
         wash = np.sin(turn + .45 * np.sin(turn))
-        reach = low - 45 + full * ((high - low) * .62 + 45) + full * min(1.3, size) * 30 * wash + 26 * np.tanh(waves / .5) + full * 34 * self.storm
+        reach = low - 45 + full * ((high - low) * .92 + 45) + full * min(1.3, size) * 17 * wash + 26 * np.tanh(waves / .5) + full * 30 * self.storm
         deep = reach - y
         long, angle, speed = NET.T
         net = np.sin(np.outer(6.283 / long * np.cos(angle), x) + np.outer(6.283 / long * np.sin(angle), y) + (1.1 * t * speed + self.turns[6:11])[:, None] + .9 * waves).sum(axis=0)
-        net = clip(1 - np.abs(net) / 1.7, 0, 1) ** 3 * min(1., .25 + size)
+        net = clip(1 - np.abs(net) / 1.6, 0, 1) ** 3 * min(1., .35 + size)
         wet = step(-6, 10, deep)
-        shoal = np.exp(-np.maximum(deep, 0) / 55)
-        body = far * (.34 * (1 - shoal))[:, None] + near * (.05 + .22 * shoal + .6 * net + .5 * clip(waves, 0, 1))[:, None] + foam * (.25 * net ** 2 + .5 * clip(waves - .5, 0, 1))[:, None]
-        glade = np.exp(-((x - self.under * .8) / 45) ** 2) * self.sky[0][4] * (1 - self.storm) * clip(.35 + net + waves, 0, 1)
-        lace = np.exp(-((deep - 6) / 13) ** 2) * (.45 + .55 * clip(np.cos(turn), 0, 1)) + .5 * self.storm * np.exp(-((deep - 45) / 16) ** 2)
+        shoal = np.exp(-np.maximum(deep, 0) / 60)
+        # The same crest that runs along the wall goes over the shallows
+        crest = clip((self._swell(x + .35 * (y - low), np.full(len(x), t))[0] * min(1.6, size) + .85) / 2.6, 0, 1)
+        body = far * ((.20 + .35 * crest) * (1 - .8 * shoal))[:, None] + near * (.05 + .14 * shoal + .35 * crest ** 2 + .7 * net + .5 * clip(waves, 0, 1))[:, None] + foam * (.45 * net ** 2 + .6 * clip(waves - .7, 0, 1))[:, None]
+        body = body * (1 - .25 * clip(.75 - crest - 1.4 * waves, 0, 1))[:, None]
+        if self.storm:   # breakers roll over the keys to the front, dark water between them
+            roll = np.exp(2.6 * (np.sin(.066 * (y - low + .22 * x + 22 * np.sin(.011 * x + .3 * t)) - 2.6 * t % (2 * math.pi)) - 1)) + .25 * clip(waves, 0, 1)
+            body = body * (1 - self.storm) + self.storm * (far * .22 + near * (.75 * roll)[:, None] + foam * (.9 * clip(roll - .45, 0, 1))[:, None])
+        glade = np.exp(-((x - self.under * .8) / 45) ** 2) * self.sky[0][4] * (1 - self.storm) * clip(.25 + net + waves, 0, 1)
+        lace = np.exp(-((deep - 6) / 11) ** 2) * (.45 + .55 * clip(np.cos(turn), 0, 1))
         sand = np.array((.030, .017, .007)) * day * (1 + 2 * np.exp(np.minimum(deep, 0) / 25))[:, None]
-        light[at] = (body * day + self.sky[0][3] * (.7 * glade)[:, None]) * wet[:, None] + sand * (1 - wet)[:, None] * full
-        light[at] += foam * (lace * day * full * .9)[:, None] + plankton * ((lace * full * .10 + self._tank(self.glow, at) ** 1.7 * 1.3) * self.night)[:, None]
+        sand = sand * full + foam * ((1 - full) * .6 * day * clip(waves - .1, 0, 1))[:, None]   # and a drop on dry sand
+        light[at] = (body * day + self.sky[0][3] * (.7 * glade * (1 - .6 * self.night))[:, None]) * wet[:, None] + sand * (1 - wet)[:, None]
+        light[at] += foam * (lace * day * full * .9)[:, None] + plankton * ((lace * full * .05 + self._tank(self.glow, at) ** 1.8 * 1.6) * self.night)[:, None]

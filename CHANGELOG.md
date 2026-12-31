@@ -13,7 +13,7 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 - An effect can follow the time of day, and a profile can come by itself at an hour.
 - Wonders: effects for which the whole place plays one piece. **Sea on the Wall**: the sea rises behind the desk until your monitor stands in it. A key throws up a wave at its place, fast typing
   makes a storm, and left alone the water becomes a mirror. Lock the computer and it drains away over the floor. The sky follows the time of day, or is the one you choose; by moonlight the water
-  glows where you touch it. **Drums in the Wall**: kick, snare and hat each have a place in the wall and come out when they are struck. The light knows the beat before it falls, so it is on time on
+  glows where you touch it. **Drums in the Wall**: the kick swells out over a third of the wall, the snare answers across from it and up at the monitor, hats are sparks, and the bass lies on the floor. The light knows the beat before it falls, so it is on time on
   slow strips too, in music with a steady beat. **The Color Nobody Sent**: one minute, begun by you, in which you may see a green light that no lamp sends. None of them was tried on real strips yet.
 - A strip can run on the upright edge of the desk top on some sides and below the desk on the others.
 - A strip can lie behind a monitor: its size, how far the strip is from its edge, where it starts and which way it runs, all as seen from the front. The app works out the
