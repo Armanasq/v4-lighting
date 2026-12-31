@@ -29,6 +29,8 @@ around from the bottom right corner, up first. The numbers are worked out by han
            12 V = 3625 mA for white. The other way round as well
   place    it lies as desk.behind_screen() has it: from the bottom right seen from the front up, left, down and right to its start, at the edge, shining to the wall.
            One Undo takes it off the desk, and what the helper has saved stays
+  moved    laid around the ceiling on its page, then below the desk with its back side upright, then behind the monitor again: each time its length is the one that was set up, the light
+           at its controller has as many LEDs, and what is said about the monitor is there again. (On 31 December 2026 the ceiling made 1420 cm and 852 lights of 150 and 90)
   arrow    the picture of the way has an arrow in the middle of its first side: behind the monitor, from the bottom right and up first, that is on the right side, wider at its foot
            than at its tip, which points up. The other three sides have none
   ready    any ready-made place can be chosen from its picture: a line on a wall from 500 mm left of the middle, 1200 high, to 500 right, 1800 high, is
@@ -722,6 +724,15 @@ def wall(id, walls):
     if entries()[id] != old:
         store.put(old)
     K.select([id], "only")
+    lies, entry, been = lying(id), entries()[id], []
+    for place in "ceiling", "faces", "screen":
+        Y.choosePlace(place)
+        spin(.3)
+        done()
+        been.append((desk.key_of(lying(id)), round(lying(id)["length"], 2), entries()[id]["length"], entries()[id]["zone"]))
+    check("moved", been == [(place, 1866.67, 1867, 112) for place in ("ceiling", "faces", "screen")] and lying(id)["screen"] == lies["screen"] and entries()[id] == entry, f"{been}")
+    for _ in been:
+        bridge.undo()
     Y.setScreen("wall", "200")
     Y.setWallColor("#FFEEDD", "")
     changed = lying(id)["screen"]["wall"], lying(id)["screen"]["wall_color"], (Y.now["texts"]["wall"], Y.now["wall"])
