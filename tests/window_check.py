@@ -1537,7 +1537,7 @@ def inside():
     w = Window()
     w.spin(8, lambda: lights.frame("keyboard"))
     w.bridge._edit("Try it", lambda data: data.setdefault("lights", {}).update(untried={"on": [id]}))
-    lit = w.spin(12, lambda: id in w.bridge._lit())
+    lit = w.spin(12, lambda: any(d["id"] == id and d["lit"] for d in w.bridge.devicesFound))
     if not lit:
         raise SystemExit(f"FAIL  the mouse is not lit: {w.bridge.frame.get('why')}")
 
@@ -1636,7 +1636,7 @@ def alone():
     lights = Bytes()
     display()
     w = Window()
-    w.spin(8, lambda: lights.frame("keyboard"))
+    w.spin(8, lambda: sum(d["lit"] for d in w.bridge.devicesFound) > 1)  # the window hears of it after the lights do
 
     def ran(name="keyboard"):
         """The effects of its own that it was given: storage, light, effect, option, speed, colors ..."""

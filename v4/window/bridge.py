@@ -410,11 +410,11 @@ class Bridge(QObject):
             return listed.name
         if id == setup.MOUSE_ID and device:
             return device.name
-        if found and (found.name != detect.NAMELESS or not device):
+        if found and found.name != detect.NAMELESS:
             return found.name
         if device or listed:
             return (device or listed).name
-        return {**self._lit(), **self._left()}.get(id, {}).get("name") or self.lamps.known.get(id, {}).get("name") or id  # one that is away still has the name its driver gave, and a new one that nobody has lit yet too
+        return {**self._lit(), **self._left()}.get(id, {}).get("name") or self.lamps.known.get(id, {}).get("name") or (found.name if found else id)  # one that is away still has the name its driver gave, and a new one that nobody has lit yet too
 
     def _described(self, id, found=None):
         """One device for the Gear page. `found` is what the system says about it, if it was found that way."""
@@ -723,6 +723,8 @@ class Bridge(QObject):
             return "Needs your permission once."
         if self._told(id):
             return self._told(id)
+        if not self.frame["ready"] and self.frame["status"].startswith("Connecting"):
+            return "V4 Lighting is connecting to it."
         return "It is connected, but V4 Lighting could not light it yet. Try Search again, or unplug it and plug it in again."  # not the status: that can be about another one
 
     def _number(self, id):
