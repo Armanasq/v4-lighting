@@ -244,10 +244,21 @@ Item {
                 readonly property var other: strips.tips[index ^ 1] || end   // they come in pairs, the end and the start
                 readonly property point place: root.seen(Qt.vector3d(end.x, end.y, end.z))
                 readonly property point beyond: { const p = root.seen(Qt.vector3d(other.x, other.y, other.z)); return Qt.point(p.x - place.x, p.y - place.y) }
+                // The name, moved away from those before it which it would hide
+                readonly property rect plain: Qt.rect((beyond.x || end.first - .5) > 0 ? 14 - plate.width : 0, (beyond.y || end.first - .5) > 0 ? -31 : 19, plate.width, 26)
+                readonly property real lies: {
+                    let y = place.y + plain.y
+                    for (let round = 0; round < index; round++) for (let i = 0; i < index; i++) {
+                        const o = strips.itemAt(i)
+                        if (o && place.x + plain.x < o.place.x + o.plain.x + o.plain.width + 4 && o.place.x + o.plain.x < place.x + plain.x + plain.width + 4 && Math.abs(y - o.lies) < 28) y = o.lies + (plain.y < 0 ? -28 : 28)
+                    }
+                    return y
+                }
                 x: place.x - 7; y: place.y - 7; width: 14; height: 14
                 Rectangle { anchors.fill: parent; radius: 7; color: tip.end.first ? T.lamp : "#101217"; border.width: 3; border.color: tip.end.first ? "#101217" : T.lamp }
                 Rectangle {
-                    x: (tip.beyond.x || tip.end.first - .5) > 0 ? 14 - width : 0; y: (tip.beyond.y || tip.end.first - .5) > 0 ? -31 : 19; width: word.implicitWidth + 20; height: 26; radius: 13; color: tip.end.first ? T.lamp : "#f0101217"; border.width: 1; border.color: T.lamp
+                    id: plate
+                    x: tip.plain.x; y: tip.lies - tip.place.y; width: word.implicitWidth + 20; height: 26; radius: 13; color: tip.end.first ? T.lamp : "#f0101217"; border.width: 1; border.color: T.lamp
                     Txt { id: word; anchors.centerIn: parent; size: 14; strong: true; color: tip.ink; text: (tip.end.first ? "Start" : "End") + (strips.tips.length > 2 ? " of " + tip.end.device : "") }
                 }
                 Accessible.role: Accessible.StaticText; Accessible.name: (end.first ? "Start of " : "End of ") + end.device
