@@ -312,7 +312,7 @@ class User:
             return self.sound()
         if kind == "says":  # of a list written by hand: whether this can be read now
             w.spin(.4)
-            shown = [str(i.property("text")) for i in wc.texts(w.view.contentItem()) if i.property("text")]
+            shown = [str(i.property("text")) for i in wc.texts(w.view.contentItem()) if i.property("text") and i.property("truncated") is not None]  # not what a tip would say
             if any(more[0] in text for text in shown) != more[1]:
                 raise Breach("says", f"{more[0]!r} is {'not ' * more[1]}to be read")
             return True
