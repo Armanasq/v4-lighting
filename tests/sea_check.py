@@ -18,8 +18,9 @@ Pass criteria, written before the first run. The known answers:
   volume   waves neither make nor lose water: the sum over the tank stays 0 within 1 % of the sum of its heights without sign
   drains   Torricelli: the height of what runs out of a tank falls as (1 - t / T)^2. After half the time a quarter is left, and after all of it no strip shows water
   returns  unlocked, it rises again to where it stood
-  tilt     (what a computer can say about the kill test of the proposal) the water stands 20 mm higher on one side of the monitor and 20 mm lower on the other, by chance left or right:
-           from the 13 areas sent to the ring alone, in the usual swell, a rule reads the higher side right 20 times of 20, and the difference within 15 mm of 40
+  tilt     (what a computer can say about the kill test of the proposal) the water stands 10 to 30 mm higher on one side of the monitor and as much lower on the other, by chance left or right:
+           from the 13 areas sent to the ring alone, in the usual swell, a rule reads the higher side right 20 times of 20, and the difference within 15 mm. Read is the color on
+           the wall: of the amounts sent to a strip even white has half as much blue as red
   storm    8 presses a second for 12 s make a storm (over .5), and 90 s after the last there is none
   mirror   200 s after the last press the sea is a mirror and stands still: the pictures are the same byte for byte, so that the service rests
   flashes  in the storm no light of a strip goes brighter and darker by a tenth more than 3 times a second, and less than a quarter of the keys, where each press
@@ -40,7 +41,7 @@ sys.path[:0] = [str(Path(__file__).resolve().parent / "support")]
 import chair  # noqa: E402
 from chair import DESK, RING  # noqa: E402
 
-from v4.core import scene  # noqa: E402
+from v4.core import pictures, scene  # noqa: E402
 from v4.devices import power  # noqa: E402
 from v4.engine import made, sea  # noqa: E402
 
@@ -156,20 +157,20 @@ check("returns", abs(levels[55.] - stands) < 1, f"{levels[55.]:.0f} mm of {stand
 # Which side is higher, read from the areas that the ring is sent
 right, errors, chance = 0, [], np.random.default_rng(4)
 for n in range(20):
-    way, one = chance.choice((-1, 1)), chair.Play([{"pattern": "sea", "sky": 3}])
+    way, one, height = chance.choice((-1, 1)), chair.Play([{"pattern": "sea", "sky": 3}]), 10 + n * 20 / 19
     one.lights(0.)
     water = show(one)
-    water._surface = lambda at, t, size, water=water, way=way: (water.level + way * 20 * np.sign(water.x[at]), 0 * water.x[at], 0 * water.x[at])
+    water._surface = lambda at, t, size, water=water, way=way, height=height: (water.level + way * height * np.sign(water.x[at]), 0 * water.x[at], 0 * water.x[at])
     for i in range(14 * 5):
         one.lights(i / 5)
-    sent, x, z = np.array(one.sent[RING], float), water.x[water.ring], water.z[water.ring]
+    seen, x, z = pictures.linear(np.array(one.sent[RING], float) / 255) @ chair.STRIP.T, water.x[water.ring], water.z[water.ring]
     stand = []
     for side in (x < x.min() + 5, x > x.max() - 5):
         order = np.flatnonzero(side)[z[side].argsort()]
-        wet = sent[order][:, 2] > sent[order][:, 0]          # bluer than red: water below, sunset above
+        wet = seen[order][:, 2] > seen[order][:, 0]          # bluer than red on the wall: water below, sunset above
         stand.append(z[order][wet].max() if wet.any() else z.min())
     right += (stand[1] > stand[0]) == (way > 0)
-    errors.append(abs(abs(stand[1] - stand[0]) - 40))
+    errors.append(abs(abs(stand[1] - stand[0]) - 2 * height))
 check("tilt", right == 20 and max(errors) <= 15, f"{right} of 20 right, off by at most {max(errors):.0f} mm")
 
 # After the last press

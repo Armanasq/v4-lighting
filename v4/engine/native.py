@@ -553,7 +553,7 @@ class Engine:
     def stage(self):
         """Where all lights are, for the patterns of made.py."""
         numbers = [number for number, device in enumerate(self.devices) for _ in device.leds]
-        return made.Stage([self.devices[n].kind for n in numbers], [self.devices[n].id for n in numbers], np.array([np.mean([p[:3] for p in spot], axis=0) for spot in self.spots]),
+        return made.Stage([self.devices[n].kind for n in numbers], [self.devices[n].id for n in numbers], np.array([[sum(way) / len(spot) for way in zip(*(p[:3] for p in spot))] for spot in self.spots]),
                           np.array([self._early[n] for n in numbers]), self._desk.get("width", 0.) or 1200., self._desk.get("height", 0.) or 600.)
 
     def _show(self, now, tempo):

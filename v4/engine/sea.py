@@ -94,6 +94,8 @@ class Show(made.Base):
         self.back, self.front = np.full(len(x), -stage.depth / 2), np.full(len(x), stage.depth / 2)
         for board in stage.boards():
             self.back[board], self.front[board] = y[board].min(), max(y[board].max(), y[board].min() + 60)
+        long, angle, _ = NET.T
+        self.net = (np.outer(6.283 / long * np.cos(angle), x[self.desk]) + np.outer(6.283 / long * np.sin(angle), y[self.desk])).astype(np.float32)   # its lines, before they move
         self.way = (y + stage.depth / 2) + np.maximum(0, stage.width / 2 - 40 - np.abs(x)) * (y > stage.depth / 2 - 60)  # mm along the floor strips from the wall
 
     def tell(self, values, colors, tempo):
@@ -126,14 +128,20 @@ class Show(made.Base):
         self.glow = np.maximum(self.glow * math.exp(-STEP / GLOWS), clip((np.abs(self.fast) - 5) / 10, 0, .8))
         self.glow[self.glow < .004] = 0
 
+    def _great(self, x, t):
+        """(height, slope) of the great crest. It is steep and its trough long and flat, as of a wave that comes into shallow water. It is longer than the desk, so that there is one place where
+        the sea is high."""
+        k = 2 * math.pi / LONG[0]
+        turn = k * WAY[0] * x + self.turns[0] - math.sqrt(9810 / HOLDS * k) * PACE[0] * t
+        high = 2.4 * np.exp(1.7 * (np.sin(turn) - 1))
+        return high - .85, high * .85 * np.cos(turn)
+
     def _swell(self, x, t):
-        """Height in parts of the first wave, and its slope the same way."""
-        k = 2 * math.pi / LONG
-        turn = np.multiply.outer(k * WAY, x) + self.turns[:5, None] - np.multiply.outer(np.sqrt(9810 / HOLDS * k) * PACE, t)
-        height, slope = HIGH @ np.sin(turn), HIGH * WAY @ np.cos(turn)
-        # The great crest is steep and its trough long and flat, as of a wave that comes into shallow water. It is longer than the desk, so that there is one place where the sea is high
-        high = np.exp(1.7 * (np.sin(turn[0]) - 1))
-        return height + 2.4 * high - .85, slope + 2.4 * high * 1.7 * np.cos(turn[0]) * .5
+        """The same of all waves: of the great one and the smaller ones."""
+        k = 2 * math.pi / LONG[1:]
+        turn = np.multiply.outer(k * WAY[1:], x) + self.turns[1:5, None] - np.multiply.outer(np.sqrt(9810 / HOLDS * k) * PACE[1:], t)
+        height, slope = self._great(x, t)
+        return height + HIGH[1:] @ np.sin(turn), slope + HIGH[1:] * WAY[1:] @ np.cos(turn)
 
     def _move(self, now, passed, locked):
         if self.phase != locked:   # the first picture, or it was locked or unlocked
@@ -240,7 +248,7 @@ class Show(made.Base):
         day = 1 - .82 * self.night
         water = self._sunk(deep, day * (.75 + .35 * clip((surface - self.level) / 40, -1, 1)))
         mirror = self._sky(np.maximum(deep, 0), x) * (.7 * (1 - 1.6 * rough) * np.exp(-np.maximum(deep, 0) / 260))[:, None] if rough < .625 else 0.
-        line = np.exp(-(deep / 12) ** 2) * (.10 + .45 * rough) * (1 - .4 * self.storm)   # in a storm the great wave moves the line, or the chop of fast typing would make it flicker
+        line = np.exp(-(deep / 8) ** 2) * (.10 + .45 * rough) * (1 - .4 * self.storm)   # in a storm the great wave moves the line, or the chop of fast typing would make it flicker
         wet = step(-8, 8, deep)[:, None]
         shown = float(step(DRY + 40, self.stands, self.level)) if self.full else float(step(1, .2, (self.clock - self.since - 4) / 6))  # the sky goes out after the water
         light[at] = self._sky(z - self.level, x) * (1 - wet) * shown + (water + mirror) * wet
@@ -289,21 +297,21 @@ class Show(made.Base):
         wash = np.sin(turn + .45 * np.sin(turn))
         reach = low - 45 + full * ((high - low) * .92 + 45) + full * min(1.3, size) * 17 * wash + 26 * np.tanh(waves / .5) + full * 30 * self.storm
         deep = reach - y
-        long, angle, speed = NET.T
-        net = np.sin(np.outer(6.283 / long * np.cos(angle), x) + np.outer(6.283 / long * np.sin(angle), y) + (1.1 * t * speed + self.turns[6:11])[:, None] + .9 * waves).sum(axis=0)
-        net = clip(1 - np.abs(net) / 1.6, 0, 1) ** 3 * min(1., .35 + size)
         wet = step(-6, 10, deep)
-        shoal = np.exp(-np.maximum(deep, 0) / 60)
-        # The same crest that runs along the wall goes over the shallows
-        crest = clip((self._swell(x + .35 * (y - low), np.full(len(x), t))[0] * min(1.6, size) + .85) / 2.6, 0, 1)
-        body = far * ((.20 + .35 * crest) * (1 - .8 * shoal))[:, None] + near * (.05 + .14 * shoal + .35 * crest ** 2 + .7 * net + .5 * clip(waves, 0, 1))[:, None] + foam * (.45 * net ** 2 + .6 * clip(waves - .7, 0, 1))[:, None]
-        body = body * (1 - .25 * clip(.75 - crest - 1.4 * waves, 0, 1))[:, None]
+        body = np.zeros((len(at), 3))
+        if self.storm < 1:
+            net = np.sin(self.net + ((1.1 * t * NET[:, 2] + self.turns[6:11]) % (2 * math.pi)).astype(np.float32)[:, None] + (.9 * waves).astype(np.float32)).sum(axis=0)
+            net = clip(1 - np.abs(net) / 1.6, 0, 1) ** 3 * min(1., .35 + size)
+            shoal = np.exp(-np.maximum(deep, 0) / 60)
+            crest = clip((self._great(x + .35 * (y - low), t)[0] * min(1.6, size) + .85) / 2.6, 0, 1)   # the same that runs along the wall goes over the shallows
+            light_of = np.stack([(.20 + .35 * crest) * (1 - .8 * shoal), .05 + .14 * shoal + .35 * crest ** 2 + .7 * net + .5 * clip(waves, 0, 1), .45 * net ** 2 + .6 * clip(waves - .7, 0, 1)], axis=1)
+            glade = np.exp(-((x - self.under * .8) / 45) ** 2) * self.sky[0][4] * (1 - self.storm) * clip(.25 + net + waves, 0, 1) * (1 - .6 * self.night)
+            body = (1 - self.storm) * day * (light_of @ (far, near, foam)) * (1 - .25 * clip(.75 - crest - 1.4 * waves, 0, 1))[:, None] + np.outer(.7 * glade, self.sky[0][3])
         if self.storm:   # breakers roll over the keys to the front, dark water between them
             roll = np.exp(2.6 * (np.sin(.066 * (y - low + .22 * x + 22 * np.sin(.011 * x + .3 * t)) - 2.6 * t % (2 * math.pi)) - 1)) + .25 * clip(waves, 0, 1)
-            body = body * (1 - self.storm) + self.storm * (far * .22 + near * (.75 * roll)[:, None] + foam * (.9 * clip(roll - .45, 0, 1))[:, None])
-        glade = np.exp(-((x - self.under * .8) / 45) ** 2) * self.sky[0][4] * (1 - self.storm) * clip(.25 + net + waves, 0, 1)
+            body += self.storm * day * (far * .22 + np.outer(.75 * roll, near) + np.outer(.9 * clip(roll - .45, 0, 1), foam))
         lace = np.exp(-((deep - 6) / 11) ** 2) * (.45 + .55 * clip(np.cos(turn), 0, 1))
-        sand = np.array((.030, .017, .007)) * day * (1 + 2 * np.exp(np.minimum(deep, 0) / 25))[:, None]
-        sand = sand * full + foam * ((1 - full) * .6 * day * clip(waves - .1, 0, 1))[:, None]   # and a drop on dry sand
-        light[at] = (body * day + self.sky[0][3] * (.7 * glade * (1 - .6 * self.night))[:, None]) * wet[:, None] + sand * (1 - wet)[:, None]
-        light[at] += foam * (lace * day * full * .9)[:, None] + plankton * ((lace * full * .05 + self._tank(self.glow, at) ** 1.8 * 1.6) * self.night)[:, None]
+        dry = 1 - wet
+        # Sand, and on it the foam of a drop that fell there before the water came
+        body = body * wet[:, None] + np.outer(dry * full * day * (1 + 2 * np.exp(np.minimum(deep, 0) / 25)), (.030, .017, .007)) + np.outer(lace * day * full * .9 + dry * (1 - full) * .6 * day * clip(waves - .1, 0, 1), foam)
+        light[at] = body + np.outer((lace * full * .05 + self._tank(self.glow, at) ** 1.8 * 1.6) * self.night, plankton) if self.night else body

@@ -54,7 +54,7 @@ class Stage:
     depth: float
 
     def __post_init__(self):
-        self.shines = np.array([self._shines(kind, *spot) for kind, spot in zip(self.kinds, self.spots)])
+        self.shines = np.array([self._shines(kind, *spot) for kind, spot in zip(self.kinds, self.spots.tolist())])
         # What is not on the desk shows what the edge of the desk nearest to it does, and changes nothing there
         out = np.isin(self.shines, (DESK, AWAY))
         out[[n for board in self.boards() for n in board]] = False

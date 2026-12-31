@@ -13,6 +13,7 @@ drums only show themselves half and softly after they were heard, which is late 
 A drum that stops without warning is still foreseen once: the light strikes into the silence, and then it knows.
 """
 import math
+import random
 
 import numpy as np
 
@@ -29,6 +30,7 @@ APART = {"kick": .42, "snare": .42, "hat": .62}   # seconds at least from one li
 AHEAD = .042              # seconds that a strip is told earlier: on average half a picture of it passes until the next one, and a light that rises is noticed only when it is half up
 TOGETHER = .34            # and from one to the next of two drums that are at the same place
 RISES, FALLS = .035, {"kick": .20, "snare": .15, "hat": .13}
+GONE = {d: RISES + 5.6 * falls + .25 for d, falls in FALLS.items()}   # and after so long there is nothing left of it, also where its front comes late
 OPENS = .10               # and until its body is as wide as it gets
 WIDE = {"kick": 190., "snare": 105.}   # mm to each side of its middle until half of the light is gone, at its largest
 SPARK, SPARKS = 26., .09  # the same of a spark of the hat, and the part of the keys that spark at once
@@ -106,9 +108,14 @@ class Pattern:
         return self.sent[d]
 
 
-def swells(after, falls):
+def swell(after, falls):
     """How far a drum is out so many seconds after it was struck: at once, and back like a skin that is struck."""
-    return np.where(after < 0, 0., np.maximum(0, np.minimum(1, after / RISES) * np.exp(-np.maximum(after - RISES, 0) / falls) * 1.004 - .004))   # less than that is over
+    return 0. if after < 0 else max(0., min(1., after / RISES) * math.exp(-max(after - RISES, 0.) / falls) * 1.004 - .004)   # less than that is over
+
+
+def swells(after, falls):
+    """The same for many lights."""
+    return np.where(after < 0, 0., np.maximum(0, np.minimum(1, after / RISES) * np.exp(-np.maximum(after - RISES, 0) / falls) * 1.004 - .004))
 
 
 class Show(made.Base):
@@ -123,10 +130,30 @@ class Show(made.Base):
         self.lamps = np.concatenate([self.ring, self.wall, self.floor])
         strips = len(self.ring) + len(self.wall)
         self.reach = .78 * (stage.width / 2 - 110.) if strips else 150.   # among the keys if there is nothing else
-        self.leads = np.unique(stage.early)
         self.side, self.top = (float(np.abs(self.x[self.ring]).max()), float(self.z[self.ring].max())) if len(self.ring) else (self.reach, 0.)
         self.low = float(self.z[self.ring].min()) if len(self.ring) else 0.
         self.over = (self.z > self.top - 30) & (np.abs(self.x) < .55 * self.side)   # that part of the ring is the hat's, so that no light of it gets two drums
+        # by place, so that another keyboard on the desk changes nothing here
+        self.luck = np.sin(self.x * 12.9898 + self.y * 78.233) * 43758.5453 % 1
+        self.parts = [self._part(float(lead), np.flatnonzero(stage.early == lead)) for lead in np.unique(stage.early)]
+
+    def _part(self, lead, at):
+        """What does not change about the lights that are told so many seconds ahead: (lead, wall, ring, desk, the hat's part of the ring,
+        {side: of the ring and of the desk, mm of way and part of the light left}, keys)."""
+        shines, ways = self.stage.shines[at], {}
+        wall, ring, desk, over = (at[one] for one in (shines == made.WALL, (shines == made.RING) & ~self.over[at], shines == made.DESK, (shines == made.RING) & self.over[at]))
+        for side in (-1, 1):
+            mine = ring[self.x[ring] * side > .3 * self.side]
+            up = (self.z[mine] - self.low) + np.maximum(0, self.side - 20 - self.x[mine] * side)      # up its side of the ring and over the corner
+            far = np.hypot(self.x[desk] - side * self.reach, self.y[desk] + self.stage.depth / 2)     # over the desk to the user, each on its own half
+            ways[side] = mine, up, np.exp(-up / 700), far, 1.3 * (.5 + .5 * np.tanh(side * self.x[desk] / 50)) * np.exp(-far / 700)
+        if not len(self.wall) and not len(self.ring):   # only keyboards: there the drums live among the keys
+            return lead, desk, ring, desk[:0], over, {side: (*way[:3], way[3][:0], way[4][:0]) for side, way in ways.items()}, desk
+        return lead, wall, ring, desk, over, ways, desk
+
+    def tell(self, values, colors, tempo):
+        super().tell(values, colors, tempo)
+        self.paints = [pictures.linear(self.palette[min(i, len(self.palette) - 1)]) for i in range(4)]
 
     def music(self, now):
         self.fresh = now
@@ -151,19 +178,19 @@ class Show(made.Base):
         beats, pace = self.pattern.beats, self.pattern.tempo / 60
         meet = abs((beats + HOPS / 2) % HOPS - HOPS / 2) < 2   # about when they change sides one comes to where the other was
         beside = {"kick": ("snare",) * meet, "snare": ("kick",) * meet, "hat": ()}
-        color = [pictures.linear(self.palette[min(i, len(self.palette) - 1)]) for i in range(4)]
-        for lead in self.leads:
-            seen, at = now + lead + AHEAD * (lead > 0), np.flatnonzero(self.stage.early == lead)
+        color = self.paints
+        for part in self.parts:
+            seen = now + part[0] + AHEAD * (part[0] > 0)
             for i, d in enumerate(DRUMS):
                 strikes = [(w, s * sure, 1.) for w, s in self.pattern.near(d, now, seen, beside[d])] if sure else []
                 strikes += [(w, .22 * (1 - sure), 3.) for w in self.late[d]] if sure < 1 else []   # only heard: late, so weak and slow
                 for when, strength, slow in strikes:
                     after = (seen - when) / slow
-                    if -.5 < after < 1.5 and strength > .004:
+                    if 0 <= after < GONE[d] and strength > .004:
                         if d == "hat":
-                            self._sparks(light, at, when, after, strength, color[i])
+                            self._sparks(light, part, when, after, strength, color[i])
                         else:
-                            self._drum(light, at, d, self.places(beats + (when - now) * pace + .1)[d], after, strength, size, color[i])
+                            self._drum(light, part, d, self.places(beats + (when - now) * pace + .1)[d], after, strength, size, color[i])
         light[self.floor] += .75 * self.held * color[3]
         light = np.clip(light, 0, 1)
         light[self.lamps] *= LIFT
@@ -172,36 +199,27 @@ class Show(made.Base):
         out[:, :3] = np.maximum(out[:, :3], np.array((below >> 16 & 255, below >> 8 & 255, below & 255)) / 255)
         return out
 
-    def _drum(self, light, at, d, x, after, strength, size, color):
+    def _drum(self, light, part, d, x, after, strength, size, color):
         """A body that swells out of its place in the wall, and what it throws over the ring and the desk."""
-        shines, side = self.stage.shines[at], 1. if x > 0 else -1.
-        wall, ring, desk = at[shines == made.WALL], at[(shines == made.RING) & ~self.over[at]], at[shines == made.DESK]
-        level, wide = strength * float(swells(after, FALLS[d])), WIDE[d] * size * (.4 + .6 * min(1., max(after, 0) / OPENS))
-        if not len(self.wall) and not len(self.ring):
-            wall, desk = desk, desk[:0]      # only keyboards: there the drums live among the keys
+        _, wall, ring, desk, _, ways, _ = part
+        mine, up, up_left, far, far_left = ways[1 if x > 0 else -1]
+        level, wide = strength * swell(after, FALLS[d]), WIDE[d] * size * (.4 + .6 * min(1., after / OPENS))
         on = np.concatenate([wall, ring]) if d == "kick" else wall
-        if level > .004:
-            body = level * np.exp(-(np.hypot(self.x[on] - x, np.maximum(self.z[on], 0)) / wide) ** 2 * math.log(2))
-            hot = (level * body) ** 2
-            light[on] += color * body[:, None] + hot[:, None] * (1 - color) * .5   # struck hard its middle is nearly white
-        if d == "snare" and len(ring):       # up its side of the ring and over the corner
-            mine = ring[self.x[ring] * side > .3 * self.side]
-            far = (self.z[mine] - self.low) + np.maximum(0, self.side - 20 - self.x[mine] * side)
-            light[mine] += (strength * swells(after - far / AIR, FALLS[d]) * np.exp(-far / 700))[:, None] * color
-        if len(desk):                        # a front over the desk to the user, each on its own half
-            far = np.hypot(self.x[desk] - x, self.y[desk] + self.stage.depth / 2)
-            half = .5 + .5 * np.tanh(side * self.x[desk] / 50)
-            light[desk] += (1.3 * strength * half * swells(after - far / AIR, .10) * np.exp(-far / 700))[:, None] * color
+        if level > .004 and len(on):
+            body = level * np.exp(((self.x[on] - x) ** 2 + np.maximum(self.z[on], 0) ** 2) * (-math.log(2) / wide ** 2))
+            light[on] += np.outer(body, color) + np.outer((level * body) ** 2, (1 - color) * .5)   # struck hard its middle is nearly white
+        if d == "snare" and len(mine):
+            light[mine] += np.outer(strength * swells(after - up / AIR, FALLS[d]) * up_left, color)
+        if len(desk) and after < RISES + .56 + self.stage.width / AIR:   # later the front has left the desk
+            light[desk] += np.outer(strength * swells(after - far / AIR, .10) * far_left, color)
 
-    def _sparks(self, light, at, when, after, strength, color):
+    def _sparks(self, light, part, when, after, strength, color):
         """Others each time, for the same moment the same."""
-        level = strength * float(swells(after, FALLS["hat"]))
+        level = strength * swell(after, FALLS["hat"])
         if level < .004:
             return
-        luck = np.random.default_rng(int(abs(when) * 4))
-        ring, desk = at[(self.stage.shines[at] == made.RING) & self.over[at]], at[self.stage.shines[at] == made.DESK]
-        for x in luck.uniform(-.5, .5, 2) * self.side:
-            light[ring] += (level * np.exp(-((self.x[ring] - x) / SPARK) ** 2 * math.log(2)))[:, None] * color
-        # by place, so that another keyboard on the desk changes nothing here
-        chance = np.sin(self.x[desk] * 12.9898 + self.y[desk] * 78.233 + luck.uniform(0, 1000)) * 43758.5453 % 1
-        light[desk[chance < SPARKS]] += level * color
+        luck, ring, keys = random.Random(int(abs(when) * 4)), part[4], part[6]
+        places = [luck.uniform(-.5, .5) * self.side for _ in range(2)]
+        if len(ring):
+            light[ring] += np.outer(sum(np.exp(-((self.x[ring] - x) / SPARK) ** 2 * math.log(2)) for x in places), level * color)
+        light[keys[(self.luck[keys] + luck.random()) % 1 < SPARKS]] += level * color
