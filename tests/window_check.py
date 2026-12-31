@@ -1397,7 +1397,7 @@ def supply():
     base = {"do": "feed", "id": net_, "volts": 12, "sure": None}
     feeds, desk_ = [q for q in asked if q["do"] == "feed"], json.loads(path.read_text())["desk"]
     on_desk = next(e.get("length") for e in desk_["arrangements"][desk_["current"]]["devices"] if e["id"] == net_)
-    line_ = "12 V, 5 A, 10 W per metre, 4.35 m"
+    line_ = "12 V, 5 A, 10 W per metre, " + {"mm": "4350 mm", "cm": "435 cm"}[unit]  # in the unit in which it was typed
     short = line_ in words() and "12 V" not in words() and not w.bridge.page["power"]
     w.shot("supply-done")
     w.click("Change")
