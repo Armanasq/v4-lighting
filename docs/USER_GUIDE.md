@@ -501,11 +501,13 @@ It needs an X11 session or Windows. [Wayland](FAQ.md#wayland) shows no app the s
 
 The ready-made profile **Ambient Focus** makes one stage of the strip behind the monitor, the strip around the desk and the keyboard: your working time is one day.
 
-- The sky dawns at the left end of the desk. The sun rises there, goes over the monitor in an arc and sets at the right end. The desk is the sea: a low sun glitters on the keys.
-- Just before the sun is gone it turns green, as people see it over a real sea now and then. Then the wall gets dark blue, and stars come out on the keys: your time is over. Nothing flashes and there
-  is no sound.
-- *How long it takes*: the *Duration* of the effect **One Day**, in seconds. 3000 are 50 minutes, 1500 are 25. The night stays until you choose another profile and then this one again, or until the
-  computer or the app starts anew.
+- *The beginning*: the whole day flies by in ten seconds, from sunrise to the moon, so that you see what is coming. Then the light of the first morning rolls over the desk from the left, and your time runs.
+- *The day*: the sun goes from the left end of the desk over the monitor to the right end. The keys are the sea, on which its light glitters, and the floor is the deep. You do not see it move.
+- *The end*: just before the sun is gone it turns green, as people see it over a real sea now and then. Then the moon comes up over the monitor and stars lie on the keys: your time is over. Nothing
+  flashes and there is no sound. The night stays until you begin again.
+- *How much is left* stands at the right of the page **Profiles** and on the page of each device: "Focus, 42 min left". There you can **Pause**, **Start again** and choose how long it takes, from 5 minutes to
+  2 hours. In the **Studio** the setting *Time* of the effect **One Day** goes on to 4 hours.
+- The time goes on while an app in front shows another profile or the lights are off. It begins anew when you choose another profile and then this one again, and when the computer or the app starts anew.
 - *A film or a game* that fills the screen takes over: the wall and the room get the light of the picture, at half strength. To change that, choose the effect **Screen** and set its *Strength*. The
   day goes on unseen, and is back when you leave the full screen. A film in a window changes nothing.
 - *Your keys* send a soft wave over the desk and up the wall. Switch off the effect **Water** if you want no wave.

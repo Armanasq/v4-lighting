@@ -544,6 +544,8 @@ class Service:
             self.pointer.close()
         self.diary.step(now, self.data["app"].get("remember") is True, idle, self.engine, self.screen, frames)
         self.screen.want(self.engine.looking and not self.asleep or self.diary.looks)
+        if day := self.engine.day:
+            frame["day"] = day
         frame["pointer"], frame["screen"] = self.pointer.trouble, self.screen.trouble
         # The light whose rainbow all others keep to, instead of to the seconds of their look: {"device", "name", "seconds", "assumed"} or None
         frame["follows"] = follows if self.engine.led else None

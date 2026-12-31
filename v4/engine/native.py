@@ -323,7 +323,7 @@ class Engine:
         self._pictures, self._played, self._moment = {}, {}, None  # {slot: (the layer's name in _slots, its "picture")}, {that name: [seconds, turns]}
         self._screens, self._seen, self._stands, self._watching = {}, None, None, {}  # {slot: the settings of its Screen pattern}, what see() was given, {slot: Watching}
         self._touches = []  # since the last picture
-        self._made, self.locked, self.real = {}, False, False  # {slot: (pattern, its Show)}, see made.py. locked: whether the screen is, which some of them answer. real: see made.Base
+        self._made, self.locked, self.real, self.session = {}, False, False, None  # {slot: (pattern, its Show)}, see made.py. locked: whether the screen is, which some of them answer. real, session: see made.Base
         self._engine = self._lib.v4e_create(layers)
         if not self._engine:
             raise MemoryError("There is not enough memory for the lighting engine")
@@ -555,7 +555,7 @@ class Engine:
                 pattern, old = known[layer["pattern"]], shows.get(raw.slot, ("", None))
                 fresh = old[0] != (name, layer["pattern"])
                 show = made.show(layer["pattern"], self.stage()) if fresh else old[1]
-                show.real = self.real
+                show.real, show.session = self.real, self.session
                 show.layer = layer
                 show.tell({p.name: min(max(_number(layer.get(p.name), p.default), p.low), p.high) for p in pattern.parameters.values()}, layer.get("colors") or pattern.colors, _number(look.get("tempo"), 1.))
                 for touch in self._touches if fresh else ():

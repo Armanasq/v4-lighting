@@ -206,6 +206,11 @@ Item {
                 Doubt { width: parent.width; doubt: heed.doubt; onUse: length => { K.select([root.page.id], "only"); K.setNumber("length", length) } }
             }
         }
+        Item {   // the time that Ambient Focus counts
+            visible: U.now.shows === true; width: 260; height: time.height + 24
+            Panel { anchors.fill: parent }
+            DayLeft { id: time; x: 14; y: 12; width: 232 }
+        }
         Item {   // it was added before the app asked for this, or an answer from then can't be right
             id: early
             readonly property var odd: (root.page.feeds || {}).odd || []

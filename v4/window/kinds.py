@@ -86,7 +86,7 @@ class Small:
         self.data, self.found, (self.devices, places, more), _ = stage()
         self.layers = [{key: value for key, value in one.items() if key != "when"} for one in layers]
         day = quick and any(one["pattern"] == "day" for one in layers)
-        self.layers = [{**one, "seconds": 60} if day and one["pattern"] == "day" else one for one in self.layers]
+        self.layers = [{**one, "minutes": 5} if day and one["pattern"] == "day" else one for one in self.layers]
         self.engine, self.cells = native.Engine(self.devices, places, layers=max(1, len(layers)), **more), [light.frame_cells(device) for device in self.devices]
         self.stands = functools.lru_cache(maxsize=2)(lambda monitors, shows: ambient.placed(self.data, monitors, shows))
         if day:

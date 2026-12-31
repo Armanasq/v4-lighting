@@ -34,9 +34,10 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 - A ready-made profile that is made for the whole place uses all your lights, also one that is on its own. That one has its own profile back as soon as you choose another.
 - The effect Screen, and the profile "Beyond the Screen": the lights go on where the picture on your monitor ends. A strip behind a monitor shows on the wall what is at the edge next to it. It
   needs X11 or Windows, where it has not been tried on a real computer yet. The screen is read only while such an effect shows, and never saved or sent.
-- The profile "Ambient Focus" and the effect One Day: your working time is one day over the whole place. The sun rises at the left end of the desk, goes over the monitor, glitters on the keys, and
-  turns green just before it sets at the right end. When the stars are out, the time is over. A film or game that fills the screen lights the wall and the room instead, and your keys send a soft wave
-  up the wall.
+- The profile "Ambient Focus" and the effect One Day: your working time is one day over the whole place. When you choose it the day flies by in ten seconds, over wall, floor and keys, and the first
+  morning rolls in from the left. Then the sun takes its time: over the monitor, green just before it sets at the right end, and the moon over the monitor says that the time is over. The page Profiles
+  and the page of each device say how many minutes are left, with Pause, Start again and the length. A film or game that fills the screen lights the wall and the room instead, and your keys send a soft
+  wave up the wall.
 - Screen savers that play in the whole place at once, on a page of their own: what goes over your keys comes into the picture where it left them, and past the edge of the monitor its light goes on
   over the wall, below the desk and back to the keys. A marble run, fireflies, a whale longer than your monitor, a night train that lives by the true hour, snow that slides off the monitor, a river
   that runs upward, a lighthouse, a plant that comes back bigger each day, paper lanterns that leave the picture and stay on your wall until the room is full of them, dominoes that begin at the key you

@@ -14,7 +14,7 @@ from ..core import ambient, desk, looks, regions, room, scene, signals, timeline
 from ..core.color import rgb
 from ..core.keys import INSIDE
 from ..core.layout import NAMES, USAGES
-from . import native
+from . import day, native
 from .inputs import Keys, Sound
 from .leader import Leader
 
@@ -40,6 +40,7 @@ class Player:
         self.told = True  # whether the system says how long there was no key and no mouse
         self.hand = None  # where the last key lies, if an effect listens to the keys
         self.saver = None  # the layer of a screen saver, which all lights show instead of their looks as long as there is one, see service/saving.py
+        self.session, self.chosen = day.Session(), None  # the clock of One Day, and the profile that the user had chosen when it last showed
         self.afresh = False  # another look starts without the engine's own fade, as service/change.py moves it over the desk
 
     def arrange(self, data, devices, leads, app="", net="", by=""):
@@ -57,6 +58,11 @@ class Player:
         self.main = min(devices, key=lambda d: (d.kind != "keyboard", (d.rows, d.columns) not in RAZER_GRIDS))
         self.shown = looks.shown(data, list(self.places), app, self.main.id, by)
         self.off = all(look is None for look, _, _ in self.shown.values())
+        choice = data["showing"]["look"]
+        if any(look and any(layer["pattern"] == "day" and layer.get("on", True) for layer in look["layers"]) for look, _, _ in self.shown.values()):
+            self.chosen = choice
+        elif choice != self.chosen:  # an app in front or a dark hour leaves it alone. Another choice ends it
+            self.session.ask({"do": "again"})
         width, depth = desk.size(data["desk"])
         area = -width / 2, -depth / 2, width / 2, depth / 2
         groups = {}
@@ -89,7 +95,7 @@ class Player:
         for key, where in wanted.items():
             if key not in self.engines:
                 self.engines[key] = native.Engine(*where)
-                self.engines[key].real = True
+                self.engines[key].real, self.engines[key].session = True, self.session
             elif where != stage[key]:
                 self.engines[key].arrange(*where)
         self.keys = {device.id: self.keys_of(device) for device in devices if device.kind == "keyboard" or device is self.main}
@@ -227,6 +233,11 @@ class Player:
         """What the page of an effect asks for, see engine/made.py."""
         for engine in self.engines.values():
             engine.ask(message)
+
+    @property
+    def day(self):
+        """{"left": seconds, "minutes", "paused"} of the day that shows, see day.py, or None."""
+        return next((show.told for engine in self.engines.values() for (_, pattern), show in engine._made.values() if pattern == "day"), None)
 
     @property
     def looking(self):

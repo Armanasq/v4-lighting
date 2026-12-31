@@ -15,7 +15,8 @@ v4/
                      stage.py: where everything is, and what a light sees. One module for each. __init__.py says how to add one
   engine/            settings + time + keys + sound -> colors for every light. inputs.py: keys and what the computer plays.
                      made.py: patterns that Python works out for the whole place: sea.py, drummer.py, unsent.py,
-                     silence.py, elsewhere.py, sealed.py, being.py: the small being of light, dream.py: the desk dreams of the day
+                     silence.py, elsewhere.py, sealed.py, being.py: the small being of light, dream.py: the desk dreams of the day.
+                     day.py: the day of Ambient Focus and its clock, which the player has, so that it goes on while another profile covers it
                      music.py: the drums, beat, notes and sides in it, found by native/music.c
                      samples.py: the ready-made profiles. kinds.py: those for ambient light, see KINDS.md
   devices/           base.py: the interface of every light. detect.py: finds hardware, sends nothing
@@ -38,7 +39,8 @@ v4/
                      strips.py: where the chosen strip runs, `Y` in QML. placing.py: the ready-made places as cards and fields, also for a strip that is not there yet:
                      PlaceCards.qml, PlaceForm.qml and StripFront.qml show them
                      inside.py: what a mouse keeps itself, `I` in QML
-                     wonders.py: the kept songs and the sealed letter, `Q` in QML; and what each wonder waits for, which Profiles says
+                     wonders.py: the kept songs and the sealed letter, `Q` in QML; and what each wonder waits for, which Profiles says.
+                     session.py: the minutes left of Ambient Focus, `U` in QML
                      keycaps.py: devices as pictures, from their list of lights. light.py: glow and previews. kinds.py: a small made-up desk for the list of ambient light
                      bodies.py: the outline, surface and shadow of each kind of device. models.py: the furniture of the room in detail
     qml/             what is seen, one file per part. T.qml: colors. textures and shaders draw the devices
@@ -78,7 +80,7 @@ tests/
   dream_check.py     what is kept of a day and what the lights make of it at night: files, times, the sun, brightness and waking
   screen_check.py    light from the screen: from the pixels to a light, with colors worked out by hand, delay and cost. SCREEN.md says what was compared
   saver_check.py     the screen savers: that a thing is at the key, the pixel and the piece of wall where it must be when it is seen there, when they come and what ends them, load, flashes, and the page
-  focus_check.py     the profile Ambient Focus: where its sun is, how slowly it changes, the wave of a key by true distances, and that a film that fills the screen covers it
+  focus_check.py     the profile Ambient Focus: its beginning, its clock, how much light it gives, where its sun is, how slowly it changes, the wave of a key by true distances, and that a film that fills the screen covers it
   kinds_check.py     the kinds of ambient light: how fast, how strong, how colorful, in which places, and how far one is from the next. KINDS.md says why
   kinds_window_check.py  their list on the page Profiles, from the first press to one of the user's own
   echo_check.py      What the Music Leaves, Somewhere Else and The Sealed Letter: what they do and what they leave alone, with answers worked out by hand
@@ -152,7 +154,7 @@ A layer with the pattern `picture` names a file in `pictures/` beside `looks.jso
 profile carries the files as text under `pictures`, which earlier versions leave out. They keep a picture layer as it is and show nothing for it.
 `engine/native.py` gives the C engine one color and one share of cover for each light and picture, `v4e_picture()`, and all else is as for any effect: mixing, fades and the limit for flashing.
 
-Patterns that must know what a light is and where it shines are worked out in Python, `engine/made.py`: the wonders `sea.py`, `drummer.py`, `unsent.py`, `silence.py`, `elsewhere.py` and `sealed.py`. They use the same `v4e_picture()`. A module is loaded when its pattern first shows, and its state is gone when it does not. The service listens to the lock of the screen only while one of them asks for it (`locks`), and passes on what the page of an effect asks for (the note `wonder`). `tests/support/chair.py` draws what a person behind the desk would see of any profile, with the limits of the real strips.
+Patterns that must know what a light is and where it shines are worked out in Python, `engine/made.py`: the wonders `sea.py`, `drummer.py`, `unsent.py`, `silence.py`, `elsewhere.py` and `sealed.py`, and the day of Ambient Focus, `day.py`. They use the same `v4e_picture()`. A module is loaded when its pattern first shows, and its state is gone when it does not. The service listens to the lock of the screen only while one of them asks for it (`locks`), and passes on what the page of an effect asks for (the note `wonder`). `tests/support/chair.py` draws what a person behind the desk would see of any profile, with the limits of the real strips.
 
 ## Signals
 

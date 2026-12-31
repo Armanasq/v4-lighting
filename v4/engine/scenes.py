@@ -475,10 +475,10 @@ def snakes():
 
 # (name, what it is and does, for the window, and the function that makes it). "simulated" and "computed" stand only where that is true, see the top
 def session():
-    """One day, over in the time that somebody wants to work. A film or game that fills the screen covers it with the light of the screen, and the day goes on below.
+    """One day, see day.py, over in the time that somebody wants to work. A film or game that fills the screen covers it with the light of the screen, and the day goes on below.
     Keys send a wave through the room, by the true way to each light."""
     film = {"only": {"name": "fullscreen", "above": .5}}
-    return [layer("day", seconds=3000),
+    return [layer("day", minutes=50),
             layer("sync", [BLACK], **film),
             layer("screen", opacity=.73, **film),  # half of the light, as a light is the 2.2th power of its value: more brings little, see docs/dev/SCREEN.md
             layer("water", [0xFFB46E, 0xFFE6C8], speed=700, thickness=180, decay=3, strength=2, damping=0, background=0, blend="screen", opacity=.1)]

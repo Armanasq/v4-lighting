@@ -24,7 +24,7 @@ import numpy as np
 
 from ..core import pictures, scene
 
-SHOWS = {name: name for name in ("sea", "drummer", "unsent", "silence", "elsewhere", "sealed", "being", "dream", "saver")}  # pattern: its module
+SHOWS = {name: name for name in ("sea", "drummer", "unsent", "silence", "elsewhere", "sealed", "being", "dream", "saver", "day")}  # pattern: its module
 WALL, RING, FLOOR, DESK = "wall", "ring", "floor", "desk"  # where a light shines: from the desk at the wall behind it, from a monitor at that wall, at the floor, or it lies on the desk
 AWAY, NEAR = "away", 300.  # a strip somewhere else in the room: so many mm beyond the desk
 
@@ -98,6 +98,7 @@ class Base:
     locks = False  # whether it answers when the screen is locked: only then anybody looks for that
     wants, awake = False, False  # whether it needs a picture of the screen, and the lights although nobody is there
     real = False  # whether these are the lights of the user, and not a small picture in the window: only then anything is remembered
+    session = None  # the day.Session of these lights, which goes on while another profile covers them
     def __init__(self, stage):
         self.arrange(stage)
 

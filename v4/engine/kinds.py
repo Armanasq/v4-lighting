@@ -101,7 +101,7 @@ KINDS = [
     ("Competitive", "A dim, slow light in soft colors of the screen, and the keys to move with. Nothing pulls your eyes away.", competitive),
     ("Sport", "Bright and even in the color of the pitch. Fast camera moves don't make it flicker.", sport),
     ("Office", "White light that stands still, cooler by day and warmer and dimmer in the evening.", office),
-    ("Ambient Focus", "Your working time is one day: the sun goes over the monitor, and when the stars are out, 50 minutes are over.", session),
+    ("Ambient Focus", "Your working time is one day: the sun goes over the monitor, and when the moon stands there, 50 minutes are over.", session),
     ("Coding at Night", "A little warm light behind the screen and on the keys. The rest is dark.", night),
     ("Reading", "Bright, warm white from all lights, to read on paper.", reading),
     ("Music and Picture", "The colors come from the screen, the movement from the bass of what plays.", music),

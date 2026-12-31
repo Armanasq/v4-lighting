@@ -15,6 +15,9 @@ Pass criteria, written before the first run:
   all     a strip that has its own profile since it was added: a press on each of the twelve shows that kind on it too, and the window says "Uses all your lights". So does one of the
           user's own made from it. Undo of the first press takes one step, and with the next other profile the strip has its own back, layer for layer
   app     "Show it with an app" opens the part Apps of the settings, and a rule made there brings Game while its program is in front
+  time    Ambient Focus with 41.2 minutes left says "Focus, 42 min left" on Profiles and on the page of a device, within the window and not cut off, at both sizes. "Pause" and "Start again" reach
+          the service; paused it says so and offers "Go on"; at the end "Your time is over". The slider makes it 25 minutes, which Undo takes back, and in the Studio the setting says "50 min" and
+          nothing of a speed. With Movie nothing of this is there
   quiet   Qt has nothing to say about any .qml file
 """
 import json
@@ -65,11 +68,14 @@ P = view.rootContext().contextProperty("P")
 data = lambda: bridge.store.data  # noqa: E731
 
 
+day = {}   # what the service says about the day that shows
+
+
 def spin(seconds=.4):
     end = time.monotonic() + seconds
     while time.monotonic() < end:
         live.publish({"stamp": time.monotonic(), "asleep": False, "ready": True, "follows": None, "status": "", "code": bridge.code, "folder": str(app.settings.FOLDER), "release": ipc.RELEASE,
-                      "devices": {}, "lights": {d.id: {"name": d.name, "state": "Lit", "kind": d.kind, "by": "chroma"} for d in shown}, "colors": {}})
+                      "devices": {}, "lights": {d.id: {"name": d.name, "state": "Lit", "kind": d.kind, "by": "chroma"} for d in shown}, "colors": {}, **day})
         rooms.publish({"devices": [asdict(d) for d in shown]})
         bridge.tick()
         qt.processEvents()
@@ -243,8 +249,69 @@ def window():
     spin(.3)
     there, else_ = (looks.shown(data(), ["1532:0287"], app)["1532:0287"][0]["name"] for app in ("SomeGame", "editor"))
     check("app", went and at == "settings" and section == "apps" and (there, else_) == ("Game", "Ice Blue"), f"{at}: {section}; with the game in front {there}, else {else_}")
+    time_left()
     view.setSource(QtCore.QUrl())
     check("quiet", not problems, "; ".join(problems[:4]))
+
+
+def words(starts):
+    """The texts that begin so, that are seen whole and lie in the window."""
+    found, waiting = [], [view.rootObject()]
+    while waiting:
+        item = waiting.pop()
+        waiting += item.childItems()
+        text = item.property("text")
+        if item.isVisible() and isinstance(text, str) and text.startswith(starts) and not item.property("truncated"):
+            at = item.mapRectToScene(QtCore.QRectF(0, 0, item.width(), item.height()))
+            found += [text] * QtCore.QRectF(0, 0, view.width(), view.height()).contains(at)
+    return found
+
+
+def time_left():
+    seen, asked = {}, []
+    P.take("Ambient Focus")
+    day["day"] = {"left": 41.2 * 60, "minutes": 50, "paused": False}
+    for size in ((1440, 900), (820, 520)):
+        view.resize(*size)
+        place("profiles")
+        seen[f"profiles {size[0]}"] = words("Focus, 42 min left")
+        shot(f"focus-{size[0]}")
+        bridge.open(scene.BLACKWIDOW_V4.id)
+        spin(.6)
+        seen[f"device {size[0]}"] = words("Focus, 42 min left")
+        shot(f"focus-device-{size[0]}")
+        bridge.open("")
+    view.resize(1440, 900)
+    place("profiles")
+    for name in ("Pause", "Start again"):
+        press(name)
+        asked.append(json.loads(ipc.collect("wonder") or "{}"))
+    day["day"]["paused"] = True
+    spin(.2)
+    seen["paused"] = words("Focus is paused, 42 min left")
+    press("Go on")
+    asked.append(json.loads(ipc.collect("wonder") or "{}"))
+    day["day"] = {"left": 0., "minutes": 50, "paused": False}
+    spin(.2)
+    seen["over"] = words("Your time is over")
+    shot("focus-over")
+    left = view.rootContext().contextProperty("U")
+    minutes = lambda: next(layer for layer in current()["layers"] if layer["pattern"] == "day").get("minutes", 50)  # noqa: E731
+    left.setMinutes(25, "")
+    set_ = [minutes()]
+    bridge.undo()
+    set_.append(minutes())
+    bridge.layer = next(layer for layer in current()["layers"] if layer["pattern"] == "day")["id"]
+    place("studio")
+    seen["studio"] = words("50 min")
+    speed = words("Speed")
+    shot("focus-studio")
+    place("profiles")
+    P.take("Movie")
+    spin(.2)
+    gone = not words("Your time is over") and not words("Start again")
+    check("time", all(seen.values()) and asked == [{"do": what, "pattern": "day"} for what in ("pause", "again", "go on")] and set_ == [25, 50] and not speed and gone,
+          f"not seen: {[name for name, found in seen.items() if not found]}, asked {[one.get('do') for one in asked]}, minutes {set_}, speed {speed}, gone {gone}")
 
 
 try:

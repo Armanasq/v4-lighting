@@ -804,46 +804,6 @@ static struct rgb picture(const struct frame *f, const struct spot *k)
     return (struct rgb){through_light(b.r, c[0], c[3]), through_light(b.g, c[1], c[3]), through_light(b.b, c[2], c[3])};
 }
 
-/* One day in f->seconds, and then the night stays. The sun rises at the left end of the desk, goes over the monitor in an arc and sets at the right end. What is above
- * the back edge of the desk is sky, all else is the sea before it: it mirrors the sky, and below a low sun a path of glitter. Low sun is red as its light goes a long way
- * through the air, the sky away from it is violet, and the last of it is green, as seen over a real sea. The colors are chosen by eye. All in mm. */
-static struct rgb one_day(const struct frame *f, const struct spot *k)
-{
-    enum { DAWN = 2, SET = 91 };  /* percent of the day: when the sun comes up, and when it is gone */
-    const struct v4e *e = f->e;
-    const double x = k->at.x * KEY, back = e->desk[1], up = k->at.z * KEY, wide = e->desk[2] - e->desk[0];
-    const double top = fmax(300, back - e->room.top * KEY), sky = up > 60 || (up > -20 && k->at.y * KEY < back + 80);  /* the rear edge is where both meet */
-    const double now = 100 * clamp(f->t, 0, 1), way = (now - DAWN) / (SET - DAWN), high = sin(PI * clamp(way, -.5, 1.5)), east = e->desk[0] + wide * way, middle = e->desk[0] + wide / 2;
-    const double day = smooth(high / .5), light = high > 0 ? .5 + .5 * smooth(high / .4) : .5 * exp(high * 9), late = way > .5 ? 1 : .8;
-    const double side = exp(-fabs(x - east) / (.42 * wide)), e_ = sky ? clamp(up / top, 0, 1) : clamp((k->at.y * KEY - back) / (e->desk[3] - back), 0, 1);
-
-    const struct rgb low = blend(unpack(0xFF3C0A), unpack(0xC81E50), clamp(-high * 4, 0, 1)), far_ = blend(unpack(0x5A1EA0), unpack(0x1E1478), clamp(-high * 3, 0, 1));
-    const struct rgb dusk = dim(blend(low, far_, smooth(1.5 * e_ + .75 * (1 - side))), (.3 + .7 * side) * (1 - .35 * e_) * late);
-    const struct rgb noon = dim(blend(unpack(0xFFD2A0), unpack(0xD2DCFF), e_), .42);
-    struct rgb c = dim(blend(dusk, noon, day), light * (sky ? 1 : up < -20 ? .8 : .55));
-
-    if (high > -.02) {
-        const double size = .085 * wide, d = hypot(x - east, sky ? up - top * 1.05 * high : 0), red = smooth(high / .4), there = smooth((high + .02) / .27);
-        const struct rgb sun = blend(unpack(0xFF5A0A), unpack(0xFFE1B4), red);
-        double glow = bump(d, size) + .3 * exp(-d / (2.2 * size)), disc = bump(d, 1.6 * size);
-        if (!sky)  /* the path on the water comes from below the sun to the viewer, who sits in the middle, gets wider on its way, and breaks up into moving sparks where the keys are */
-            glow = up > -20 ? (1 - red) * bump(x - middle - (east - middle) * (1 - e_), size * (.5 + .9 * e_)) * (.35 + .65 * smooth(1.6 * noise(k->x * .9, k->y * 1.4, f->clock * .04, 7) - .3)) : .4 * bump(x - east, size), disc = glow;
-        glow = clamp(glow * there * (sky ? .9 : 1), 0, 1);
-        c = (struct rgb){c.r + sun.r * glow - c.r * sun.r * glow, c.g + sun.g * glow - c.g * sun.g * glow, c.b + sun.b * glow - c.b * sun.b * glow};
-        const double green = way > .5 ? .62 * bump(high - .11, .06) * smooth((high + .02) / .1) * disc : 0;  /* for two minutes of an hour */
-        c = (struct rgb){c.r + (.08 - c.r) * green, c.g + (1 - c.g) * green, c.b + (.3 - c.b) * green};
-    }
-    /* The night: a last blue on the wall, and one star after the other on the sea */
-    const double night = smooth((now - SET) / (100 - SET)), keep = sky || up < -20 ? 0 : .18 * (1 - night);  /* keys can be read all day */
-    c = (struct rgb){fmax(c.r, .035 * night + keep), fmax(c.g, .045 * night + .7 * keep), fmax(c.b, (sky ? .2 : .1) * night + .6 * keep)};
-    const double star = chance(k->id, 8, 0);
-    if (!sky && up > -20 && star < .2) {
-        const double lit = smooth((now - SET - 5 - 15 * star) / 2) * (.35 + .65 * chance(k->id, 9, 0));
-        c = blend(c, unpack(star < .06 ? 0xFFD2A0 : 0xDCE6FF), lit);
-    }
-    return c;
-}
-
 /* ---- patterns: typing ---- */
 
 #define EACH_TOUCH(f, p) for (const struct visible *p = (f)->touch; p < (f)->touch + (f)->touches; p++)
@@ -2167,8 +2127,8 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
       COLORS(0xD21EFF), {R(BALANCE, .5, 1.6, 1), SECONDS(1, 4, 1.3)}}, picture, ENDLESS},
     {{"screen", "Screen", "Your screen goes on over the lights: each shows what is on the edge next to it.", V4E_TO_SCREEN, V4E_UNUSED, COLORS(0xFFFFFF),
       {R(SHOWS, 0, 4, 0), R(DEPTH, .02, 1, .05), PART(SMOOTH, .3), R(VIVID, 0, 2, 1), PART(GLOW, 0), R(EASE, 0, 5, 0)}}, picture, ENDLESS},
-    {{"day", "One Day", "The sun rises at the left end of the desk, passes over the monitor and sets at the right. Then the stars come out.", 0, V4E_UNUSED, COLORS(0xFFFFFF),
-      {SECONDS(60, 14400, 3000)}}, one_day, ENDLESS},
+    {{"day", "One Day", "The sun rises at the left end of the desk, passes over the monitor and sets at the right. Then the moon and the stars come out.", 0, V4E_UNUSED, COLORS(0xFFFFFF),
+      {R(MINUTES, 5, 240, 50)}}, picture, ENDLESS},  /* worked out in Python too */
 
     {{"line", "Moving Line", "A flat line moves through the room. All that it touches lights up at the same moment.", 0, V4E_ANY,
       COLORS(0x00D2FF, 0xFF3C96), {R(HEADING, 0, 3, 0), DIRECTION(0), R(TILT, -90, 90, 45), R(TRAVEL, 0, 3, 0), R(SPEED, 50, 3000, 500), SCALE(30, 800, 150),
