@@ -374,7 +374,7 @@ class Service:
             self.arrange(devices)
 
     def renewal(self):
-        """Whether what gives access to the lights has a newer version. Found out on a thread, as it takes longer than a picture may."""
+        """Whether what gives access to the lights has a newer version, None while that is not known. Found out on a thread, as it takes longer than a picture may."""
         if time.monotonic() < self.ruled + 1:  # it reads eight files
             return self.old_rules
         self.ruled, stamp = time.monotonic(), setup.installed()
@@ -383,7 +383,7 @@ class Service:
                 old = bool(setup.outdated())
                 if self.rules == stamp:  # else it was changed meanwhile, and another one asks
                     self.old_rules = old
-            self.rules, self.old_rules = stamp, False
+            self.rules, self.old_rules = stamp, None
             threading.Thread(target=ask, daemon=True).start()
         return self.old_rules
 
@@ -584,7 +584,7 @@ class Service:
         if not fix and steelseries_gg.stopped():
             fix, status = "gg", "SteelSeries GG is closed, so the laptop's lights are not drawn"
         old, slow = self.renewal(), bluetooth.hurry()
-        if (old or slow) and self.ready and not fix:  # last, as all works without it
+        if old is not None and (old or slow) and self.ready and not fix:  # last, as all works without it. Both are offered at once, not one after the other
             fix = "renew-link" if old and slow else "renew" if old else "link"
             status = "Your lights work, and " + " and ".join([
                 *["there is a newer version of the rule that gives access to the lights"] * old, *["moving patterns could run smoother on your Bluetooth lights"] * slow])
