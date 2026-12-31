@@ -465,7 +465,8 @@ class User:
             fresh = self.shows()
             others = [bridge.name(id) for id in saw if id != place[1] and id in fresh and fresh[id] != saw[id] and bridge.name(id) not in sharing and id in bridge._lit()]
             self.checked["apart"] += 1
-            if others:
+            told = [int(n) for text in claims for n in re.findall(r"(\d+) other devices", text)]  # more than two are counted
+            if others and len(others) > max(told, default=0):
                 raise Breach("apart", f"{claims}, and {name} changed {others}")
         # the keyboard
         if len(self.popups()) > over:
@@ -665,7 +666,7 @@ class User:
             w.view.rootObject().forceActiveFocus()
             w.spin(.12)
             without = self.picture()
-            x, y, right, bottom = max(0, rect.x() - 5), max(0, rect.y() - 5), rect.right() + 6, rect.bottom() + 6
+            x, y, right, bottom = max(0, rect.x() - 12), max(0, rect.y() - 12), rect.right() + 13, rect.bottom() + 13  # the ring may be around all of its row
             if with_.shape == without.shape and (abs(with_[y:bottom, x:right].astype(int) - without[y:bottom, x:right]).max(2) > 40).sum() < 2 * min(24, rect.width()):
                 bad.append(("seen", f"{name!r} looks the same with the keyboard on it"))
             if held:
