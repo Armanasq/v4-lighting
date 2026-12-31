@@ -87,6 +87,8 @@ KNOWN = {
     # What a button does lay over the button above it, and only leaving the button took it away (WCAG 1.4.13)
     "a tip over something else": {"strips": 0, "actions": [["click", "All profiles, and ready-made ones"], ["keys", "Favorite", 0, []], ["wait", 1], ["says", "Favorites come first", True], ["key", "Escape"], ["wait", 0.5], ["says", "Favorites come first", False], ["says", "Showing now", True], ["held"],
                                                            ["key", "Escape"], ["wait", 0.5], ["says", "Showing now", False]]},
+    # The shaders of twelve small pictures were made within the click: 13 s without a graphics card
+    "the screen savers": {"strips": 0, "size": [1440, 900], "actions": [["click", "Screen saver"], ["wait", 20], ["shot", "savers"], ["says", "Moves through your keys", True]]},
     # No fault: it has its own light then, as after turning them off, and is sent nothing
     "a light that comes while the lights are off": {"strips": 0, "actions": [["plug", 1], ["wait", 3], ["click", "Turn the lights off"], ["wait", 2], ["plug", 1], ["wait", 6]]},
     # No fault, but only here it is certain that a sound was heard before it went
