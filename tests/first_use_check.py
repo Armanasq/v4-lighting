@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """What somebody meets who uses the app for the first time: a strip is added, a second one, a device goes away, no sound. The real window off screen and the
-real list of network lights in a folder of its own, with made-up devices. No service is started and no device is touched. About 40 seconds.
+real list of network lights in a folder of its own, with made-up devices. No service is started and no device is touched. About a minute.
 
     python3 tests/first_use_check.py [part ...]          V4_SHOTS=/some/folder also saves screenshots
 
@@ -16,7 +16,10 @@ again    a search found one light that is there and one that is not. "Added" is 
 popup    7 strips wait for an answer about their supply. At 1440 x 900 and at 820 x 520 the list behind the profile ends inside the window, and
          the last "Tell it" can be reached with Tab: then it is whole inside the window
 names    two keyboards of one model are "BlackWidow V4" and "BlackWidow V4 2", also on the page of each. A name that another device has gets " 2", with a message
-gone     a keyboard is pulled while its page is open: the window says "BlackWidow V4 2 is not connected any more", and no property of the window fails meanwhile
+gone     a keyboard, the second of its model and a mouse pad are pulled, each with its page open: within 4 s the window says "BlackWidow V4 2 is not connected any more", the page is closed, and
+         no property of the window fails meanwhile. The same if it was the only device (the service then sends the two usual ones, and the BlackWidow is one of them), and if the page
+         Gear is open. Two that go together are in one sentence, and one that comes back leaves it. Nothing is said if the system still lists the device (its page stays for 10 s, as it may only start again), while all
+         lights are switched off, and for a strip that the user removes
 dark     Bluetooth is off: at 1440 x 900 the bar has the words "Bluetooth is off", the whole text names both strips by their names in the app
 single   profiles made for one device are not among those that the list at the top offers, nor in Next and Previous (as many steps as there are others lead back to the
          first), nor in the menu of the tray. On the page Profiles they come last, with "Only for SP548E 2". With a star one is offered again
@@ -31,6 +34,11 @@ room     a second monitor: nothing of it is where the first is. Width 0 gives 6.
 walls    999999 and -999999 typed as each of the three numbers for the place of that monitor, 61 cm wide, in a room 4 m wide and 3.5 m deep: it stays in the room, and each time a message says
          from where to where it can be: 200 less half of 61, so 169.5 cm to the right. The field shows one of the two ends then. A number inside changes the place without a word
 amps     what is wrong with the amperes is said, and goes away once they are right
+wonders  each of the nine wonders, put on: the right column says in words what it waits for ("music" for the two that need it, "typing" for the small being, "until you begin"),
+         whole inside the window at 1440 x 900 and at 820 x 520 without scrolling. An ordinary profile says nothing of the kind. Every card on this shelf has its sentence
+begin    The Color Nobody Sent has "Begin the minute" there, and nothing else has it. A click opens its dark page, and closing that leaves the profile as it is
+days     The Desk Dreams has the switch "Remember my days" there, off at first and off after the profile was chosen. One click turns the one setting on, so that the switch on the page Settings is on too; undo turns both off.
+         The words at the switch say what is kept: colors, keys, music, 14 days, only on this computer
 tab      the buttons over the Gear page get the focus in the order in which they are read, from left to right. Every "With the others again" has the name of its device
 """
 import json
@@ -103,7 +111,7 @@ def strip(id):
 def spin(seconds=.3, until=None):
     end = time.monotonic() + seconds
     while time.monotonic() < end and not (until and until()):
-        lights = {d.id: {"name": d.name, "state": states.get(d.id, "Lit"), "kind": d.kind} for d in there}
+        lights = {d.id: {"name": d.name, "state": states.get(d.id, "Lit"), "kind": d.kind, "by": "network" if d.id.startswith("banlanx") else ""} for d in there}
         live.publish({"stamp": time.monotonic(), "asleep": False, "ready": True, "follows": None, "status": "", "code": bridge.code, "folder": str(app.settings.FOLDER), "release": ipc.RELEASE,
                       "devices": {}, "lights": lights, "colors": {}, **more})
         rooms.publish({"devices": [asdict(d) for d in there or (scene.BLACKWIDOW_V4, scene.GOLIATHUS)]})  # as the service does while nothing is connected
@@ -196,6 +204,9 @@ def clear(*devices):
     bridge.lamps.ask(do="lights")
     spin(5, lambda: not (bridge.lamps.known or bridge.lamps.questions or bridge.lamps.asking))
     settle()
+    bridge.lights.clear()  # those that were there before were not pulled
+    bridge.gone.clear()
+    bridge.say("")
 
 
 def mode(id):
@@ -354,19 +365,54 @@ def named():
 
 
 def gone():
-    clear(KEYBOARD, TWIN)
-    go("desk")
-    K.select([TWIN.id], "only")
+    pad, away, wrong = scene.GOLIATHUS, " is not connected any more", []
+
+    def pull(*devices, page="", seconds=4.):
+        """What the window says once these are gone, and on which page it is then."""
+        go("gear")
+        bridge.open(page)
+        spin(.5)
+        for device in devices:
+            there.remove(device)
+        spin(seconds, lambda: bridge.message)
+        spin(.3)
+        return bridge.message, bridge.device
+
+    def expect(what, came, wanted):
+        wrong.extend([] if came == wanted else [f"{what}: {came}"])
+    clear(KEYBOARD, TWIN, pad)
+    problems[:] = []
+    for device, name in ((TWIN, "BlackWidow V4 2"), (pad, "Goliathus Extended Chroma"), (KEYBOARD, "BlackWidow V4")):
+        expect(f"page of {name}", pull(device, page=device.id), (name + away, ""))
+        shot("gone-" + name[-1])
+        there.append(device)
+        spin()
+        expect(f"{name} is back", bridge.message, "")
+    expect("two on Gear", pull(TWIN, pad), ("BlackWidow V4 2 and Goliathus Extended Chroma are not connected any more", ""))
+    there.append(pad)
     spin()
-    bridge.open(TWIN.id)
-    spin()
-    said, problems[:] = [], []
-    bridge.said.connect(lambda: said.append(bridge.message))
-    there.remove(TWIN)
-    old, bridge.found = bridge.found, []
-    settle()
-    bridge.found = old
-    check("gone", "BlackWidow V4 2 is not connected any more" in said and not bridge.device and not problems, f"{said}, page {bridge.device!r}, {problems[:2]}")
+    expect("one is back", bridge.message, "BlackWidow V4 2" + away)
+    there.remove(pad)
+    clear(KEYBOARD)
+    expect("the only one", pull(KEYBOARD, page=KEYBOARD.id), ("BlackWidow V4" + away, ""))
+    clear(KEYBOARD, pad)
+    known, bridge.known = bridge.known, [catalog.describe(KEYBOARD.id, "1-1", "BlackWidow V4", kind="keyboard")]
+    expect("still listed", pull(KEYBOARD, page=KEYBOARD.id), ("", KEYBOARD.id))
+    bridge.known = known
+    clear(KEYBOARD, pad)
+    bridge.togglePower()
+    expect("all switched off", pull(KEYBOARD, pad, page=KEYBOARD.id), ("", KEYBOARD.id))
+    bridge.togglePower()
+    clear(KEYBOARD)
+    add(IDS[0])
+    A.remove(IDS[0])
+    spin(3, lambda: not A.net["busy"])
+    del there[1:]
+    module.AWAY = .2
+    spin(3)
+    module.AWAY = 10
+    wrong += [f"removed strip: {bridge.message}"] * ("connected" in bridge.message)
+    check("gone", not wrong and not problems, f"{wrong}, {problems[:2]}")
 
 
 def dark():
@@ -540,6 +586,89 @@ def amps():
     check("amps", wrong and not bridge.message, f"{wrong!r}, then {bridge.message!r}")
 
 
+WAITED = {"Sea on the Wall": "keys", "Sea by Moonlight": "keys", "Drums in the Wall": "music", "The Color Nobody Sent": "until you begin", "What the Music Leaves": "song", "Somewhere Else": "until you type",
+          "The Sealed Letter": "Type or move", "Someone Small": "Stop typing", "The Desk Dreams": "in the evening"}
+
+
+def shelf(name="Wonders"):
+    go("profiles")
+    page = next(item for item in items(view.contentItem()) if item.metaObject().className().startswith("ProfilesPage"))
+    page.setProperty("shelf", name)
+    spin(1)
+    return page
+
+
+def beside(words):
+    """The texts of the right column with these words that lie whole inside the window, as a screen reader gets them."""
+    edge = view.width() * .6  # of the window: at 820 x 520 the page is drawn smaller
+    return [text for text, rect, _ in controls() if words in text and rect.x() > edge and rect.y() > 60 and rect.bottom() < view.height()]
+
+
+def wonders():
+    clear(KEYBOARD)
+    page, wrong, wordless = shelf(), [], []
+    for one in (sample for sample in P.ready if sample["category"] == "Wonders"):
+        card = next((item for item in items(page) if item.property("name") == one["name"] and item.property("says") is not None), None)
+        if not card or card.property("says") != one["about"] or not one["about"]:
+            wordless.append(one["name"])
+        P.take(one["name"])
+        for wide, high in ((1440, 900), (820, 520)):
+            size(wide, high)
+            if len(said := [text for text in beside(WAITED[one["name"]]) if text != one["about"] and len(text) < 120]) != 1:
+                wrong.append((one["name"], wide, said))
+        shot("wonder-" + one["name"].split()[-1])
+        size(1440, 900)
+    bridge.show("Ice Blue")
+    spin()
+    plain = [text for words in WAITED.values() for text in beside(words)] + beside("Begin the minute") + beside("Remember my days")
+    check("wonders", len(WAITED) == 9 and not wrong and not wordless and not plain, f"not said: {wrong}; cards without a sentence: {wordless}; at Ice Blue: {plain}")
+
+
+def begin():
+    clear(KEYBOARD)
+    shelf()
+    have = []
+    for name in WAITED:
+        P.take(name)
+        spin()
+        have += [name] * len(beside("Begin the minute"))
+    P.take("The Color Nobody Sent")
+    size(820, 520)
+    dark = lambda: [window for window in qt.topLevelWindows() if window.title() == "The Color Nobody Sent" and window.isVisible()]  # noqa: E731
+    before = dark()
+    layers = json.dumps(looks.find(data(), bridge.current)["layers"])
+    if have:
+        click("Begin the minute")
+    opened = dark()
+    for window in opened:
+        QtTest.QTest.keyClick(window, QtCore.Qt.Key_Escape)
+    spin()
+    check("begin", have == ["The Color Nobody Sent"] and not before and len(opened) == 1 and not dark() and json.dumps(looks.find(data(), bridge.current)["layers"]) == layers,
+          f"the button is at {have}; pages open: {len(before)}, {len(opened)}, {len(dark())}")
+
+
+def days():
+    clear(KEYBOARD)
+    shelf()
+    kept = lambda: data()["app"].get("remember") is True  # noqa: E731
+    switch = lambda: next((face.state().checked for text, _, face in controls() if text == "Remember my days"), None)  # noqa: E731
+    P.take("The Desk Dreams")
+    size(820, 520)
+    seen = [(kept(), switch())]
+    words = " ".join(beside("14 days"))
+    if switch() is not None:
+        click("Remember my days")
+    seen.append((kept(), switch()))
+    size(1440, 900)
+    go("settings")
+    other = [item.property("checked") for item in items(view.contentItem()) if item.property("say") == "Let the lights remember your days"]
+    go("profiles")
+    bridge.undo()
+    spin()
+    seen.append((kept(), switch()))
+    check("days", seen == [(False, False), (True, True), (False, False)] and other == [True] and all(word in words for word in ("colors", "keys", "music", "only on this computer")), f"{seen}; in Settings {other}; {words!r}")
+
+
 def tab():
     clear(KEYBOARD)
     for id in IDS[:3]:
@@ -558,7 +687,7 @@ def tab():
 
 
 PARTS = {"first": first, "late": late, "only": only, "back": back, "again": again, "popup": popup, "names": named, "gone": gone, "dark": dark, "single": single, "silent": silent, "studio": studio,
-         "desk": on_desk, "room": in_room, "walls": walls, "amps": amps, "tab": tab}
+         "desk": on_desk, "room": in_room, "walls": walls, "amps": amps, "wonders": wonders, "begin": begin, "days": days, "tab": tab}
 try:
     view.show()
     view.requestActivate()

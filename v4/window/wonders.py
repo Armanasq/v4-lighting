@@ -1,4 +1,5 @@
-"""What the page of two effects shows and can do, under the name `Q`: the last songs of What the Music Leaves, and the letter of The Sealed Letter. See core/keepsakes.py."""
+"""What the page of two effects shows and can do, under the name `Q`: the last songs of What the Music Leaves, and the letter of The Sealed Letter. See core/keepsakes.py.
+And what each of the wonders waits for: some are dark or stand still until then, which looks broken to who has just chosen one."""
 import datetime
 import json
 
@@ -6,10 +7,27 @@ import numpy as np
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from ..core import ipc, keepsakes
-from ..engine import native, silence
+from ..engine import native, samples, silence
 
 WHERE = "at the beginning", "in the first half", "in the middle", "in the second half", "at the end"
 LONGEST = 60  # days until a letter opens
+WAITS = {"sea": "Press some keys, and each throws up a wave.",
+         "drummer": "Play some music. It is dark until then.",
+         "unsent": "It stands still until you begin.",
+         "silence": f"Play a song for at least {silence.ENOUGH:.0f} seconds, then press pause.",
+         "elsewhere": "It stands still until you type or use the mouse. Then it moves too slowly to see.",
+         "sealed": "Type or move the mouse, and watch where the blue light goes.",
+         "being": "Stop typing for a moment, and it comes out.",
+         "dream": "It dreams in the evening, when nobody has used the computer for 10 minutes. By day you see your screen."}
+
+
+def told(look):
+    """What it is and what it waits for, if this profile shows a wonder: {"pattern", "about", "waits"}, or {}. The upper one, if there are two."""
+    pattern = next((layer["pattern"] for layer in reversed(look["layers"]) if layer["pattern"] in WAITS and layer.get("on", True)), "")
+    if not pattern:
+        return {}
+    known = [sample for sample in samples.SAMPLES if sample["category"] == "Wonders" and pattern in (layer["pattern"] for layer in sample["look"].get("layers", (sample["look"],)))]
+    return {"pattern": pattern, "waits": WAITS[pattern], "about": max(known, key=lambda sample: sample["name"] == look["name"])["about"]}
 
 
 class Wonders(QObject):

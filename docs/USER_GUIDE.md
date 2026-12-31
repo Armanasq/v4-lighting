@@ -416,6 +416,8 @@ shows: see [Privacy](SAFETY.md#privacy).
 In these the whole place plays one piece: the wall behind the desk, the light around the monitor, the floor and the keys. They look best with a strip on the rear edge of the desk and one
 behind the monitor, in a dark room. They run with a keyboard alone too. First tell the app on the Desk page where your strips are.
 
+Some are dark or stand still at first, because they wait for something. When you choose one on the page **Profiles**, the right side says what: to play music, to stop typing for a moment, or to begin.
+
 **Sea on the Wall.** The sea rises behind the desk until your monitor stands in it. A great wave runs along the desk, the keys lie in the shallows, and the floor is the deep.
 
 - Each press throws up a wave at its key. It runs under the monitor and comes back from the end of the desk. Fast typing makes a storm, with breakers over the keys. When you stop, the sea calms down in two minutes and becomes a mirror.
@@ -430,7 +432,7 @@ from about the third bar on. It does not work for music that speeds up and slows
 Use loudspeakers; Bluetooth headphones are late themselves. *Background* is the color between the beats.
 The colors are, in this order, the kick, the snare, the hats and the bass.
 
-**The Color Nobody Sent.** A piece of one minute that your eyes play. Open its settings and press **Begin the minute**: a dark page opens on your largest screen. Look at the dot and at nothing
+**The Color Nobody Sent.** A piece of one minute that your eyes play. Press **Begin the minute**, on the page **Profiles** or in the settings of the effect: a dark page opens on your largest screen. Look at the dot and at nothing
 else. The page tells you afterwards what was really sent. The light changes slowly and does not flash, and Escape ends it at any time.
 
 - If you saw nothing, change *Brightness of the gray* a little. It works only if the gray is as bright as the violet, and that differs between strips.
@@ -473,7 +475,7 @@ colors of your day come back, backward, and run into the dark monitor; at the en
 - You can put the effect **Dream** above the effects of any profile of yours. By day it shows nothing.
 - When the sun rises is worked out from the time zone of your computer, so it can be some minutes wrong; on Windows an hour.
 
-At first the lights remember nothing for these two: the small being is new each time, and the dream is of a made-up day. **Settings**, **Apps**, *Let the lights remember your days* changes that. Then once a
+At first the lights remember nothing for these two: the small being is new each time, and the dream is of a made-up day. *Remember my days*, beside The Desk Dreams on the page **Profiles**, changes that. It is the same switch as **Settings**, **Apps**, *Let the lights remember your days*. Then once a
 minute 13 colors of your screen are kept, with how many keys you pressed and whether music played while an effect listens to it, for 14 days and less than 1 MB, and what the small being
 lived through. No text, no picture and no name is kept, and nothing leaves this computer. **Forget all of it** deletes everything.
 

@@ -38,7 +38,7 @@ v4/
                      strips.py: where the chosen strip runs, `Y` in QML. placing.py: the ready-made places as cards and fields, also for a strip that is not there yet:
                      PlaceCards.qml, PlaceForm.qml and StripFront.qml show them
                      inside.py: what a mouse keeps itself, `I` in QML
-                     wonders.py: the kept songs and the sealed letter, `Q` in QML
+                     wonders.py: the kept songs and the sealed letter, `Q` in QML; and what each wonder waits for, which Profiles says
                      keycaps.py: devices as pictures, from their list of lights. light.py: glow and previews. kinds.py: a small made-up desk for the list of ambient light
                      bodies.py: the outline, surface and shadow of each kind of device. models.py: the furniture of the room in detail
     qml/             what is seen, one file per part. T.qml: colors. textures and shaders draw the devices

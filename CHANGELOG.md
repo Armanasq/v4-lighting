@@ -21,6 +21,7 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
   sits down near your hands when it is quiet. **The Desk Dreams**: in the evening, when you have left, the lights dream of your day, backward, until the sun of tomorrow rises. A key wakes them.
   None of the eight was tried on real strips yet.
 - For the last two the lights can remember your days: 13 colors a minute, for 14 days, on this computer only. Off until you switch it on in **Settings → Apps**. One button deletes all of it.
+- When you choose a wonder on the page Profiles, the right side says what it is and what it waits for, such as music or a pause in your typing. **Begin the minute** and *Remember my days* are there too.
 - A strip can run on the upright edge of the desk top on some sides and below the desk on the others.
 - A strip can lie behind a monitor: its size, how far the strip is from its edge, where it starts and which way it runs, all as seen from the front. The app works out the
   length and the place of every light. Say how far the wall is and which color it has. Behind a monitor of your room, the strip moves with it.
@@ -185,6 +186,8 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 - Profiles: in a small window only two of the ready-made ones were whole. Now two rows always are.
 - Many small pictures of effects were black: they came one after the other, and effects that begin dark, or wait for a key, showed nothing. Now each begins where there is something to see, with
   made-up keys on the device that you look at, and all are a little brighter. Your lights themselves are as before.
+- When a keyboard, a mouse or another device is unplugged, the window says so within a few seconds, on whatever page you are, and closes the page of that device. Before, the page stayed open and dark
+  for ten seconds, for ever if it was your only device, and the Gear page said nothing.
 - Desk: the button that removes a corner of a strip did nothing.
 - Desk and Room: something could stay stuck to the mouse if you pressed the other button, opened another page with a key, or unplugged the device while you dragged it.
 - *Undo* no longer loses all its steps after the room got smaller, or the desk was turned in it, while something stood outside the new walls.

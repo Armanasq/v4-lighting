@@ -10,7 +10,7 @@ from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 from ..core import looks, pictures, settings, vendor_profiles
 from ..core.store import read_looks
 from ..engine import native, samples
-from . import keycaps, kinds
+from . import keycaps, kinds, wonders
 
 NEW = [{"pattern": "sync", "colors": [0xFFDF9E]}]
 
@@ -150,7 +150,7 @@ class Profiles(QObject):
         apps = [app for app, rule in self.data["rules"].items() if look["name"].casefold() in {str(name).casefold() for name in (rule.get("look"), *rule.get("devices", {}).values())}]
         whole = "Uses all your lights. One that you set on its own afterwards leaves it. " if look.get("whole_desk") else ""
         return {"name": look["name"], "changed": looks.changed(look), "favorite": look["favorite"], "tempo": round(look["tempo"] * 100), "first": group[0] == look["name"], "last": group[-1] == look["name"],
-                "single": len(self.data["looks"]) == 1, "layers": len(look["layers"]),
+                "single": len(self.data["looks"]) == 1, "layers": len(look["layers"]), "wonder": wonders.told(look),
                 "used": whole + (f"Shown by {', '.join(alone)} also on its own. " if alone else "") + (f"Used by {len(apps)} app rule{'s' * (len(apps) != 1)}." if apps else "")}
 
     @staticmethod

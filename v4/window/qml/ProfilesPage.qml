@@ -12,6 +12,7 @@ Item {
     readonly property var mine: P.mine     // held here: Qt reads a list of the app anew for every entry that is taken out of it
     readonly property var ready: P.ready
     readonly property bool ambient: shelf === "Ambient"
+    readonly property bool wordy: ambient || shelf === "Wonders"   // a sentence on each card, as the picture does not say what it does
     readonly property var kindsOf: P.ambient
     readonly property var groups: P.categories
     readonly property var shown: matching(ambient ? kindsOf : shelf === "mine" ? mine.filter(p => !filter || p.category === filter) : ready.filter(p => !shelf || p.category === shelf))
@@ -60,7 +61,7 @@ Item {
         readonly property int across: Math.max(2, Math.floor(width / 250))
         x: 24; y: ways.visible ? ways.y + ways.height + 14 : kinds.y + kinds.height + 14; width: side.x - 44; height: root.height - y - 20
         clip: true; boundsBehavior: Flickable.StopAtBounds; cellWidth: Math.floor(width / across); cellHeight: Math.min(cellWidth * .53, (height - topMargin) / 2 - below) + below   // two whole rows, however many lines the kinds take
-        readonly property int below: root.ambient ? 80 : 34   // for the words
+        readonly property int below: root.wordy ? 80 : 34   // for the words
         model: root.shown.length; cacheBuffer: 0; topMargin: 4
         // Each picture of an ambient light takes a tenth of a second to make: one after the other, so that the window answers in between
         property int drawn: 0
@@ -80,7 +81,7 @@ Item {
             Tile {
                 id: tile
                 x: 4; y: 2; width: parent.width - 14; height: parent.height - 12; number: P.number; whole: root.lit.length > 1 ? setup : null; quiet: false
-                what: cell.profile.what || ""; picture: cell.profile.picture || ""; waits: cell.index >= grid.drawn; name: cell.profile.name; says: root.ambient ? cell.profile.about : ""; note: root.ambient ? cell.profile.about : cell.profile.note; about: root.ambient ? "" : cell.profile.about || ""; on: cell.profile.on
+                what: cell.profile.what || ""; picture: cell.profile.picture || ""; waits: cell.index >= grid.drawn; name: cell.profile.name; says: root.wordy ? cell.profile.about : ""; note: root.wordy ? cell.profile.about : cell.profile.note; about: root.wordy ? "" : cell.profile.about || ""; on: cell.profile.on
                 onPicked: root.shelf === "mine" || cell.profile.own ? D.show(cell.profile.name) : P.take(cell.profile.name)
                 stop: cell.index === grid.currentIndex
                 onActiveFocusChanged: if (activeFocus) { grid.currentIndex = cell.index; grid.positionViewAtIndex(cell.index, GridView.Contain) }
@@ -107,6 +108,7 @@ Item {
             Item { width: parent.width; height: Math.max(52, told.implicitHeight)   // as high for a short answer as for none, or the buttons would move away under the pointer
                 Txt { id: told; width: parent.width; wrapMode: Text.WordWrap; size: 13; color: D.message ? D.messageIsTrouble ? T.warn : T.text : T.muted
                     text: D.message || (root.one.layers === 1 ? "One effect. " : root.one.layers + " effects on top of each other. ") + root.one.used; Accessible.role: Accessible.StaticText; Accessible.name: text } }
+            WonderWaits { width: parent.width }
             Btn { width: parent.width; primary: true; sign: "layers"; size: 14; text: "Change its effects"; hint: "In the Studio, for all devices"; onClicked: window.go("studio") }
             Row { spacing: 8
                 Btn { sign: "star"; size: 14; text: "Favorite"; checked: root.one.favorite === true; hint: "Favorites come first in every list"; onClicked: P.star(!root.one.favorite) }
