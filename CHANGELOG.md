@@ -197,6 +197,8 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 
 ### Fixed
 
+- Light from the screen no longer goes out in dark scenes when *Brightness* is over 50 %: lights that were too dark for an LED were put out before they were made brighter. It also follows the picture closer,
+  above all at a Speed of 100 %: by our measurements on three films the lights are off by about half as much as before, without the delay of the strip itself.
 - Center Out lit only a few lights of a strip around a monitor or a desk. Now each light is as bright as its tone is loud.
 - Going quickly back and forth between the Room page and another one could close the app without a word, or leave a room in which nothing moved.
 - The question whether a supply really gives as many amperes as you entered has the answer "It is less" too, which leads to the field. After "Yes" the app no longer says that the supply can give that, only that you entered it.

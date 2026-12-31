@@ -681,9 +681,7 @@ class Watching:
             self.seen, self.wanted = seen, self.look(seen, stands(seen.monitors, int(self.shows)), now)
         if self.wanted is None:
             return None
-        light = self.calm.step(self.wanted, now)
-        if self.light > .5:  # only now, or the grain of a dark film would get brighter before it is smoothed
-            light = self.tinted(light)
+        light = self.calm.step(self.wanted, now)  # after the brightness: what goes out in the dark is what an LED can't show, and not a scene that would be made brighter
         return np.concatenate([pictures.encoded(light), np.ones((self.count, 1))], axis=1).astype(np.float32)
 
     def look(self, seen, placed, now):
@@ -695,13 +693,7 @@ class Watching:
             self.where, self.parts = (placed, inside), self.arrange(placed, {n: (one.shape[1], one.shape[0]) for n, one in shown.items()}, inside)
         light = np.zeros((self.count, 3), np.float32)
         for n, numbers, table in self.parts:
-            light[numbers] = table.of(shown[n])
-        return light if self.light > .5 else self.tinted(light)
-
-    def tinted(self, light):
-        light = light.copy()
-        for _, numbers, table in self.parts:
-            light[numbers] = ambient.tinted(light[numbers], self.vivid, table.back, self.glow, self.light)
+            light[numbers] = ambient.tinted(table.of(shown[n]), self.vivid, table.back, self.glow, self.light)
         return light
 
     def arrange(self, placed, grids, inside):

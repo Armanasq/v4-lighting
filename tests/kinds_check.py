@@ -54,8 +54,8 @@ Pass criteria:
   before  what showed before the first of these kinds is kept, over two kinds, a rename and a restart, is not tidied away, and is gone once another profile was chosen
   copied  a kind that was changed: the ready-made one is the same as before, and one can be reset
   dials   the sliders of ambient light (v4/core/dials.py). Movie with brightness, speed and the monitor at 1: a dark red picture, (60, 20, 20), is (.0452, .0070, .0070) of light, the
-          root of .0452 is .213, which 1 - (1 - .213)^2 makes .381, .145 of light, within .02, and .155 as much green as red, within .03. Gray of 51, 128 and 255 comes out as 92, 191
-          and 255, within 3: what is darker stays darker. At a Speed of .59 a cut has nine tenths of its way behind it after at most .1 s. A black picture stays black. A cut to
+          root of .0452 is .213, which 1 - (1 - .213)^2 makes .381, .145 of light, within .02, and .155 as much green as red, within .03. Gray of 16, 51, 128 and 255 comes out as 38, 92,
+          191 and 255, within 3: what is darker stays darker, and a dark scene stays lit (16 is .0052 of light, the root of it .072, which becomes .139, .0193 of light). At a Speed of .59 a cut has nine tenths of its way behind it after at most .1 s. A black picture stays black. A cut to
           black is over after two pictures at 60 a second. There are at most 3 flashes a second, grain makes no step over .02, and a page that stands still lets the service
           rest. At brightness 0 nothing is lit. Cinema at 1 gives all its white, and at .35 again what it gave before (89 / 255), within 1 of 255. A slider that is set to what it
           shows changes no kind's light by more than 1 of 255, and each shows what it was set to, within .01
@@ -63,7 +63,7 @@ What was wrong in these criteria, found at the first run: falls, sat and flash h
 Sport .17 s, Music and Picture .95), three whites had a "sat" from memory, and "steady" had Music and Picture among those that move, which rests in silence. "sound" was right and failed: that kind moved
 by .06 of lightness only, until its rings got a darker rest and a brighter middle.
 Changed on 31 December 2026, after its user found the light late and not true to the picture: until then `ease` counted in full (Movie .41 s, Sport .28 s, a flash 6.5 % with Movie), and "dials" asked that
-at full brightness a dark red of 60 gives all that a light can, by which 51 and 255 looked the same.
+at full brightness a dark red of 60 gives all that a light can, by which 51 and 255 looked the same. Later that day 16 came to the grays: it was put out as too dark for an LED before it was made brighter, and with it half of a dark film.
 """
 import copy
 import importlib.util
@@ -112,7 +112,7 @@ def page(t):
 # {name: (seconds, pictures in a second, what is on the screen, whether music plays)}
 SCENES = {
     "white": (5, FPS, lambda t: picture((255, 255, 255)), False), "cut": (8, 60, lambda t: picture((255, 255, 255) if t < 4 else (0, 0, 0)), False),
-    "red": (5, FPS, lambda t: picture((200, 80, 80)), False), "dark red": (5, FPS, lambda t: picture((60, 20, 20)), False), "51": (2, FPS, lambda t: picture((51,) * 3), False), "128": (2, FPS, lambda t: picture((128,) * 3), False), "fade": (8, FPS, lambda t: picture([255 * max(0, 1 - t / 6)] * 3), False),
+    "red": (5, FPS, lambda t: picture((200, 80, 80)), False), "dark red": (5, FPS, lambda t: picture((60, 20, 20)), False), "16": (2, FPS, lambda t: picture((16,) * 3), False), "51": (2, FPS, lambda t: picture((51,) * 3), False), "128": (2, FPS, lambda t: picture((128,) * 3), False), "fade": (8, FPS, lambda t: picture([255 * max(0, 1 - t / 6)] * 3), False),
     "grain": (6, 60, grain, False), "page": (8, FPS, page, False), "flash": (5, 60, lambda t: picture((255, 255, 255) if 4 <= t < 4.099 else (0, 0, 0)), False),
     "pan": (6, FPS, lambda t: np.where((((X + t) * 597 / 75).astype(int) % 2)[..., None], (230, 200, 40), (20, 60, 200)), False),
     "sound": (8, FPS, lambda t: picture((0, 0, 0)), True), "strobe": (6, 60, lambda t: picture((255, 255, 255) if int(t * 10) % 2 else (0, 0, 0)), True)}
@@ -308,7 +308,7 @@ def sliders(pool):
     full = {"light": 1., "speed": 1., "behind": 1.}
     layers = {"full": set_(kind["Movie"], **full), "off": set_(kind["Movie"], light=0.), "white": set_(kind["Cinema"], light=1.), "back": set_(lambda: set_(kind["Cinema"], light=1.), light=.35),
               "medium": set_(kind["Movie"], speed=.59)}
-    jobs = [("full", name) for name in ("dark red", "sound", "cut", "strobe", "grain", "page", "flash")] + [("off", "white"), ("white", "white"), ("back", "white"), ("full", "51"), ("full", "128"), ("full", "white"), ("medium", "cut")]
+    jobs = [("full", name) for name in ("dark red", "sound", "cut", "strobe", "grain", "page", "flash")] + [("off", "white"), ("white", "white"), ("back", "white"), ("full", "16"), ("full", "51"), ("full", "128"), ("full", "white"), ("medium", "cut")]
     film = dict(zip(jobs, pool.map(play, [(layers[name], scene_, 12.) for name, scene_ in jobs])))
     behind = {job: linear(one[:, PLACES["behind"]]) for job, one in film.items()}
     red, cut, page_ = behind["full", "dark red"][-1].mean(axis=0), behind["full", "cut"].max(axis=(1, 2)), film["full", "page"]
@@ -316,8 +316,8 @@ def sliders(pool):
     quick = max(flashes(film["full", name]) for name in ("strobe", "flash"))
     odd = [f"dark red {red.round(3)}"] * (abs(red[0] - .145) > .02 or abs(red[1] / red[0] - .155) > .03) + ["black is not black"] * bool(film["full", "sound"][-1].any())
     odd += [f"cut {cut[240:244].round(3)}"] * (cut[242] > .1) + [f"{quick} flashes"] * (quick > 3) + [f"grain {grains:.3f}"] * (grains > .02)
-    grays = [int(film["full", name][-1][PLACES["behind"]].max()) for name in ("51", "128", "white")]
-    odd += [f"grays {grays}"] * (max(abs(a - b) for a, b in zip(grays, (92, 191, 255))) > 3)
+    grays = [int(film["full", name][-1][PLACES["behind"]].max()) for name in ("16", "51", "128", "white")]
+    odd += [f"grays {grays}"] * (max(abs(a - b) for a, b in zip(grays, (38, 92, 191, 255))) > 3)
     way = film["medium", "cut"][:, PLACES["behind"]].max(axis=2).mean(axis=1)
     late = int(np.flatnonzero(way[240:] <= .1 * way[239])[0]) / 60
     odd += [f"a cut at Speed .59 takes {late:.2f} s"] * (late > .1)
@@ -358,7 +358,7 @@ def side_by_side(folder):
 
 def films(layers, pool):
     """{name: {scene: what the lights got}} of these {name: layers}."""
-    jobs = [(name, scene_) for name in layers for scene_ in SCENES if scene_ not in ("dark red", "51", "128")]
+    jobs = [(name, scene_) for name in layers for scene_ in SCENES if scene_ not in ("dark red", "16", "51", "128")]
     found = {name: {} for name in layers}
     for (name, scene_), film in zip(jobs, pool.map(play, [(layers[name], scene_, 12.) for name, scene_ in jobs], chunksize=2)):
         found[name][scene_] = film

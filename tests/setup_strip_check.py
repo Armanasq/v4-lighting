@@ -1067,7 +1067,7 @@ def far(id, desk_id):
         engine = native.Engine([device], {desk_id: desk.places(data()["desk"], [device])[desk_id][1]}, room=room.lifted(data(), [device]))
         placed = ambient.placed(data(), (Monitor(),), 0)
         found = {}
-        for _, numbers, one in native.Watching(engine, (0, .1, .3, 1., 0., 0.)).arrange(placed, {0: (160, 90)}, {0: (0., 0., 1., 1.)}):
+        for _, numbers, one in native.Watching(engine, (0, .1, .3, 1., 0., 0., .5)).arrange(placed, {0: (160, 90)}, {0: (0., 0., 1., 1.)}):
             for k, number in enumerate(numbers):
                 weight = np.zeros(160 * 90)
                 weight[one.cell[one.first[k]:one.first[k + 1]]] = one.weight[one.first[k]:one.first[k + 1]]

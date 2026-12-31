@@ -29,11 +29,11 @@ LEAST = .2                  # of its strongest color part that a wall is taken t
 BLACK, BARS = .002, (.03, .4)  # light of a cell that counts as black, and the least and most of the height or width that is a bar
 SETTLES, SLIP = 1., .2      # seconds that new bars must stay the same, and how long they may look different meanwhile
 DARK = .01, .02             # red, green and blue of a light together, at most 3: goes out below the first, and on above the second. In less than that an LED has
-                            # one or two steps of each color, and gray turns blue or green
+                            # one or two steps of each color, and gray turns blue or green. Of the light that leaves: of the light of the screen it put half of a dark film out
 STILL, THERE = .01, .002    # in the square root of light: less than that is no change, and so near to it a change has arrived. 1 / 255 on a screen is .003 to .013
 SLOWEST = 1.2                # seconds of `ease` that count in full; less counts by its square, see Calm
-NOISE = .03                  # what is this far off its aim, in the same measure, is followed twice as fast as noise is, and three times as far ten times as fast
-LEVEL = .3                   # how calm the light is at least that is made brighter than the picture: noise would get up to twice as large. See Calm
+NOISE = .015                 # what is this far off its aim, in the same measure, is followed twice as fast as noise is, and three times as far ten times as fast
+LEVEL = .1                   # how calm the light is at least that is made brighter than the picture: that makes noise up to twice as large. See Calm
 GLOW = .06                  # the most light of a light that glows where the screen is black
 
 

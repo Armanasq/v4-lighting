@@ -69,11 +69,24 @@ So its delay costs more than its runs. A controller that takes every LED 60 time
 ## Over time
 
 - A cut has 90 % of its way behind it after two pictures at 60 a second, also at the calmest setting. Nothing goes past its aim. Film grain moves an LED by one step at most, .3 times a second.
-- A light goes out as a whole color and comes back at twice that light, so gray never turns blue or green in the dark. What is darker than about 20 of 255 on the screen may therefore show as black.
-- With *Brightness* over .5 (`ambient.lifted`) the light is smoothed first and made brighter after that, and is at least as calm as `ambient.LEVEL`. The root of the light r becomes 1 - (1 - r)²
-  at 1, so dark parts get up to four times as much light, and gray of 51, 128 and 255 comes out as 93, 189 and 255. Before 31 December 2026 all from 51 on came out as 248 to 255: bright, but no longer the picture.
+- A light goes out as a whole color and comes back at twice that light, so gray never turns blue or green in the dark. That counts for the light that leaves (`ambient.DARK`), so with *Brightness* at .5 what is
+  darker than about 20 of 255 on the screen may show as black, and with 1 only what is darker than about 6.
+- The light is made brighter first (`ambient.lifted`) and smoothed after that. With *Brightness* over .5 it is at least as calm as `ambient.LEVEL`, or film grain would show (steps of .030 without, .008 with it, where
+  .02 is the limit). The root of the light r becomes 1 - (1 - r)² at 1, so dark parts get up to four times as much light, and gray of 16, 51, 128 and 255 comes out as 38, 93, 189 and 255.
+- Until 31 December 2026 it was smoothed first, and what is too dark for an LED was put out before it was made brighter: 48 % of the light of *Elephants Dream* was black. How far the lights then are from what
+  they should show, only by going out, smoothing and 8 bits, OKLab, as a mean of 40 s each of three films that were not used for choosing the numbers (*Tears of Steel*, *Cosmos Laundromat*, *Caminandes*):
+
+| *Brightness* .9 | fast scenes | still scenes |
+| --- | --- | --- |
+| *Speed* 59 %, before and now | .043, .023 | .010, .005 |
+| *Speed* 100 %, before and now | .034, .009 | .010, .004 |
+
+- A small network that guesses the picture beyond the edge at the moment when the light appears was trained on five films and tried on two others, with a limit set before: .010 nearer in fast scenes. It got .0097
+  (*Tears of Steel*) and .006 (*Caminandes*), so it is not used. Following the motion at the edge alone gained .003. No delay at all would gain .002 to .027 there.
+- The whole way to a strip with an SP548E (60 ms, 13 runs), the same three films: fast scenes .075 before, .059 now and .055 at a *Speed* of 100 %; still ones .028, .025 and .024. A controller that takes every
+  LED, 20 ms late, would be .021 and .004 off. So what is left is the controller. Calculated, not filmed.
 - `ease` counts by its square below 1.2 s. With .202 in full, a Movie at a Speed of 59 %, a cut took 317 ms to nine tenths and 400 ms on an SP548E, and what moved was 151 and 220 ms behind.
-  Now that is 50, 100, 24 and 90 ms. Of these the SP548E alone takes 50 to 70. Calculated with the times measured on a real one, not filmed.
+  Now that is 67, 150, 24 and 90 ms. Of these the SP548E alone takes 50 to 70. Calculated with the times measured on a real one, not filmed.
 - Black bars count after 1 s. Another picture in between for .2 s changes nothing.
 - The flash limiter of the engine comes after all this and is as strict as for every other effect.
 - A light always gets the newest picture. One that takes 5 times too long is not later after 10 minutes than at the start.
