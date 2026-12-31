@@ -84,6 +84,9 @@ KNOWN = {
     "ambient light": {"strips": 0, "size": [1440, 900], "actions": [["click", "All profiles, and ready-made ones"], ["click", "Ambient"], ["wait", 2], ["shot", "ambient"]]},
     # A color that is chosen has a white ring, and had the same with the keyboard on it. A note in the top bar only had a line one pixel thicker
     "the keyboard on a chosen color": {"strips": 2, "added": 2, "actions": [["click", "Open Shelf"], ["click", "Magenta on the selected lights"], ["size", 1000, 1000], ["keys", "Magenta on the selected lights", 0, ["Space"]], ["held"], ["shot", "chosen"]]},
+    # What a button does lay over the button above it, and only leaving the button took it away (WCAG 1.4.13)
+    "a tip over something else": {"strips": 0, "actions": [["click", "All profiles, and ready-made ones"], ["keys", "Favorite", 0, []], ["wait", 1], ["says", "Favorites come first", True], ["key", "Escape"], ["wait", 0.5], ["says", "Favorites come first", False], ["says", "Showing now", True], ["held"],
+                                                           ["key", "Escape"], ["wait", 0.5], ["says", "Showing now", False]]},
     # No fault, but only here it is certain that a sound was heard before it went
     "the sound goes away": {"strips": 0, "actions": [["click", "Open BlackWidow V4"], ["click", "From sound"], ["click", "Flame Tube"], ["sound"], ["wait", 5], ["sound"], ["wait", 3], ["sound"], ["wait", 3], ["key", "Ctrl+Z"]]},
 }
@@ -204,10 +207,10 @@ class User:
         data["showing"].pop("at", None)
         return json.dumps(data, sort_keys=True, ensure_ascii=False)
 
-    def popups(self):
-        """What lies open over the page, without the tips."""
+    def popups(self, tips=False):
+        """What lies open over the page, without the tips, or only these."""
         over = [i for i in self.w.view.contentItem().childItems() if i.metaObject().className().startswith("QQuickOverlay")]
-        return [p for o in over for p in o.childItems() if p.isVisible() and p.parent() and p.parent().inherits("QQuickPopup") and not p.parent().inherits("QQuickToolTip")]
+        return [p for o in over for p in o.childItems() if p.isVisible() and p.parent() and p.parent().inherits("QQuickPopup") and p.parent().inherits("QQuickToolTip") == tips]
 
     def left(self, item, rect):
         """What can be seen of a rectangle: not what the lists around it cut off."""
@@ -656,6 +659,8 @@ class User:
                 bad.append(("whole", f"{text!r} is cut off"))
             if self.shut(item):
                 continue
+            if any(not p.isAncestorOf(item) and p.mapRectToScene(p.boundingRect()).toRect().intersects(rect) for p in self.popups(True)):  # a tip lies over it, and goes with Escape
+                continue
             ratio = self.contrast(seen, item, rect)
             if ratio and ratio < 4.4:  # what fades, moves or was not drawn yet is looked at again
                 w.spin(.6)
@@ -677,6 +682,8 @@ class User:
             w.view.rootObject().forceActiveFocus()
             w.spin(.12)
             without = self.picture()
+            if not face.object() or not face.object().isVisible():  # it went meanwhile
+                continue
             x, y, right, bottom = max(0, rect.x() - 12), max(0, rect.y() - 12), rect.right() + 13, rect.bottom() + 13  # the ring may be around all of its row
             if with_.shape == without.shape and (abs(with_[y:bottom, x:right].astype(int) - without[y:bottom, x:right]).max(2) > 40).sum() < 2 * min(24, rect.width()):
                 bad.append(("seen", f"{name!r} looks the same with the keyboard on it"))
