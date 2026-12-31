@@ -1931,6 +1931,11 @@ static const struct v4e_parameter PARAMETERS[V4E_PARAMETERS] = {
     [V4E_NIGHTS] = {"nights", "It dreams", "When it is dark outside|At any hour", V4E_CHOICE},
     [V4E_DAWN] = {"dawn", "Tomorrow's dawn", "At the end of the dream|Also when the sun rises", V4E_CHOICE},
     [V4E_LIGHT] = {"light", "Brightness", "", V4E_NUMBER},
+    [V4E_SIDES] = {"sides", "Left and right", "", V4E_NUMBER},  /* how far apart the sides of the sound are on the desk */
+    [V4E_HELD] = {"held", "Voices and tunes", "", V4E_NUMBER},
+    [V4E_STRUCK] = {"struck", "Drums", "", V4E_NUMBER},
+    [V4E_SCENE] = {"scene", "What it shows", "Spectrum|Level|Orbit|Four sides|Harmony", V4E_CHOICE},
+    [V4E_JOINS] = {"joins", "Plays on", "The monitor alone|The other strips too|The whole desk", V4E_CHOICE},
 };
 
 /* Order is the pattern's number while running. Save names, not numbers. */
@@ -2124,6 +2129,10 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
       COLORS(0x0032C8, 0x00C8D2, 0xE6FFFA, 0x14DCFF), {R(SKY, 0, 4, 3), R(SWELL, .2, 2, 1), R(STRENGTH, 0, 3, 1)}}, picture, ENDLESS},
     {{"drummer", "Drums in the Wall", "Each drum of the song has a place in the wall, comes out when it is struck and sinks back. The light knows the beat before it falls.", V4E_TO_SOUND, V4E_ANY,
       COLORS(0xFF2D00, 0x2896FF, 0xFFD28C, 0x5014FF), {SCALE(60, 220, 100), BACKGROUND(0)}}, picture, ENDLESS},
+    {{"spatial", "Spatial Music", "Each sound shines where you hear it, left or right, low notes in front and high ones up the wall. Drums run out from their side.", V4E_TO_SOUND, V4E_LOOP,
+      COLORS(0xFF3CA0, 0xFFA000, 0x00C8A0, 0x1464FF, 0xA01EFF), {PART(LIGHT, .5), PART(HELD, 1), PART(STRUCK, .8), PART(SIDES, 1), PART(SMOOTH, .3), R(SPEED, 500, 8000, 3500), SCALE(40, 250, 100)}}, picture, ENDLESS},
+    {{"halo", "Halo", "Music around the monitor, made for a strip behind it. From below it runs on over the other strips and the desk.", V4E_TO_SOUND, V4E_LOOP,
+      COLORS(0xFF3CA0, 0xFFA000, 0x00C8A0, 0x1464FF, 0xA01EFF), {R(SCENE, 0, 4, 0), R(JOINS, 0, 2, 2), PART(LIGHT, .5), PART(STRUCK, .8), PART(SIDES, 1), PART(SMOOTH, .3), R(SPEED, 300, 8000, 1800)}}, picture, ENDLESS},
     {{"unsent", "The Color Nobody Sent", "A piece of one minute that your eyes play themselves. Begin it with the button, and look at the dot.", 0, V4E_UNUSED,
       COLORS(0xD21EFF), {R(BALANCE, .5, 1.6, 1), SECONDS(1, 4, 1.3)}}, picture, ENDLESS},
     {{"screen", "Screen", "Your screen goes on over the lights: each shows what is on the edge next to it.", V4E_TO_SCREEN, V4E_UNUSED, COLORS(0xFFFFFF),

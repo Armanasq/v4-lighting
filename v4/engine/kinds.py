@@ -79,6 +79,10 @@ def music():
             layer("rings", [0x606060, 0xFFFFFF, 0xFFFFFF], background=0x606060, scale=1100, speed=1400, room=1, blend="multiply", label="The bass runs through it")]
 
 
+def spatial():
+    return [layer("spatial", label="The music in the room")]
+
+
 def party():
     return [layer("plasma", [0xFF0064, 0x7800FF, 0x0050FF, 0x00FFB4, 0xFFB400], seconds=6, scale=500, label="Colors"),
             layer("rings", [0x808080, 0xC0C0C0, 0xFFFFFF], background=0x808080, scale=900, speed=900, room=1, blend="multiply", label="The bass runs through it")]
@@ -105,6 +109,7 @@ KINDS = [
     ("Coding at Night", "A little warm light behind the screen and on the keys. The rest is dark.", night),
     ("Reading", "Bright, warm white from all lights, to read on paper.", reading),
     ("Music and Picture", "The colors come from the screen, the movement from the bass of what plays.", music),
+    ("Spatial Music", "Each sound shines where you hear it: left or right, bass in front, high notes up the wall. Drums run over the desk as waves.", spatial),
     ("Party", "Strong colors over all lights, and the bass runs through them.", party),
     ("Relax", "Colors of a sunset that pass by in a minute. It follows neither screen nor sound.", relax),
     ("Video Call", "Even white light from the lights in front of you, by way of the wall behind the screen. The others stay out of the picture.", call),

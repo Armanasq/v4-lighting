@@ -102,7 +102,7 @@ enum v4e_parameter_id {
     V4E_SHOWS, V4E_DEPTH, V4E_SMOOTH, V4E_VIVID, V4E_GLOW, V4E_EASE,
     V4E_HEADING, V4E_TILT, V4E_TRAVEL, V4E_COUNT, V4E_AXIS, V4E_MINUTES, V4E_PRESSES,
     V4E_SKY, V4E_BALANCE, V4E_KEEP, V4E_PLACE, V4E_CALLS,
-    V4E_NATURE, V4E_COMPANY, V4E_LASTS, V4E_AFTER, V4E_NIGHTS, V4E_DAWN, V4E_LIGHT, V4E_PARAMETERS
+    V4E_NATURE, V4E_COMPANY, V4E_LASTS, V4E_AFTER, V4E_NIGHTS, V4E_DAWN, V4E_LIGHT, V4E_SIDES, V4E_HELD, V4E_STRUCK, V4E_SCENE, V4E_JOINS, V4E_PARAMETERS
 };
 enum { V4E_VALUES = 96 };  /* room for parameters in the structures below. A new one changes no size, so engine/native.py has to know only this */
 _Static_assert((int)V4E_PARAMETERS <= (int)V4E_VALUES, "more room for parameters is needed, here and in engine/native.py");

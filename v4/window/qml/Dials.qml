@@ -21,9 +21,9 @@ Column {
         Txt { visible: dial.high !== ""; y: 48; height: 18; size: 12; color: T.muted; anchors.right: parent.right; text: dial.high }
     }
     Txt { text: "Ambient light"; size: 15; strong: true; height: 22 }
-    Dial { what: "light"; label: "Brightness"; value: root.now.light || 0; low: root.now.follows ? "Off" : ""; high: root.now.follows ? "Always full" : "" }
+    Dial { what: "light"; label: "Brightness"; value: root.now.light || 0; low: root.now.paced ? "Off" : ""; high: root.now.follows ? "Always full" : root.now.paced ? "Full" : "" }
     Txt { visible: root.now.follows === true; width: parent.width; wrapMode: Text.WordWrap; size: 13; color: T.muted; text: "At 50 % the lights are as bright as the picture. Above that dark scenes light up too."; Accessible.role: Accessible.StaticText; Accessible.name: text }
-    Dial { visible: root.now.follows === true; what: "speed"; label: "Speed"; value: root.now.speed || 0; low: "Slow and soft"; high: "At once" }
+    Dial { visible: root.now.paced === true; what: "speed"; label: "Speed"; value: root.now.speed || 0; low: "Slow and soft"; high: "At once" }
     Txt { visible: root.places.length > 1; text: "How much each place gets"; size: 14; strong: true; height: 26; verticalAlignment: Text.AlignBottom }
     Repeater { model: root.places.length > 1 ? root.places.length : 0
         Dial { required property int index; readonly property var one: root.places[index] || ({}); what: one.name || ""; label: one.label || ""; value: one.part || 0 } }

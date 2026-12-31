@@ -33,6 +33,22 @@ def _wonder(name, pattern, **values):
     return {**_sample("Wonders", name, pattern, **values), "whole_desk": True}
 
 
+# Music round a monitor, see halo.py: once for the strips, with a quiet light on all else, and once for the whole desk
+ROUND = [("Sound Halo", "The spectrum round your monitor: bass below, high notes above, each side on its own.", (0xFF3CA0, 0xFFA000, 0x00C8A0, 0x1464FF, 0xA01EFF)),
+         ("Climbing Light", "Light climbs up both sides of your monitor, each as high as its side of the sound is loud.", (0x00DC78, 0xB4E600, 0xFFB400, 0xFF6464, 0xFF50C8)),
+         ("Orbit", "Two lights go round your monitor, once in four beats, and one is below when a beat falls.", (0x1464FF, 0x00C8E6, 0xFFA000, 0xFF3CA0)),
+         ("Four Sides", "The kick lights the lower side, the snare the left and right ones, and hats spark along the top.", (0xFF3CA0, 0x28DCFF, 0x7850FF)),
+         ("Wheel of Harmony", "Each of the twelve notes has its place round your monitor, so every chord is a figure of its own.", (0xFF3CA0, 0xFFA000, 0x00C8A0, 0x1464FF, 0xA01EFF))]
+
+
+def _round(scene, joins):
+    name, about, colors = ROUND[scene]
+    halo = {"pattern": "halo", "scene": scene, "joins": joins, "colors": list(colors)}
+    if joins == 1:
+        return _told(f"{about} From there it runs on over the other strips.", {**_layered("Music behind the monitor", name, {"pattern": "sync", "colors": [0x0A0C14]}, halo), "whole_desk": True})
+    return _told(f"{about} From there it runs over all of your desk.", {**_layered("Music on the whole desk", f"{name}, Whole Desk", halo), "whole_desk": True})
+
+
 SAMPLES = [
     _told("The sea stands on your wall, with the monitor in it. A great wave runs along the desk and each press throws up another. Type fast and a storm comes. Lock the computer and it all runs off the desk and is gone.",
           _wonder("Sea on the Wall", "sea")),
@@ -191,6 +207,9 @@ SAMPLES = [
               "Press a key and it strikes there."},
     {**_sample("Nature", "Behind the Clouds", "storm", kind=5, every=5, colors=[0x1E1464, 0x8C78FF, 0xFFF0E6], decay=1),
      "about": "Lightning that stays inside the clouds and lights them up from within. The clouds are drawn, not computed; the strokes come as far apart as measured in real storms."},
+    *(_round(scene, joins) for joins in (1, 2) for scene in range(len(ROUND))),
+    _told("Each sound shines where you hear it, left or right, bass in front and high notes up the wall. Drums run over all devices as waves.",
+          {**_sample("Music on the whole desk", "Music in the Room", "spatial"), "whole_desk": True}),
     # Pictures of music, see native/music.h
     _sample("Music", "Flame Tube", "flames", spread=1, about="Each note makes its own row of humps in the flames, and the louder the song, the higher they burn. "
             "In silence they shrink to small blue ones."),

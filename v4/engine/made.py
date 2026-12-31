@@ -24,7 +24,7 @@ import numpy as np
 
 from ..core import pictures, scene
 
-SHOWS = {name: name for name in ("sea", "drummer", "unsent", "silence", "elsewhere", "sealed", "being", "dream", "saver", "day")}  # pattern: its module
+SHOWS = {name: name for name in ("sea", "drummer", "unsent", "silence", "elsewhere", "sealed", "being", "dream", "saver", "day", "spatial", "halo")}  # pattern: its module
 WALL, RING, FLOOR, DESK = "wall", "ring", "floor", "desk"  # where a light shines: from the desk at the wall behind it, from a monitor at that wall, at the floor, or it lies on the desk
 AWAY, NEAR = "away", 300.  # a strip somewhere else in the room: so many mm beyond the desk
 

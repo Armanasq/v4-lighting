@@ -20,6 +20,7 @@ what was wrong in that is said at the end:
   Coding at Night    nothing     working in the dark              .08    .08    never    .97   0     .75   0      little and warm, the keys can be read
   Reading            nothing     paper on the desk                1      1      never    .85   1     .35   1      much and warm, everywhere
   Music and Picture  both        music videos, concerts           .12    .01    -        .92   1     1     1      the screen's colors, moved by the bass
+  Spatial Music      sound       listening                        see spatial_check.py                            each sound where it is heard. Without music it stands still, dim
   Party              sound       parties                          moves  moves  never    -     1     1     1      strong colors that nothing on the screen changes
   Relax              nothing     doing nothing                    -      as it  never    -     .88   .44   .88    colors that wander in a minute
   Video Call         nothing     being seen                       1      1      never    -     0     .25   1      only from in front, neutral, the desk dark
@@ -85,8 +86,8 @@ N = None  # not measured
 TABLE = {  # white, black, falls, sat, desk, keys, room
     "Cinema": (.10, .10, N, 0, 0, 0, 0), "Movie": (.694, 0, .41, .861, .53, 0, .41), "Game": (1, 0, 0, .931, 1, .8, 1), "Competitive": (.262, 0, 1.49, .622, 0, N, 0),
     "Sport": (1, .036, .28, .832, .9, .4, .7), "Office": (.55, .55, N, .38, .6, .5, 1), "Ambient Focus": (N, N, N, N, N, N, N), "Coding at Night": (.08, .08, N, .975, 0, .75, 0), "Reading": (1, 1, N, .853, 1, .35, 1),
-    "Music and Picture": (.117, .010, N, .918, 1, 1, 1), "Party": (N, N, N, N, N, N, N), "Relax": (N, N, N, N, N, N, N), "Video Call": (1, 1, N, N, 0, .25, 1)}
-MOVING, HEARS = {"Party", "Relax", "Ambient Focus"}, {"Music and Picture", "Party"}
+    "Music and Picture": (.117, .010, N, .918, 1, 1, 1), "Spatial Music": (N, N, N, N, N, N, N), "Party": (N, N, N, N, N, N, N), "Relax": (N, N, N, N, N, N, N), "Video Call": (1, 1, N, N, 0, .25, 1)}
+MOVING, HEARS = {"Party", "Relax", "Ambient Focus"}, {"Music and Picture", "Spatial Music", "Party"}
 FPS, MONITOR = 30, screen.Monitor(0, 0, 1920, 1080, 597, 336)
 COLUMNS, ROWS = MONITOR.grid
 X, Y = np.meshgrid((np.arange(COLUMNS) + .5) / COLUMNS, (np.arange(ROWS) + .5) / ROWS)

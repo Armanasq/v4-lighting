@@ -9,6 +9,10 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 
 - Kinds of ambient light, in a list of their own on the page Profiles: Cinema, Movie, Game, Competitive, Sport, Office, Ambient Focus, Coding at Night, Reading, Music and Picture, Party, Relax and
   Video Call. Each has a picture and a sentence. One click puts it on, and another one brings back the profile from before. Make one your own to change it and give it a name.
+- **Spatial Music**, in the list Ambient: each sound shines where you hear it, left or right, with the bass in front and high notes up the wall. Drums run over all devices as waves, on the beat where it is
+  steady. It has sliders for brightness, speed, and how much of the light each place gets. Not tried on real strips yet.
+- **Music behind the monitor**, five ready-made profiles laid out around a strip behind a screen: Sound Halo, Climbing Light, Orbit, Four Sides and Wheel of Harmony. From the lower side of the monitor the
+  light runs on over the other strips. **Music on the whole desk** has the same five over the keyboard and all else too, and Music in the Room. Not tried on real strips yet.
 - Ambient light has its own sliders on the page Profiles: **Brightness**, up to lights that are always full, **Speed**, up to at once, and how much of the light each place gets.
 - Light from the screen follows changes of a middle size sooner: with Sport from .72 to .33 s, by our measurements without a strip.
 - The effect Screen has *Time for a sudden change*, so that a cut in a film does not flash.

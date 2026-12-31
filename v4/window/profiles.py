@@ -31,7 +31,8 @@ def plain(layers):
     return result
 
 
-ORDER = "Wonders", "Screen savers", looks.AMBIENT, "Screen", "Scenes", "Simulated", "Games", "Pointer", "Nature", "Strips", "Music", "Typing", "Gaming", "Vivid", "Calm", "Focus", "Seasonal", "Retro", "Classic"  # of the ready-made ones: what shows most comes first
+ROOMY = "Music behind the monitor", "Music on the whole desk"   # their pictures show a desk with a monitor and strips, as a keyboard shows little or nothing of them
+ORDER = "Wonders", "Screen savers", looks.AMBIENT, *ROOMY, "Screen", "Scenes", "Simulated", "Games", "Pointer", "Nature", "Strips", "Music", "Typing", "Gaming", "Vivid", "Calm", "Focus", "Seasonal", "Retro", "Classic"  # of the ready-made ones: what shows most comes first
 
 
 class Profiles(QObject):
@@ -65,7 +66,7 @@ class Profiles(QObject):
         for sample in sorted(samples.SAMPLES, key=lambda s: order.index(s["category"])):
             look = self._taken(sample, mine)
             found.append({"name": sample["name"], "what": f"sample/{sample['name']}", "category": sample["category"], "on": bool(look) and look["name"] == self.bridge.current,
-                          "note": sample["category"] + (", already one of yours" if look else "") + (", uses all your lights" if sample.get("whole_desk") else ""), "about": sample.get("about", "")})
+                          "note": sample["category"] + (", already one of yours" if look else "") + (", uses all your lights" if sample.get("whole_desk") else ""), "about": sample.get("about", ""), "picture": self._small(layers_of(sample)) if sample["category"] in ROOMY else ""})
         return found
 
     # Kinds of ambient light, see engine/kinds.py
@@ -81,7 +82,8 @@ class Profiles(QObject):
             found.append({"name": sample["name"], "picture": self._small(layers_of(sample)), "about": sample["about"], "own": False, "on": bool(look) and look["name"] == self.bridge.current})
         found += [{"name": look["name"], "picture": self._small(look["layers"]), "about": "Yours. Change it in the Studio, or give it another name at the right.", "own": True, "on": look["name"] == self.bridge.current}
                         for look, _ in mine if look["category"] == looks.AMBIENT and look["name"] not in known]
-        for name in self.small.keys() - {one["picture"] for one in found}:  # each has an engine of its own
+        ready = {self._small(layers_of(sample)) for sample in samples.SAMPLES if sample["category"] in ROOMY}
+        for name in self.small.keys() - {one["picture"] for one in found} - ready:  # each has an engine of its own
             del self.small[name], self.bridge.pictures.images[name]
         return found
 
@@ -199,11 +201,11 @@ class Profiles(QObject):
     def ambient_dials(self):
         """How bright and how quick the ambient light that shows is, in percent, and how much of it each place gets that has lights. {"shows": False} for other profiles."""
         look = looks.find(self.data, self.bridge.current)
-        if not look or look["category"] != "Ambient" and not any(layer["pattern"] == "screen" for layer in look["layers"]):
+        if not look or look["category"] != "Ambient" and not any(layer["pattern"] in dials.OWN for layer in look["layers"]):
             return {"shows": False}
         found, there = dials.dials(look["layers"]), self.bridge.regions_lights()
-        return {"shows": True, "light": round(found["light"] * 100), "follows": found["speed"] is not None, "speed": round((found["speed"] or 0) * 100),
-                "timed": any(layer["pattern"] not in ("screen", "sync", "map", "day") or len(layer.get("colors", ())) > 1 and "signal" not in layer for layer in look["layers"] if layer["pattern"] != "map"),
+        return {"shows": True, "light": round(found["light"] * 100), "follows": any(layer["pattern"] == "screen" for layer in look["layers"]), "paced": found["speed"] is not None, "speed": round((found["speed"] or 0) * 100),
+                "timed": any(layer["pattern"] not in ("screen", "sync", "map", "day", *dials.HEARS) or layer["pattern"] not in dials.HEARS and len(layer.get("colors", ())) > 1 and "signal" not in layer for layer in look["layers"] if layer["pattern"] != "map"),
                 "places": [{"name": place, "label": regions.PLACES[place], "part": round(part * 100)} for place, part in found["places"].items() if there.get(("place", place))]}
 
     @Slot(str, float, str)

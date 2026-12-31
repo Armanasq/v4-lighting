@@ -1,6 +1,6 @@
 # Kinds of ambient light
 
-Thirteen ready-made looks for what somebody does at the screen: `engine/kinds.py`. They are looks like any other, so the Studio, Undo, copies, files and rules for apps work with them, and
+Fourteen ready-made looks for what somebody does at the screen: `engine/kinds.py`. They are looks like any other, so the Studio, Undo, copies, files and rules for apps work with them, and
 the only new parts are those that the looks lacked: places (`core/regions.py`), a time for cuts (`ease` of the pattern `screen`), and the hour as a signal. What each has to do is a table in
 `tests/kinds_check.py`, worked out by hand and measured there.
 

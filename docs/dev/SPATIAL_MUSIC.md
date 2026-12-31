@@ -1,0 +1,48 @@
+# Spatial Music
+
+`engine/spatial.py`: one field of light in the room, which each light samples at its place. `tests/spatial_check.py` has the criteria.
+
+## Why it was made
+
+Measured first, with chord and drums .8 to the left and then to the right: how far the middle of the light moves on the desk. Of the 21 effects that heard music none moved by a quarter of the desk, though
+`native/music.c` knew the side. With Spatial Music it is over .5.
+
+## What was asked for, and where it is
+
+| | |
+| --- | --- |
+| loudness, bands, onsets, tempo, middle of the sound, notes, two lengths of pieces, gain by the loudest of late | were there: `native/music.c`. Bands and pieces: 24 and 110 ranges, 21 and 340 ms |
+| held and struck apart, looking only back | `RANK`, `KEEPS`. Drums change the held light by 17 to 21 %, also with kits that were not used to choose the numbers. A new note takes .18 s |
+| side of each range, side of each drum | from the levels of both sides |
+| what the sides have in common | one number for all ranges, without what comes from instruments that stand apart, see `_width()` |
+| whitening | each range counts half against its own loudest |
+| distances over the desk and up the wall | the way from the front over the top and up, unfolded, so a straight line there is the shortest way |
+| brightness and speed | `light`, `smooth`, and the sliders of `core/dials.py` |
+| soft patches, fronts, sway | Gauss kernels, distance over speed, two slow sines |
+| light on time | foreseen on a steady beat (`drummer.Pattern`); each light by how late it is |
+
+## Left out
+
+- **Constant-Q transform:** `music.c` finds the notes from overtones already.
+- **Separation by a neural network:** far over 2 % of the computer, or a graphics card, and some 100 ms late.
+- **Reaction and diffusion, wave equation, graphs:** `chemical` and `splash` have the first two on the desk. Here a front needs only a distance.
+- **Curl noise:** two sines cannot be told from it with so few lights.
+
+## Measured
+
+Without lights, on made sounds. Drums out of the blue: 10 to 14 ms from the first sample to a third of the light. On a steady beat, 120 a minute: 10 ms from the sound on the median, all of 22 within 35 ms. About .5 ms a picture for 211
+lights. The app's reading of the sound (20 ms asked for) and the light itself come on top: an SP548E takes 40 to 60 ms, so without a steady beat it misses the 50 ms from sound to light that were aimed for.
+
+## Behind a monitor: `engine/halo.py`
+
+The user said that the music effects are good on the desk and not behind the screen. Measured on the ring in a whole song: Bass Pulse is always dark there, Spectrum 57 % of the time and Sound on Water 88 %.
+Center Out, Bass Rings, Song Land and Spatial Music are nearly one color all round, spread / mean .20 to .41. The five scenes of Halo have .64 to 1.07 and are never dark. `tests/halo_check.py` has the criteria.
+
+A ring of 120 places is worked out whether there is a strip or not. All other lights show what the lower side in front of them showed a moment ago, by their distance: first the strips, then the desk.
+
+
+## Not known
+
+- Nobody has seen it on real strips, or with real records. All sounds were made up.
+- Strong strikes are at least .52 s apart, by the rule of at most three flashes a second. Over 115 beats a minute every second kick is a faint wave.
+- At more than the usual brightness the flash limiter may step in: then it is what keeps to three a second.

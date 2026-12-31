@@ -31,7 +31,7 @@ SECONDS = {
     "families_check.py": 588, "music_check.py": 263, "native/engine_check.py": 224, "native/room_light_check.py": 149, "hid_windows_check.py": 134, "looks_check.py": 111,
     "games_scene_check.py": 101, "music_scenes_check.py": 84, "games_check.py": 83, "scenes_check.py": 82, "timeline_check.py": 65, "pointer_check.py": 48,
     "following_check.py": 47, "signals_check.py": 37, "change_check.py": 32, "power_check.py": 25, "variety_check.py": 24, "player_check.py": 24, "settings_check.py": 21,
-    "calibration_check.py": 20, "calm_check.py": 50, "turning_check.py": 45, "laying_window_check.py": 60, "first_use_check.py": 90, "drummer_check.py": 160, "sea_check.py": 90, "unsent_check.py": 60, "echo_check.py": 150, "being_check.py": 120, "dream_check.py": 60, "saver_check.py": 420} if WINDOWS else {
+    "calibration_check.py": 20, "calm_check.py": 50, "turning_check.py": 45, "laying_window_check.py": 60, "first_use_check.py": 90, "spatial_check.py": 20, "halo_check.py": 20, "drummer_check.py": 160, "sea_check.py": 90, "unsent_check.py": 60, "echo_check.py": 150, "being_check.py": 120, "dream_check.py": 60, "saver_check.py": 420} if WINDOWS else {
     "window_check.py": 1283, "window_flows_check.py": 542, "random_use_check.py": 280, "families_check.py": 409, "native/engine_check.py": 390, "service_check.py": 309, "native/mouse_check.sh": 309, "random_edit_check.py": 150,
     "adding_check.py": 305, "storm_check.py": 288, "network_lamps_check.py": 287, "razer_check.py": 218, "start_check.py": 177, "games_scene_check.py": 167,
     "native/room_light_check.py": 161, "razer_settings_check.py": 156, "music_check.py": 155, "bus_check.py": 147, "mouse_check.py": 143, "tester_check.py": 140,

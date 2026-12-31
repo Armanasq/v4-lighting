@@ -12,7 +12,7 @@ Item {
     readonly property var mine: P.mine     // held here: Qt reads a list of the app anew for every entry that is taken out of it
     readonly property var ready: P.ready
     readonly property bool ambient: shelf === "Ambient"
-    readonly property bool wordy: ambient || shelf === "Wonders"   // a sentence on each card, as the picture does not say what it does
+    readonly property bool wordy: ambient || shelf === "Wonders" || shelf.startsWith("Music ")   // a sentence on each card, as the picture does not say what it does
     readonly property var kindsOf: P.ambient
     readonly property var groups: P.categories
     readonly property var shown: matching(ambient ? kindsOf : shelf === "mine" ? mine.filter(p => !filter || p.category === filter) : ready.filter(p => !shelf || p.category === shelf))
@@ -65,10 +65,12 @@ Item {
         model: root.shown.length; cacheBuffer: 0; topMargin: 4
         // Each picture of an ambient light takes a tenth of a second to make: one after the other, so that the window answers in between
         property int drawn: 0
-        Timer { running: root.ambient && grid.drawn < grid.count; repeat: true; interval: 1; onTriggered: grid.drawn++ }
+        Timer { running: root.shelf !== "mine" && grid.drawn < grid.count; repeat: true; interval: 1; onTriggered: grid.drawn++ }
         // One stop for Tab, and the arrows go from one to the next
         readonly property int lit: Math.max(0, root.shown.findIndex(p => p.on))
         onCountChanged: currentIndex = lit
+        onCellHeightChanged: Qt.callLater(find)
+        function find() { const at = currentIndex; currentIndex = -1; forceLayout(); currentIndex = at }   // the chosen card stays where the old height had it, as when the kinds take one more line, and the view looked past all of them
         onLitChanged: if (!activeFocus) currentIndex = lit
         onCurrentIndexChanged: if (activeFocus && currentItem) currentItem.tile.forceActiveFocus(Qt.TabFocusReason)
         C.ScrollBar.vertical: C.ScrollBar {}
