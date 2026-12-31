@@ -521,7 +521,7 @@ class Window:
     def place(self, name):
         """Lay the chosen strip at the place of this card, by keyboard."""
         for control in ("Choose another place", name):
-            self.reach(control)
+            self.focus(control)
             self.key("Space")
             self.spin(.3)
 
