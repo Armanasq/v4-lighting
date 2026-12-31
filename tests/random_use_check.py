@@ -646,7 +646,7 @@ class User:
                 bad.append(("contrast", f"{text[:60]!r} at {rect.getRect()}: {ratio:.2f}, needs {need}"))
         pick = [one for one in all_ if min(one[3].width(), one[3].height()) >= 12 and one[0] and one[4].object().activeFocusOnTab() and not LIGHT.search(one[0])]  # single lights are chosen in a list
         for name, role, rect, left, face in self.random.sample(pick, min(3, len(pick))) if not over else ():
-            held = w.view.activeFocusItem()
+            held, ring = w.view.activeFocusItem(), w.view.activeFocusItem() and w.view.activeFocusItem().property("visualFocus")
             w.view.rootObject().forceActiveFocus()  # one that was clicked has the keyboard already, without a sign of it
             if not face.object() or not face.object().isVisible():  # a name that is being typed: it is done then
                 continue
@@ -660,7 +660,7 @@ class User:
             if with_.shape == without.shape and (abs(with_[y:bottom, x:right].astype(int) - without[y:bottom, x:right]).max(2) > 40).sum() < 2 * min(24, rect.width()):
                 bad.append(("seen", f"{name!r} looks the same with the keyboard on it"))
             if held:
-                held.forceActiveFocus()
+                held.forceActiveFocus(w.core.Qt.TabFocusReason if ring else w.core.Qt.OtherFocusReason)
             self.checked["seen"] += 1
         self.checked["audit"] += 1
         if bad:
