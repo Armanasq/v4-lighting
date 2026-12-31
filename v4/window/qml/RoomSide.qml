@@ -58,17 +58,14 @@ Item {
         Column {
             id: space
             visible: !root.some; width: area.width - 8; spacing: 9
-            Txt { text: "Room"; size: 19; strong: true; height: 26 }
+            Txt { text: "Your room"; size: 19; strong: true; height: 26 }
             Txt { visible: !R.space.saved; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: "This is a room of usual size with your desk in it. Type yours, or drag things in, and it is saved." }
-            Field { width: parent.width; label: "Width"; say: "Width of the room"; value: R.space.texts.width; unit: K.unit; onEntered: t => R.setNumber("width", t) }
-            Field { width: parent.width; label: "Depth"; say: "Depth of the room"; value: R.space.texts.depth; unit: K.unit; onEntered: t => R.setNumber("depth", t) }
-            Field { width: parent.width; label: "Height"; say: "Height of the room"; value: R.space.texts.height; unit: K.unit; onEntered: t => R.setNumber("height", t) }
-            Btn { height: 32; size: 14; sign: "undo-2"; iconSize: 16; text: "Standard size"; hint: "A usual room"; onClicked: R.standardRoom() }
-            Row { spacing: 10; topPadding: 6
-                Swatch { color: R.space.walls; say: "Color of the walls"; onPicked: (c, drag) => R.paint("walls", c, drag) }
-                Txt { height: 30; width: 80; size: 14; color: T.muted; text: "Wall paint" }
-                Swatch { color: R.space.floor; say: "Color of the floor"; onPicked: (c, drag) => R.paint("floor", c, drag) }
-                Txt { height: 30; size: 14; color: T.muted; text: "Floor color" } }
+            Txt { size: 14; color: T.muted; height: 20; text: "Width, depth and height in " + K.unit }
+            Row { spacing: 6
+                Repeater { model: [["width", "Width of the room"], ["depth", "Depth of the room"], ["height", "Height of the room"]]
+                    Field { required property var modelData; width: (space.width - 54) / 3; say: modelData[1] + " in " + K.unit; value: R.space.texts[modelData[0]]; onEntered: t => R.setNumber(modelData[0], t) } }
+                Btn { width: 34; height: 34; flat: true; sign: "undo-2"; iconSize: 17; hint: "Standard size: a usual room"; onClicked: R.standardRoom() }
+            }
             Head { visible: strips.count > 0; text: "Your strips" }
             Flow { visible: strips.count > 0; width: parent.width; spacing: 8
                 Repeater {
@@ -79,19 +76,26 @@ Item {
                 }
             }
             Loader { active: K.ids.length === 1 && K.one.kind === "strip"; visible: active; width: parent.width; sourceComponent: StripStart {} }
+            Head { text: "Paint" }
+            Row { spacing: 10; topPadding: 0
+                Swatch { color: R.space.walls; say: "Color of the walls"; onPicked: (c, drag) => R.paint("walls", c, drag) }
+                Txt { height: 30; width: 80; size: 14; color: T.muted; text: "Wall paint" }
+                Swatch { color: R.space.floor; say: "Color of the floor"; onPicked: (c, drag) => R.paint("floor", c, drag) }
+                Txt { height: 30; size: 14; color: T.muted; text: "Floor color" } }
             Head { text: "Color a wall with your lights" }
-            Repeater {
-                model: R.wishes.faces.length
-                Row {
-                    id: wish
-                    required property int index
-                    readonly property var one: R.wishes.faces[index]
-                    spacing: 10
-                    Swatch { color: wish.one.wanted || "#26282e"; removable: wish.one.wanted !== ""; say: "Light on: " + wish.one.label + (wish.one.wanted ? "" : ", none"); onSettled: c => R.wishFor(wish.one.face, c); onRemoved: R.wishFor(wish.one.face, "") }
-                    Txt { width: 112; height: 30; size: 14; color: wish.one.wanted ? T.text : T.muted; text: wish.one.label }
-                    Icon { visible: wish.one.reached !== ""; name: "chevron-right"; ink: T.muted; size: 16; anchors.verticalCenter: parent.verticalCenter }
-                    Rectangle { visible: wish.one.reached !== ""; width: 30; height: 30; radius: 7; color: wish.one.reached || "black"; border.width: 1; border.color: "#66ffffff"
-                        Accessible.role: Accessible.StaticText; Accessible.name: wish.one.label + " gets " + wish.one.reached }
+            Grid { columns: 2; columnSpacing: 8; rowSpacing: 8
+                Repeater {
+                    model: R.wishes.faces.length
+                    Row {
+                        id: wish
+                        required property int index
+                        readonly property var one: R.wishes.faces[index]
+                        spacing: 7; width: (space.width - 8) / 2
+                        Swatch { color: wish.one.wanted || "#26282e"; removable: wish.one.wanted !== ""; say: "Light on: " + wish.one.label + (wish.one.wanted ? "" : ", none"); onSettled: c => R.wishFor(wish.one.face, c); onRemoved: R.wishFor(wish.one.face, "") }
+                        Txt { width: 62; height: 30; size: 14; color: wish.one.wanted ? T.text : T.muted; text: wish.one.label }
+                        Rectangle { visible: wish.one.reached !== ""; y: 5; width: 20; height: 20; radius: 5; color: wish.one.reached || "black"; border.width: 1; border.color: "#66ffffff"
+                            Accessible.role: Accessible.StaticText; Accessible.name: wish.one.label + " gets " + wish.one.reached }
+                    }
                 }
             }
             Txt { width: parent.width; wrapMode: Text.WordWrap; size: 13; color: T.muted; text: R.wishes.text || "Choose a color, and all your lights are set to bring the wall as near to it as they can. That becomes a profile of its own." }

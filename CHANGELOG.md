@@ -109,6 +109,7 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 - Studio: your whole setup is in the middle, as it is lit now. What the chosen effect is not on stands back, and one click on a device puts it there or takes it away.
 - Desk: the list shows each device as it is lit now, above what belongs to the mesh and the regions. The brightness of what you chose is always in sight, directly below its switch. Before,
   a long form for the place of a strip pushed it out of the window.
+- Room: what can be added is in three groups of small pictures, for lights, furniture and what is in the walls. The size of the room is one line at the right.
 - What you set once for a keyboard, mouse or mat is together in "Device settings", apart from its light. The seldom used settings of an
   effect are behind "More settings".
 - Cooling names what is measured in plain words, such as Processor, Graphics card and Drive, with the most important first, in two columns.

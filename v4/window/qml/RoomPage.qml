@@ -355,7 +355,7 @@ Item {
                 anchors.centerIn: parent; spacing: 10
                 Txt { height: 34; size: 14; color: D.message && D.messageIsTrouble ? T.warn : T.muted
                     text: D.message || (root.editing ? zones.help() : root.preview ? "Click anywhere to start a wave, drag to look around" : N.on ? (K.calm ? "This profile does not answer clicks" : N.says) : R.choice ? "Arrow keys move it by 1 cm, with Shift by 10" : "Drag a thing to move it, the empty room to look around" + (view.width > 640 ? ". The right button shifts the view" : "")) }
-                Btn { visible: N.on && K.calm && !D.message; anchors.verticalCenter: parent.verticalCenter; height: 26; size: 14; primary: true; text: "Add waves"; hint: "Water over " + K.calm; onClicked: K.addWaves() }
+                Btn { visible: N.on && K.calm && !D.message; anchors.verticalCenter: parent.verticalCenter; height: 26; size: 14; text: "Add waves"; hint: "Water over " + K.calm; onClicked: K.addWaves() }
             }
         }
     }
@@ -363,8 +363,7 @@ Item {
     DeskLayers { id: layers; visible: root.tab === "regions"; regions: V; x: root.before + 4; width: root.width - root.before - root.after - 8; height: Math.min(wanted, Math.max(108, root.height * .27)); y: root.height - height - 16 }
     RoomScene { visible: root.editing; page: root; x: 16; y: 74; width: root.before - 36; height: root.height - 90 }
     RoomList { id: list; visible: root.layout; page: root; view: view; x: 24; y: 76; width: root.before - 36; height: root.height - 88 }
-    Rectangle { visible: root.layout; y: 60; x: root.width - root.after + 12; width: root.after - 12; height: root.height - 60; color: "#e60b0c0f" }
-    Panel { id: side; visible: root.editing; x: root.width - 300; y: 74; width: 284; height: root.height - 90 }
+    Panel { id: side; visible: !root.preview; x: root.width - 300; y: 74; width: 284; height: root.height - 90 }
     Loader { active: root.editing; anchors.fill: side; anchors.margins: 16; anchors.rightMargin: 8; sourceComponent: root.tab === "mesh" ? mesh : V.one.name ? zone : none
         Component { id: mesh; DeskMesh { regions: V } }
         Component { id: zone; DeskRegion { regions: V } }
@@ -373,5 +372,5 @@ Item {
             Txt { width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: "A region is a part of the room in which an effect of its own shows. Which lights lie in it follows from where they stand, so it stays right when you move things." }
             Btn { height: 34; size: 14; sign: "plus"; iconSize: 16; text: "Add a region"; hint: "One in the middle of the room"; onClicked: V.add() } } }
     }
-    RoomSide { visible: root.layout; page: root; x: root.width - root.after + 28; y: 76; width: root.after - 44; height: root.height - 88 }
+    RoomSide { visible: root.layout; page: root; anchors.fill: side; anchors.margins: 16; anchors.rightMargin: 8 }
 }

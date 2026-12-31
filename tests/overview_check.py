@@ -26,6 +26,9 @@ Pass criteria, written before each page was rebuilt, at 1440 x 900 and 820 x 520
             - large: the desk takes at least 40 % of the window's width (the list and the side panel have the rest), and each of the six devices is in the list without scrolling at both sizes
               (before: 5 at 820 x 520), shown as it is lit
             - clicks: another device chosen 1, one switched off 1, the brightness of the chosen one 1 (before: below the fold for a strip), a place typed 1
+  room      with nothing chosen, a thing chosen, a strip chosen, and its other parts:
+            - contrast and apart as above; kept: see ROOM
+            - large: at 1440 x 900 everything that can be put into it is in sight, sorted into lights, furniture and walls
   quiet     Qt and QML report nothing during all of this
 """
 import sys
@@ -282,6 +285,32 @@ def desk_states():
     G.setTab("layout")
 
 
+def room_states():
+    V, R = chooses("V"), chooses("R")
+    show()
+    page.opened("desk")
+    go("room")
+    V.setTab("layout")
+    K.select([], "only")
+    R.select("")
+    spin(1)
+    yield "room, none"
+    K.select([STRIP], "only")
+    spin(.4)
+    yield "room, strip"
+    K.select([], "only")
+    R.add("sofa")
+    spin(.6)
+    yield "room, sofa"
+    R.remove()
+    R.select("")
+    for tab in ("regions", "mesh", "preview"):
+        V.setTab(tab)
+        spin(.5)
+        yield f"room, {tab}"
+    V.setTab("layout")
+
+
 # What the pages offered before, as printed by "write" there; # stands for a number.
 DESK = ("# cm | # devices lit | # of # nodes have a light | # × # = # nodes | Add a region | Add waves | All profiles | All with a light | Arrangement | Back "
         "left corner | Back right corner | Behind | Below | BlackWidow V# | Brightness of all lights | Brightness of the choice | Built-in effect | Choose | "
@@ -300,6 +329,18 @@ DESK = ("# cm | # devices lit | # of # nodes have a light | # × # = # nodes | A
         "SteelSeries KLC off | Turn Test mouse | Turn Test mouse off | Turn direction | Turn left by # degrees | Turn right by # degrees | Turn the lights off "
         "| Turned in degrees | Undo | Use its own effects when they come near | Whole desk | Width of the desk in cm | Width of the device in cm | With the "
         "desk | cm | inch | mm | the front | the right side")
+ROOM = ("# cm | # devices lit | # of # nodes have a light | # × # × # = # nodes | Above the floor in cm | Add | Add a region | All lights are on the desk now | "
+        "All profiles | All with a light | Behind | Brightness of all lights | Choose | Choose another place | Choose nodes one by one | Choose nodes with a "
+        "frame | Choose nothing | Color of it | Color of the floor | Color of the walls | Copy | Depth of it in cm | Depth of the room in cm | Desk | Drag to "
+        "change the angle | Drag to change the depth | Drag to change the height | Drag to change the width | Draw a box on the floor | Draw a round one on the "
+        "floor | Draw one corner by corner on the floor | Each light | Effect to add | Front | Gear | Height of it in cm | Height of the legs in cm | Height of "
+        "the room in cm | Height of the seat in cm | Hide Desk | Hide the mesh | How clearly things are drawn | In the list | In the room | In the scene | It "
+        "runs | Larger | Layout | Left | Light on | Mesh | Most nodes have none | Name | Next profile | No node is chosen | Nodes across | Perspective | Points "
+        "and waves | Preview | Previous profile | Profile Synced Rainbow | Regions | Remove | Remove Together | Right | Room | SP#E | Save as my own place | "
+        "Settings | Settings of Together | Side | Simulate | Smaller | Snap | Spacing of the mesh in cm | Standard size | Start | Starting corner | The room | "
+        "Thickness of the back in cm | This mesh | To see and measure the room | To the right in cm | Together | Together shows | Together shows in | Top | "
+        "Toward you in cm | Turn direction | Turn left by # degrees | Turn right by # degrees | Turn the lights off | Turned in degrees | Undo | Width of it in "
+        "cm | Width of the arms in cm | Width of the room in cm | Work light in this picture | cm | inch | mm | the front | the right side")
 
 
 def kept(states, before):
@@ -349,11 +390,20 @@ def desk():
     check("desk", wrong, "large, everything is there, one click each")
 
 
+def room():
+    looked(room_states)
+    view.resize(*SIZES[0])
+    wrong = kept(room_states, ROOM)
+    next(room_states())
+    wrong += [f"{name!r} is out of sight" for name, item in controls() if name.startswith("Add: ") and not whole(item)]
+    check("room", wrong, "large, everything is there")
+
+
 if __name__ == "__main__":
     view.show()
     spin(20, lambda: bridge.lamps.known and STRIP in {d["id"] for d in bridge.devicesFound})
     bridge.show("Synced Rainbow")
-    for part in (gear, away, studio, desk):
+    for part in (gear, away, studio, desk, room):
         if not parts or part.__name__ in parts:
             print(part.__name__)
             part()
