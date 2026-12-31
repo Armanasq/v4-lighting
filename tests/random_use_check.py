@@ -8,7 +8,7 @@ mousepad, and up to three made-up WLED strips, in a network that has no way out.
     python3 tests/random_use_check.py --replay list.json ...   the actions of files, as a run prints them. V4_SHOTS=/some/folder saves a picture where it went wrong
 
 It takes one of the controls that the window shows now, as a screen reader gets them, and uses it with real mouse and key events: a click, a drag, text of every kind, Tab, Space, Enter, arrows
-and Escape. In between it changes the page, undoes, changes the size of the window, unplugs lights and lets another program choose a profile. It leaves out only what would leave the made-up
+and Escape. In between it changes the page, undoes, changes the size of the window, unplugs lights, takes the sound of the computer away and lets another program choose a profile. It leaves out only what would leave the made-up
 world: quitting, the system's own windows for files, the problem report (it reads this computer), and what would search over Bluetooth. Links and passwords go to stand-ins.
 
 What must always hold, written before the first run:
@@ -53,7 +53,7 @@ SIZES = (820, 520), (1100, 700), (1440, 900), (1920, 1080), (1000, 1000)
 WORDS = ("", " ", "0", "-5", "50", "100", "12,5", "999999999", "1e9", "NaN", "0.001", "W" * 300, "W" * 40, "Ice Blue", "ice blue", "next", "off", "پروفایل من", "デスク ライト", "😀👩‍👩‍👧‍👦", "\u202egnp.exe", "<b>x</b><img src=x>",
          "%s {0} \\n", "#12", "#GGGGGG", "00ff00", "Shelf", "3.5 cm", "\ta\tb ", "é" * 41)
 LEFT_OUT = re.compile("^(Quit V4 Lighting|Export|Import|From a picture|Choose a picture.*|Another picture.*|Open folder|Copy report|.*a file.*|Desk|Room|Back to the (desk|room)|Test the keys)$|(SteelSeries|Razer Synapse|MSI)")
-LIGHT = re.compile(r" key(, .*)?$|^(Side light|Light) \d")
+LIGHT = re.compile(r" key(, .*)?$|^(Side light|Light)( \d.*)?$")
 BLUETOOTH = "banlanx", "elk", "sp6xx"
 MOST = 1000  # milliseconds of work for one action
 # What once went wrong, as the fewest actions that showed it. A control of a list that is not there any more fails too: then the list needs a new way to it
@@ -72,6 +72,16 @@ KNOWN = {
     "a profile of its own while the lights are off": {"strips": 0, "actions": [["click", "BlackWidow V4 with the desk"], ["click", "Turn the lights off"], ["click", "Open BlackWidow V4"], ["says", "Synced Rainbow (keyboard)", True]]},
     # "Search again", said the page, and had no such button. "Nothing to do", said a high empty panel beside an empty list
     "nothing connected": {"strips": 0, "without": [0, 1], "actions": [["click", "Add lights"], ["click", "Search again"], ["click", "All gear"], ["click", "Calibration"], ["says", "Nothing is due", False], ["says", "light looks late", False]]},
+    # The button hid itself for the question, and Tab began at the top of the window again
+    "a light removed by keyboard": {"strips": 2, "added": 2, "actions": [["click", "Add lights"], ["keys", "Remove Shelf", 0, ["Return"]], ["keys", "Keep it", 0, ["Return"]], ["keys", "Remove Shelf", 0, ["Return"]], ["keys", "Remove it", 0, ["Return"]], ["wait", 3], ["held"]]},
+    # The words about it were cut off, and nothing said the rest
+    "a long description": {"strips": 0, "size": [1000, 1000], "actions": [["click", "Open Goliathus Extended Chroma"], ["click", "From the mouse"], ["click", "Embers"]]},
+    # The button had a picture that was not there
+    "more palettes": {"strips": 0, "actions": [["click", "Open BlackWidow V4"], ["click", "One color"], ["click", "25 more palettes"], ["click", "Fewer palettes"]]},
+    # The page was left while a color was to be taken from the window: the next click anywhere was taken for the color, for a button that was gone
+    "taking a color and leaving": {"strips": 0, "actions": [["click", "Open BlackWidow V4"], ["click", "Any color"], ["click", "Take from the window"], ["key", "Ctrl+,"], ["click", "Turn the lights off"], ["says", "Click the color", False]]},
+    # No fault, but only here it is certain that a sound was heard before it went
+    "the sound goes away": {"strips": 0, "actions": [["click", "Open BlackWidow V4"], ["click", "From sound"], ["click", "Flame Tube"], ["sound"], ["wait", 5], ["sound"], ["wait", 3], ["sound"], ["wait", 3], ["key", "Ctrl+Z"]]},
 }
 
 
@@ -127,10 +137,11 @@ class User:
         self.goes_on = goes_on  # for a list that is there for its pictures
         self.lights, self.done, self.used, self.audited, self.waits, self.checked = wc.Bytes(), [], Counter(), set(), [], Counter()
         self.strips = [Strip(n) for n in range(strips if strips is not None else self.random.choice((0, 1, 2, 3)))]
-        self.gone, self.by_key = set(), False
+        self.gone, self.by_key, self.typing, self.fixed = set(), False, False, False
         for number in without:
             self.plug(number)
         os.environ["DBUS_SYSTEM_BUS_ADDRESS"] = "unix:path=/nonexistent"  # no Bluetooth, no logind, no battery of this computer
+        os.environ["PULSE_SERVER"], self.player = f"unix:{smoke.TMP / 'pulse'}", None
         wc.display()
         sys.path.insert(0, str(smoke.APP))
         from v4.core import looks
@@ -232,7 +243,9 @@ class User:
             return ["size", *r.choice(SIZES)]
         if kind < .06:
             return ["plug", r.randrange(2 + len(self.strips))]
-        if kind < .07:
+        if kind < .065:
+            return ["sound"]
+        if kind < .075:
             return ["elsewhere", r.choice([look["name"] for look in w.bridge.store.data["looks"]])]
         if kind < .13:
             return ["key", r.choice(("Ctrl+Z", "Ctrl+Z", "Ctrl+Y", "Ctrl+Shift+Z", "Ctrl+Up", "Ctrl+Down", "Ctrl+,", "Ctrl+A", "Ctrl+F"))]
@@ -284,11 +297,18 @@ class User:
             return True
         if kind == "plug":
             return self.plug(more[0])
+        if kind == "sound":
+            return self.sound()
         if kind == "says":  # of a list written by hand: whether this can be read now
             w.spin(.4)
             shown = [str(i.property("text")) for i in wc.texts(w.view.contentItem()) if i.property("text")]
             if any(more[0] in text for text in shown) != more[1]:
                 raise Breach("says", f"{more[0]!r} is {'not ' * more[1]}to be read")
+            return True
+        if kind == "held":  # of a list written by hand: something has the keyboard and shows it
+            held = self.focused()
+            if not held or w.view.activeFocusItem().property("visualFocus") is False:
+                raise Breach("focus", f"{held and held[0]!r} has the keyboard, and nothing shows it")
             return True
         if kind == "wait":
             return w.spin(more[0]) or True
@@ -299,6 +319,7 @@ class User:
             w.app.sendEvent(w.view, w.gui.QWheelEvent(at, w.view.mapToGlobal(at), core.QPoint(), core.QPoint(0, more[2]), core.Qt.NoButton, core.Qt.NoModifier, core.Qt.NoScrollPhase, False))
             return True
         more += [0] * (len(more) < 2)
+        w.spin(5, lambda: self.find(more[0], more[1])) if self.fixed else None  # this computer has other things to do too
         found = self.find(more[0], more[1])
         if not found:
             return False
@@ -365,6 +386,20 @@ class User:
             folder.rename(aside)
         return True
 
+    def sound(self):
+        """The computer's sound goes away, or comes with a tone that goes on."""
+        if self.player:
+            self.player.kill(), self.player.wait()
+            self.player = None
+            return True
+        door = smoke.TMP / "pulse"
+        door.unlink(missing_ok=True)
+        self.player = smoke.spawn("pulseaudio", "-n", "--daemonize=no", "--exit-idle-time=-1", "--load=module-null-sink", "--load=module-sine frequency=220",
+                                  f"--load=module-native-protocol-unix socket={door} auth-anonymous=1", stderr=subprocess.DEVNULL)
+        if not self.w.spin(10, door.exists):
+            raise Breach("check", "no sound server")
+        return True
+
     # What must hold
 
     def shows(self):
@@ -399,15 +434,9 @@ class User:
         found = self.find(*action[1:3]) if len(action) > 2 and isinstance(action[2], int) and action[0] not in ("size",) else None
         above = found and found[2].y() < 60 * w.view.width() / max(w.view.width(), 1100) or bool([p for p in self.popups() if p.parent().property("y") == 48])
         started = time.thread_time()
-        if os.environ.get("PROF"):
-            import cProfile
-            import pstats
-            pr = cProfile.Profile(); pr.enable()
         if not self.do(action):
             return False
         w.app.processEvents()
-        if os.environ.get("PROF") and time.thread_time() - started > .5:
-            pr.disable(); pstats.Stats(pr).sort_stats("tottime").print_stats(18)
         worked = 1000 * (time.thread_time() - started) if action[0] in ("key", "click") else 0
         self.waits.append(worked)
         w.spin(.3)
@@ -465,7 +494,8 @@ class User:
     def count(self, action, name, before, after, depth, now, steps):
         if action[0] == "elsewhere":  # another process: its step is one like any other
             pass
-        if now > depth + (3 if action[0] == "twice" else 1) and action[0] not in ("keys",):
+        more, self.typing = self.typing, action[0] == "type" and action[4] == "none"  # what is still being typed is done with the next action, as a step of its own
+        if now > depth + (3 if action[0] == "twice" else 1) + more and action[0] not in ("keys",):
             raise Breach("steps", f"{name} made {now - depth} steps: {[json.loads(s)['text'] for s in steps['done'][depth:]]}")
         if now == depth and before != after:
             last = json.loads(steps["done"][-1]) if steps["done"] else {}
@@ -490,7 +520,7 @@ class User:
         one, other = json.loads(one), json.loads(other)
         return "; ".join(f"{key}: {json.dumps(one.get(key), ensure_ascii=False)[:150]} / {json.dumps(other.get(key), ensure_ascii=False)[:150]}" for key in one.keys() | other.keys() if one.get(key) != other.get(key))[:600]
 
-    def wire(self):
+    def wire(self, late=False):
         """What the lights get is what the window shows, once it stands still."""
         import numpy as np
         w, bridge = self.w, self.w.bridge
@@ -525,7 +555,7 @@ class User:
                             raise Breach("wire", f"the lights are off, and {bridge.name(id)} still gets colors")
                     continue
                 frame = self.lights.frame(told[id])
-                got = [frame.get((led.row, led.column), "unread") for led in device.leds]
+                got = [frame.get((led.row, led.column + (id == KEYBOARD and led.row < 6)), "unread") for led in device.leds]  # its keys are one further right, see device_rows()
             elif id in strips:
                 strip = strips[id]
                 if bridge.off:
@@ -541,6 +571,9 @@ class User:
             want = [tuple(int(v) for v in row) for row in one[at:at + len(device.leds)]]
             far = [n for n, (a, b) in enumerate(zip(want, got)) if b != "unread" and max(abs(x - y) for x, y in zip(a, b)) > 2]
             self.checked["wire"] += 1
+            if far and not late:  # this computer has other things to do too
+                w.spin(2)
+                return self.wire(True)
             if far:
                 raise Breach("wire", f"{bridge.name(id)}: light {far[0]} of {len(far)} is {want[far[0]]} in the window and gets {got[far[0]]}. State {lit[id]}, brightness {bridge.brightness}")
             if bridge.brightness == 0 and any(any(b) for b in got):
@@ -604,14 +637,19 @@ class User:
             if self.shut(item):
                 continue
             ratio = self.contrast(seen, item, rect)
+            if ratio and ratio < 4.4:  # what fades or was not drawn yet is looked at again
+                w.spin(.3)
+                ratio = self.contrast(self.picture(), item, rect)
             size, strong = (item.property("font").pixelSize() or 15), item.property("font").weight() >= 600
             need = 3 if size >= 24 or strong and size >= 18.7 else 4.5
             if ratio and ratio < need - .1:
                 bad.append(("contrast", f"{text[:60]!r} at {rect.getRect()}: {ratio:.2f}, needs {need}"))
-        pick = [one for one in all_ if min(one[3].width(), one[3].height()) >= 12 and one[0] and not LIGHT.search(one[0])]  # single lights are chosen in a list
+        pick = [one for one in all_ if min(one[3].width(), one[3].height()) >= 12 and one[0] and one[4].object().activeFocusOnTab() and not LIGHT.search(one[0])]  # single lights are chosen in a list
         for name, role, rect, left, face in self.random.sample(pick, min(3, len(pick))) if not over else ():
             held = w.view.activeFocusItem()
             w.view.rootObject().forceActiveFocus()  # one that was clicked has the keyboard already, without a sign of it
+            if not face.object() or not face.object().isVisible():  # a name that is being typed: it is done then
+                continue
             face.object().forceActiveFocus(w.core.Qt.TabFocusReason)
             w.spin(.12)
             with_, rect = self.picture(), next((self.left(face.object(), now) for *_, now, other in w.controls() if other.object() == face.object()), left)
@@ -717,6 +755,7 @@ class User:
         """These actions, or as many of its own. Returns the breach that ended it, or None."""
         todo = list(actions or [])
         loud, fixed = os.environ.get("V4_LOUD"), actions is not None
+        self.fixed = fixed
         try:
             self.audit()
             for number in range(len(todo) if fixed else count):

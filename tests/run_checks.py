@@ -32,7 +32,7 @@ SECONDS = {
     "games_scene_check.py": 101, "music_scenes_check.py": 84, "games_check.py": 83, "scenes_check.py": 82, "timeline_check.py": 65, "pointer_check.py": 48,
     "following_check.py": 47, "signals_check.py": 37, "change_check.py": 32, "power_check.py": 25, "variety_check.py": 24, "player_check.py": 24, "settings_check.py": 21,
     "calibration_check.py": 20, "calm_check.py": 50, "turning_check.py": 45, "laying_window_check.py": 60, "first_use_check.py": 90} if WINDOWS else {
-    "window_check.py": 1283, "window_flows_check.py": 542, "families_check.py": 409, "native/engine_check.py": 390, "service_check.py": 309, "native/mouse_check.sh": 309,
+    "window_check.py": 1283, "window_flows_check.py": 542, "random_use_check.py": 200, "families_check.py": 409, "native/engine_check.py": 390, "service_check.py": 309, "native/mouse_check.sh": 309,
     "adding_check.py": 305, "storm_check.py": 288, "network_lamps_check.py": 287, "razer_check.py": 218, "start_check.py": 177, "games_scene_check.py": 167,
     "native/room_light_check.py": 161, "razer_settings_check.py": 156, "music_check.py": 155, "bus_check.py": 147, "mouse_check.py": 143, "tester_check.py": 140,
     "original_check.py": 132, "scenes_check.py": 101, "games_check.py": 89, "network_govee_check.py": 86, "music_scenes_check.py": 80, "native/light_link_check.sh": 75,
