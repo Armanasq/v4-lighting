@@ -236,7 +236,7 @@ class Show(made.Base):
         day = 1 - .82 * self.night
         water = self._sunk(deep, day * (.75 + .35 * clip((surface - self.level) / 40, -1, 1)))
         mirror = self._sky(np.maximum(deep, 0), x) * (.7 * (1 - 1.6 * rough) * np.exp(-np.maximum(deep, 0) / 260))[:, None] if rough < .625 else 0.
-        line = np.exp(-(deep / 12) ** 2) * (.10 + .8 * rough)
+        line = np.exp(-(deep / 12) ** 2) * (.10 + .45 * rough)
         wet = step(-8, 8, deep)[:, None]
         shown = float(step(DRY + 40, self.stands, self.level)) if self.full else float(step(1, .2, (self.clock - self.since - 4) / 6))  # the sky goes out after the water
         light[at] = self._sky(z - self.level, x) * (1 - wet) * shown + (water + mirror) * wet
