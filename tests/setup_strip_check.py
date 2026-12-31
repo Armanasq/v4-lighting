@@ -32,7 +32,7 @@ around from the bottom right corner, up first. The numbers are worked out by han
            than at its tip, which points up. The other three sides have none
   ready    any ready-made place can be chosen from its picture: a line on a wall from 500 mm left of the middle, 1200 high, to 500 right, 1800 high, is
            sqrt(1000^2 + 600^2) = 1166.2 mm, so of 4350 mm 3183.8 are left. A height of 12000 becomes 10000 and is said. It is saved as that place, drawn, and one undo takes it back.
-           A place that its user saved can be chosen too, and lays the strip the same way
+           A place that its user saved can be chosen too, and lays the strip the same way. One that is not there, or is deleted after it was chosen, is said by its name, and nothing is saved
   beyond   once it is set up behind a monitor, a button puts "Beyond the Screen" on this strip and on no other light, as one step. Before the click nothing changed. After "Not now", for
            a strip elsewhere and for one that shows an effect of the screen already, nothing is offered
   under    "Under the desk, upright behind", the way of a real desk strip: the side behind is on the upright edge, its middle 5 mm outside of it, the other three sides below the desk, 35 mm
@@ -546,6 +546,8 @@ def ready(id):
     A.change(id)
     again = A.setup["lies"], len(A.setup["line"])
     A.open("network")
+    shown[:] = [light.place(one) for one in entries().values()]  # the stand-in for the service lights this strip too from here on: before that the pages know nothing of it
+    spin(1)
     K.select([id], "only")
     kept = Y.keepPlace("Mine")
     bridge.undo(), bridge.undo()
@@ -556,14 +558,25 @@ def ready(id):
     tell(lies="own:Mine")
     A.finish()
     done()
-    own = lying(id)
+    own = copy.deepcopy(lying(id))
+    A.change(id)
+    tell(lies="own:Nowhere")
+    said = [(bridge.message, A.setup["lies"])]
+    tell(lies="own:Mine")
+    Y.deletePlace("Mine")
+    A.finish()
+    done()
+    said.append((bridge.message, lying(id) == own))
+    A.open("network")
+    bridge.undo()
     for _ in range(3):
         if lying(id) != before or data().get("places"):
             bridge.undo()
     way = desk.fits(laid)["way"]
-    check("ready", opened and lies == ("line", "A line on a wall") and "0 to 10000 mm" in high[0] and high[1] == ["10000"] and "1166.2 mm" in needs and "3183.8 mm longer" in needs and any("A line on a wall, 1166.2 mm" in name for name in names)
-          and laid["place"] == {"kind": "line", "from_x": -500, "from_z": 1200, "to_x": 500, "to_z": 1800} and laid["length"] == 4350 and abs(way - 1166.2) < .1 and again[0] == "keep" and kept and back and own == laid and lying(id) == before,
-          f"{opened}, {lies}, {high}, {needs!r}, {laid.get('place')}, way {way:.1f}, opened again {again}, undone {back}, own {own == laid}, at the end {lying(id) == before}")
+    check("ready", opened and lies == ("line", "A line on a wall") and "0 mm to 10000 mm" in high[0] and high[1] == ["10000"] and "1166.2 mm" in needs and "3183.8 mm longer" in needs and (pictured := any("A line on a wall, 1166.2 mm" in name for name in names))
+          and laid["place"] == {"kind": "line", "from_x": -500, "from_z": 1200, "to_x": 500, "to_z": 1800} and laid["length"] == 4350 and abs(way - 1166.2) < .1 and again[0] == "keep" and kept and back and own == laid and lying(id) == before
+          and said == [("There is no place named Nowhere any more. Choose another one", "keep"), ("There is no place named Mine any more. Choose another one", True)],
+          f"{opened}, {lies}, {high}, {needs!r}, {laid.get('place')}, {laid.get('length')} mm, pictured {pictured}, way {way:.1f}, opened again {again}, undone {back}, kept {kept}, own {own == laid}, not there {said}, at the end {lying(id) == before}")
 
 
 def two(id):

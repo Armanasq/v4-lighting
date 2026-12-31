@@ -140,6 +140,8 @@ class Plan:
         elif key == "lies" and text != self.lies and (text in places.KINDS or text in self._own()):
             self.lies, self.place = text, placing.fresh(self.bridge.store.data, text) if text in places.KINDS else {}
             self._around()
+        elif key == "lies" and text != self.lies:
+            raise ValueError(self._gone(text))
         elif key.startswith("at:") and self.place:
             if not (found := placing.told(self.bridge.store.data, self.place, key.removeprefix("at:"), text, unit)):
                 raise ValueError("Enter a number")
@@ -158,6 +160,10 @@ class Plan:
     def _own(self):
         """{its card: how a strip lies there} of the places that the user made."""
         return {placing.OWN + name: way for name, way in self.bridge.store.data.get("places", {}).items()}
+
+    @staticmethod
+    def _gone(key):
+        return f"There is no place named {key.removeprefix(placing.OWN)} any more. Choose another one"
 
     def _around(self):
         """Nobody has to type a length behind a monitor: it is once around it, until its user corrects that or the number of LEDs."""
@@ -192,6 +198,8 @@ class Plan:
         spacing, density, asks = self.spacing(), self.density(), self.one["asks"]
         if not tested and self.lies is None:
             return "Choose where it lies, or Later"
+        if not tested and self.lies not in LIES and self.lies not in places.KINDS and self.lies not in self._own():  # deleted since it was chosen
+            return self._gone(self.lies)
         if not tested and self.lies == "screen" and not self.behind:
             return "Choose the monitor or enter its size"
         if not self.length:

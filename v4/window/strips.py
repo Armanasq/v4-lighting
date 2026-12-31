@@ -146,6 +146,7 @@ class Strips(QObject):
         """Save how the chosen strip lies under a name, for another one."""
         name, one, own = desk.tidy_name(name), self._one(), self.table.data.get("places", {})
         if not name or not one:
+            self.bridge.say("Choose one strip first, then save how it lies." if name else "Enter a name for the place.")
             return False
         if name in own:
             self.bridge.say(f"There is already a place named {name}.")
