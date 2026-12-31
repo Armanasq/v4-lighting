@@ -38,7 +38,7 @@ Item {
         if (pulling || !fitted || !(stage.width > 100 && stage.height > 200)) return
         const d = K.space, w = d.box, all = K.things
         let box = fitted === "room" ? w.slice() : [-d.width / 2, -d.depth / 2, d.width / 2, d.depth / 2]
-        if (fitted === "desk") for (const t of all) if (!beside(t) && !t.far)
+        if (fitted === "desk") for (const t of all) if (!t.far && (!beside(t) || Math.max(t.across - d.width / 2, t.down - d.depth / 2) < 0 && Math.abs(t.x) < d.width / 2 + 500 && Math.abs(t.y) < d.depth / 2 + 500))   // what somebody dropped just beside it too
             box = [Math.min(box[0], t.x - t.across), Math.min(box[1], t.y - t.down), Math.max(box[2], t.x + t.across), Math.max(box[3], t.y + t.down)]
         s = Math.min((stage.width - (editing ? 110 : 40)) / (box[2] - box[0]), (stage.height - 190) / (box[3] - box[1]))
         mid = Qt.point((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)
