@@ -423,6 +423,8 @@ def grips():
 def hidden():
     w, _ = start("Ember")
     w.click(named(w, "Open ", "BlackWidow"), seconds=.8)
+    [face for text, _, _, face in w.controls() if text == "One color"][-1].object().forceActiveFocus(w.core.Qt.TabFocusReason)  # colors stand below what is made for keys
+    w.spin(.1)
     w.click("One color", last=True, seconds=.4)  # all lights of a device are chosen when its page opens
     number = w.bridge.chosen["id"]
     layer = lambda: next(l for l in layers() if l["id"] == number)
