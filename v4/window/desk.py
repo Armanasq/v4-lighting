@@ -101,6 +101,15 @@ class Desk(QObject):
                 self.told[e["id"]] = long  # once, in case it is refused
                 self.bridge.lamps.ask(do="adjust", id=e["id"], length=long)
 
+    def _lies(self, device, e):
+        """Where a strip runs, in words. "" if it lies free: only then its middle and its angle say something."""
+        if device.kind != "strip":
+            return ""
+        way = desk.kind_of(e)
+        if way == "segments":
+            return "In 1 segment" if len(e["segments"]) == 1 else f"In {len(e['segments'])} segments"
+        return places.NAMES[e["place"]["kind"] if way == "place" else way] if way else {"desk": places.NAMES["desk"], "under": "Under the edge", "room": "Along the walls"}.get(desk.ends(self.now, device, e)["edge"] or desk.beside(self.now, device, e) and "desk", "")  # not e["run"]: one that nobody has moved has none, and lies on its edge all the same
+
     def _thing(self, level, e, placed, shown):
         """A device for the page. `line` is the middle of a strip, corner by corner, from the middle of its box, and `runs` are its straight parts
         with the lights on each, see _runs()."""
@@ -112,14 +121,15 @@ class Desk(QObject):
             runs = self._runs(device, e, line)
         across, down = desk.reach(made, e["angle"])
         on_pad = device.kind != "mousepad" and any(self.known[o["id"]].kind == "mousepad" and self._over(o, e) for o in self.now["devices"][:level] if o["id"] in self.known)
-        where = f"{self._text(e['x'])}, {self._text(e['y'])} {self.unit}, {self._plain(e['angle'], 1)}°"
+        lies = self._lies(device, e)
+        where = lies or f"{self._text(e['x'])}, {self._text(e['y'])} {self.unit}, {self._plain(e['angle'], 1)}°"
         return {"id": e["id"], "name": self.bridge.name(e["id"]), "reported": self.bridge.reported(e["id"]), "kind": device.kind, "type": "Light" if device.kind == "other" else device.kind.capitalize(), "number": self.bridge._number(e["id"]), "level": level, "x": e["x"], "y": e["y"],
                 "angle": e["angle"], "width": made.width, "height": made.height, "across": across, "down": down, "tall": e.get("tall", furniture.TALL.get(device.kind, furniture.TALL["other"])), "sized": "size" in e or "tall" in e, "tape": device.height, "onPad": on_pad, "line": line, "runs": runs, "way": desk.kind_of(e), "far": "in" in e,
                 "length": sum(run["long"] for run in runs), "first": self.bridge.first[e["id"]], "count": len(device.leds),
                 "seen": len(device.leds) * (1 - desk.hanging(e) / e["length"]) if desk.hanging(e) else len(device.leds), "together": device.together,
                 "on": e["on"], "placed": placed, "chosen": e["id"] in self.chosen, "where": where,
-                "says": f"{self.bridge.name(e['id'])}, {self._text(abs(e['x']))} {self.unit} {'left' if e['x'] < 0 else 'right'} and {self._text(abs(e['y']))} {self.unit} "
-                        f"{'behind' if e['y'] < 0 else 'in front'} of the middle, turned {self._plain(e['angle'], 1)} degrees" + ("" if placed else ", not placed yet") + ("" if e["on"] else ", off"),
+                "says": f"{self.bridge.name(e['id'])}, " + (lies[0].lower() + lies[1:] if lies else f"{self._text(abs(e['x']))} {self.unit} {'left' if e['x'] < 0 else 'right'} and {self._text(abs(e['y']))} {self.unit} "
+                        f"{'behind' if e['y'] < 0 else 'in front'} of the middle, turned {self._plain(e['angle'], 1)} degrees") + ("" if placed else ", not placed yet") + ("" if e["on"] else ", off"),
                 "look": shown[0]["name"] if shown[0] else "Off", "mode": shown[1]}
 
     @staticmethod
